@@ -2,11 +2,13 @@
 
 Esta guía está escrita específicamente para **fusionar este repo con los cambios locales de tu notebook en casa** (bugfixes, modos de juego y ajustes de economía hechos con Claude) y **publicar hoy mismo en Roblox** sin romper nada.
 
-> **Base común:** este repositorio parte del commit limpio `c422466` de `lukechatton/roworld` (GNU AGPL v3.0).  
-> **Invariantes verificadas (0 errores estáticos en los 51 archivos `.luau` modificados/nuevos):**
+> **Base común:** este repositorio parte del import limpio `c43ade0` (snapshot de `lukechatton/roworld@c422466`, GNU AGPL v3.0).  
+> **Invariantes verificadas (auditadas por 5 subagentes independientes `Gemini Neon` + 0 errores estáticos):**
 > - `src/client/Map/MapSurface.luau` está **100% intacto** (mapa plano clásico).
-> - **100% Juego Justo (Cero P2W):** `GameConfig.FAIR_PLAY = true`, `Arsenal.FAIR_PLAY = true`, todas las armas de combate gratis, `reload2x`, `starter_pack` y `takeover` desactivados.
+> - **100% Juego Justo (Cero P2W):** `GameConfig.FAIR_PLAY = true`, `Arsenal.FAIR_PLAY = GameConfig.FAIR_PLAY`, todas las armas de combate gratis, `reload2x`, `starter_pack` y `takeover` bloqueados, y sumidero cosmético real de **Stars** (`Cofre Cosmético 15.000 ★` en `Locker` vía `OP.BUY_STAR_CRATE = 55`).
 > - **Producción blindada:** `GameConfig.USE_UPSTREAM_IDS = false`, `LobbyHttp.ENABLED = false`, `ServerMain.PROD_UNIVERSE = GameConfig.UNIVERSE_ID` (`0`), `Subscription.id() = ""` hasta que cargues tus propios IDs en **`src/shared/Data/GameConfig.luau`**.
+> - **⚠️ AUDIO PRIVACY EN ROBLOX:** Los **104 IDs de audio** en `Audio.luau`, `AudioUI.luau`, `AudioExtra.luau` y `Soundtrack.luau` pertenecen a Snick Co. y NO suenan en un Universe nuevo; ver [`PUBLISH_CHECKLIST.md`](./PUBLISH_CHECKLIST.md) §3 para cambiarlos antes de abrir al público.
+> - **Build de producción:** usar `release.project.json` (no `default.project.json`) al publicar para excluir `src/client/Dev/**`.
 
 ---
 
@@ -43,7 +45,7 @@ Estos **19 archivos** no existían en `lukechatton/roworld`; se pueden copiar di
 | Client UI | `src/client/UI/TimelapseView.luau` | Reproductor `EditableImage` pixelado (Play/Pause, `1x`/`2x`) dentro de `GameOver`. |
 | Tests | `tests/sim_bounty.luau` | Suite completa del Sistema de Bounty (8 bloques, snapshot/delta/Protocol/Stars/Quests). |
 | Tests | `tests/daily_streak.luau` | Suite completa de la Racha de 7 Días + doble reclamo + rollover de Cofre Gratis. |
-| Docs | `DESIGN_PRINCIPLES.md`, `ROADMAP.md`, `PUBLISH_CHECKLIST.md`, `MERGE_GUIDE.md`, `docs/BOUNTY_SYSTEM_SPEC.md` | Documentación de diseño, roadmap y lanzamiento. |
+| Docs | `DESIGN_PRINCIPLES.md`, `ROADMAP.md`, `PUBLISH_CHECKLIST.md`, `MERGE_GUIDE.md`, `NOTICE.md`, `docs/BOUNTY_SYSTEM_SPEC.md` | Documentación de diseño, atribución AGPL-3.0, roadmap y lanzamiento. |
 
 ---
 
@@ -64,12 +66,13 @@ Agrupados según la probabilidad de solaparse con cambios locales de modos de ju
    - Hook `self:_bounty_on_traitor(traitor)` dentro de `end_alliance`.
 3. **`src/shared/Core/Ev.luau`** & **`src/shared/Net/Protocol.luau`**
    - `Ev.BOUNTY = 35`, `Ev.COUNT = 36` + sub-códigos `BOUNTY_SET..BOUNTY_TRAITOR`.
-   - `Protocol.OP` agrega `43..54` sin tocar `1..42`:
+   - `Protocol.OP` agrega `43..55` sin tocar `1..42`:
      - `43` `OPEN_MERIT_CRATE`, `44` `MERIT_CRATE_RESULT`
      - `45` `SEND_PING`, `46` `PING`
      - `47` `SEND_EMOTE`, `48` `EMOTE`
      - `49` `QUESTS`, `50` `CLAIM_QUEST`, `51` `QUEST_CLAIMED`
      - `52` `STREAK`, `53` `CLAIM_STREAK`, `54` `STREAK_CLAIMED`
+     - `55` `BUY_STAR_CRATE` (gasta `15.000 ★` y responde por `OP.CRATE_RESULT`)
    - **Merge:** si en casa agregaste algún `Ev.*` o `Protocol.OP.*`, **renumerá sin colisiones** (no puede haber dos opcodes con el mismo número).
 4. **`src/shared/Data/Stars.luau`**, **`src/shared/Data/Arsenal.luau`**, **`src/shared/Data/Products.luau`**, **`src/shared/Data/Subscription.luau`**
    - `Stars.luau`: añade línea `"bounty"` en `Stars.payout`, `Stars.sanitize`, y `Stars.Tracker` (50% en Solo, mínimo 4 min reales).
@@ -87,7 +90,8 @@ Agrupados según la probabilidad de solaparse con cambios locales de modos de ju
 Estos archivos solo suman efectos visuales, UI y localización (raro que choquen con cambios de gameplay/economía):
 - **Core & Data:** `Defs.luau` (`UNLOCK_FAIR_ALL = 63`), `GameState.luau` (`bounties` + `nuke_fx`/`conquest_fx`), `SimStructures.luau`, `SimNukes.luau`, `SimArsenal.luau` (hooks `O(1)` de Bounty), `Cosmetics.luau` (`nuke_fx`, `conquest_fx`, emotes).
 - **Map Layers:** `MapCamera.luau` (*trauma shake*), `FxLayer.luau` (Railgun/Artillery/Airstrike + Nuke/Conquest FX), `UnitLayer.luau` (Bombardero bimotor rediseñado + estelas), `StructureLayer.luau` (micro-vida con `zoom >= 5.0`), `NameLayer.luau` (badge `◎` de Bounty), `MapView.luau` (conecta `PingLayer` + `MapTimelapse`).
-- **UI:** `UICtx.luau`, `UIRoot.luau`, `UIInteract.luau`, `Leaderboard.luau`, `Locker.luau`, `CrateButton.luau`, `Arsenal.luau`, `GameOver.luau`, `TitleScreen.luau`, `HelpOverlay.luau`, `Session.luau`.
+- **UI:** `UICtx.luau`, `UIRoot.luau`, `UIInteract.luau`, `UIRules.luau`, `ShopSlot.luau`, `Takeover.luau`, `Leaderboard.luau`, `Locker.luau`, `CrateButton.luau`, `CrateOpening.luau`, `Arsenal.luau`, `GameOver.luau`, `TitleScreen.luau`, `HelpOverlay.luau`, `Session.luau`.
+- **Docs & Tests modificados:** `README.md`, `tests/cosmetics.luau`.
 
 ---
 
