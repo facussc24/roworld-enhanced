@@ -49,8 +49,8 @@ MapSurface.__index = MapSurface
 
 -- Territory look
 MapSurface.TERRITORY_ALPHA = 150 -- 0.588
-MapSurface.SATURATION = 1.0 -- (CAMBIO PROPIO, V2: era 0.85)
-MapSurface.BORDER_DARKEN = 0.2 -- (CAMBIO PROPIO, V2: era 0.125)
+MapSurface.SATURATION = 0.85
+MapSurface.BORDER_DARKEN = 0.125
 MapSurface.HIGHLIGHT_BRIGHTEN = 0.25
 MapSurface.FRIENDLY_TINT = 0.35
 MapSurface.DEFENSE_CHECKER_DARKEN = 0.7
@@ -114,7 +114,7 @@ MapSurface.REPAINT_MIN_TILES = 256
 --- Tiles painted between two looks at the clock.
 MapSurface.REPAINT_CHUNK = 256
 --- Map background (also impassable terrain).
-MapSurface.BACKGROUND = Color3.fromRGB(0x0e, 0x0a, 0x0c)
+MapSurface.BACKGROUND = Color3.fromRGB(0x3c, 0x3c, 0x3c)
 
 local BAND_ROWS = MapSurface.BAND_ROWS
 local MAX_OWNERS = 4096
@@ -196,13 +196,12 @@ end
 -- Terrain (colour by terrain class and magnitude)
 -- ---------------------------------------------------------------------------------------------
 
--- CAMBIO PROPIO (2026-12-28): paleta "Carta nocturna" de Conquistia
-local OCEAN = { 0x16, 0x3B, 0x4C }
-local SAND = { 0xF9, 0xF3, 0xDF }
-local PLAINS = { 0xEC, 0xE7, 0xD0 }
-local HIGHLAND = { 0xE2, 0xB4, 0x70 }
-local MOUNTAIN = { 0xB4, 0xC0, 0xD6 }
-local BACKGROUND = { 0x0E, 0x0A, 0x0C }
+local OCEAN = { 0x47, 0x85, 0xB5 } -- #4785b5
+local SAND = { 0xCC, 0xCB, 0x9E } -- #CCCB9E
+local PLAINS = { 0xBE, 0xDC, 0x8A } -- #BEDC8A
+local HIGHLAND = { 0xDC, 0xCB, 0x9E } -- #DCCB9E
+local MOUNTAIN = { 0xE6, 0xE6, 0xE6 } -- #e6e6e6
+local BACKGROUND = { 0x3C, 0x3C, 0x3C } -- #3c3c3c
 
 --- RGBA8 terrain pixel of a terrain byte (see tile_bytes).
 function MapSurface.terrain_pixel(tb: number): number
@@ -215,7 +214,7 @@ function MapSurface.terrain_pixel(tb: number): number
 		return pack(SAND[1], SAND[2], SAND[3], 255)
 	elseif land then
 		if mag < 10 then
-			return pack(PLAINS[1] - mag, PLAINS[2] - mag, PLAINS[3] - mag, 255)
+			return pack(PLAINS[1], PLAINS[2] - 2 * mag, PLAINS[3], 255)
 		elseif mag < 20 then
 			local m = mag - 10
 			return pack(HIGHLAND[1] + 2 * m, HIGHLAND[2] + 2 * m, HIGHLAND[3] + 2 * m, 255)
@@ -223,92 +222,37 @@ function MapSurface.terrain_pixel(tb: number): number
 		local m = mag // 2
 		return pack(MOUNTAIN[1] + m, MOUNTAIN[2] + m, MOUNTAIN[3] + m, 255)
 	elseif shore then
-		return pack(0.8 * OCEAN[1] + 40, 0.8 * OCEAN[2] + 40, 0.8 * OCEAN[3] + 40, 255)
+		return pack(0.7 * OCEAN[1] + 76.5, 0.7 * OCEAN[2] + 76.5, 0.7 * OCEAN[3] + 76.5, 255)
 	end
 	local m = math.min(mag, 10)
 	return pack(OCEAN[1] - m, OCEAN[2] - m, OCEAN[3] - m, 255)
 end
 
---- CAMBIO PROPIO (2026-12-29, V2): el terreno con relieve, climas y costa. RoWorld lo pinta plano y en tres
---- tonos. Se hace una sola vez al cargar el mapa, sobre el dibujo de base: jugando no cuesta nada.
----   relieve   luz desde arriba a la izquierda sobre la altura (magnitud) de las casillas vecinas
----   climas    en World por latitud; en los demas mapas, manchas suaves que salen del lugar
----   mar       turquesa en la costa, oscuro lejos, con rayitas de carta nautica
----   regiones  una linea de puntos entre dos (Core/SimRegions)
-local SNOW, GREEN, JUNGLE, DUNE = { 236, 243, 247 }, { 196, 213, 168 }, { 164, 203, 148 }, { 243, 217, 158 }
-local SHALLOW, DEEP = { 58, 140, 150 }, { 15, 40, 60 }
-function MapSurface.paint_relief(map: any, of: buffer, terrain: buffer, W: number, H: number, yield: () -> ())
-	local world = string.match(tostring(map.id), "^world") ~= nil
+--- CAMBIO PROPIO (2026-12-29): el mapa es el plano clasico, a pedido (el relieve con climas de la V2 se saco: no gusto).
+--- Lo unico que se le suma es una linea de puntos suave entre dos regiones (Core/SimRegions), una vez al cargar.
+MapSurface.REGION_LINE = 0.8
+function MapSurface.paint_regions(map: any, of: buffer, terrain: buffer, W: number, H: number, yield: () -> ())
 	local L = SimRegions.layout(map)
 	local grid, bw = L.grid, L.bw
-	local sin, floor, clamp, abs, min = math.sin, math.floor, math.clamp, math.abs, math.min
-	local function height(i: number): number
-		local b = readu8(of, i)
-		return if b >= 128 then band(b, 31) else -3
-	end
 	for y = 0, H - 1 do
-		if y % 12 == 11 then -- (poco por vez: en un telefono esto va sin compilar)
+		if y % 64 == 63 then
 			yield()
 		end
-		local lat = 90 - 180 * (y + 0.5) / H
-		for x = 0, W - 1 do
+		local row = (y // 8) * bw
+		local down = y % 8 == 7 and y < H - 1
+		-- (solo las casillas de los bordes de cada bloque de 8)
+		for x = if down then 0 else 7, W - 1, if down then 1 else 8 do
 			local i = y * W + x
 			local b = readu8(of, i)
-			local mag = band(b, 31)
-			if b < 128 then
-				-- mar
-				local k = min(mag / 7, 1)
-				local wave = if mag > 2 and y % 11 == 0 and (x + floor(sin(y * 0.7) * 9)) % 34 < 7 then 9 else 0
-				writeu32(terrain, i * 4, pack(
-					SHALLOW[1] + (DEEP[1] - SHALLOW[1]) * k + wave,
-					SHALLOW[2] + (DEEP[2] - SHALLOW[2]) * k + wave,
-					SHALLOW[3] + (DEEP[3] - SHALLOW[3]) * k + wave,
-					255
-				))
-			elseif mag ~= 31 then
-				local c = readu32(terrain, i * 4)
-				local r, g, bl = c % 256, (c // 256) % 256, (c // 65536) % 256
-				-- clima (con el borde irregular)
-				local n = sin(x * 0.021 + sin(y * 0.017) * 2.1) + sin(y * 0.026 + sin(x * 0.013) * 1.7)
-				local tint, k = GREEN, 0
-				if world then
-					local a = abs(lat + n * 3)
-					if a > 58 then
-						tint, k = SNOW, clamp((a - 58) / 8, 0, 1) * 0.85
-					elseif a > 36 then
-						tint, k = GREEN, clamp((a - 36) / 7, 0, 1) * 0.75
-					elseif a > 14 then
-						tint, k = DUNE, 0.6
-					else
-						tint, k = JUNGLE, 0.75
-					end
-				elseif n > 0.35 then
-					tint, k = GREEN, clamp((n - 0.35) * 1.4, 0, 0.75)
-				elseif n < -0.7 then
-					tint, k = DUNE, clamp((-0.7 - n) * 1.4, 0, 0.7)
-				end
-				if mag >= 20 then
-					k *= 0.35
-				elseif mag >= 10 then
-					k *= 0.6
-				end
-				r, g, bl = r + (tint[1] - r) * k, g + (tint[2] - g) * k, bl + (tint[3] - bl) * k
-				-- relieve
-				local s = 0
-				if x > 1 and y > 1 and x < W - 2 and y < H - 2 then
-					local d = (height(i + W + 1) - height(i - W - 1)) + 0.5 * (height(i + 2 * W + 2) - height(i - 2 * W - 2))
-					s = clamp(-d * 0.045, -0.34, 0.2)
-				end
-				-- limite de region
-				local m = readu8(grid, (y // 8) * bw + x // 8)
+			if b >= 128 and band(b, 31) ~= 31 then
+				local m = readu8(grid, row + x // 8)
 				if
-					(x % 8 == 7 and x < W - 1 and y % 4 < 2 and readu8(grid, (y // 8) * bw + (x + 1) // 8) ~= m)
-					or (y % 8 == 7 and y < H - 1 and x % 4 < 2 and readu8(grid, ((y + 1) // 8) * bw + x // 8) ~= m)
+					(x % 8 == 7 and x < W - 1 and y % 4 < 2 and readu8(grid, row + (x + 1) // 8) ~= m)
+					or (down and x % 4 < 2 and readu8(grid, ((y + 1) // 8) * bw + x // 8) ~= m)
 				then
-					s -= 0.42
+					local c, q = readu32(terrain, i * 4), MapSurface.REGION_LINE
+					writeu32(terrain, i * 4, pack(c % 256 * q, (c // 256) % 256 * q, (c // 65536) % 256 * q, 255))
 				end
-				local q = 1 + s
-				writeu32(terrain, i * 4, pack(min(r * q, 255), min(g * q, 255), min(bl * q, 255), 255))
 			end
 		end
 	end
@@ -601,7 +545,7 @@ function MapSurface.set_map(self: MapSurface, map: any)
 			yield()
 		end
 	end
-	MapSurface.paint_relief(map, of, terrain, W, H, yield) -- CAMBIO PROPIO (V2)
+	MapSurface.paint_regions(map, of, terrain, W, H, yield) -- CAMBIO PROPIO
 	self.terrain = terrain
 	local comp = buffer.create(N * 4)
 	buffer.copy(comp, 0, terrain, 0, N * 4)

@@ -342,6 +342,10 @@ function Coach._place(self)
 		table.insert(cands, Vector2.new(pt.X + gap, pt.Y - sz.Y * 0.5)) -- right
 	else
 		table.insert(cands, Vector2.new((vp.X - sz.X) * 0.5, vp.Y * 0.24))
+		-- CAMBIO PROPIO: si ahi hay algo (la tarjeta de metas en una pantalla cuadrada), justo debajo
+		for _, b in ipairs(blocked) do
+			table.insert(cands, Vector2.new((vp.X - sz.X) * 0.5, b.Max.Y + 10.0))
+		end
 	end
 	-- The player's own label: a card on top of it pushes the YOU label off its land (labels step
 	-- around HUD panels), so the card goes beside it (visual review R2-P2-3; polish over the

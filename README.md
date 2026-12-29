@@ -9,7 +9,7 @@ es una versión modificada de **OpenFront** (© OpenFront and Contributors). Lic
   se escapa, final con *Overtime*, metas cortas para el jugador nuevo.
 - **Modos:** Classic, Double Gold, Sinking Bombs y Crown. **Mapas propios:** The Ring y Eight Realms.
 - **Con otros jugadores:** avisos en el mapa (atacar, defender, bomba, tregua) y gestos sobre tu nación.
-- **Aspecto:** mapa con relieve y climas, efectos propios para artillería, cañón de riel, bombardero y bombas; edificios con vida
+- **Aspecto:** el mapa plano clásico, con efectos propios para artillería, cañón de riel, bombardero y bombas; edificios con vida
   al acercar la cámara; repetición de la partida y rango al final.
 - **Juego justo:** todas las armas son iguales para todos. No se vende poder, no hay cajas al azar ni premios por entrar cada día.
   Las skins y los efectos se compran con estrellas ganadas jugando; una sola skin (arcoíris) es de Robux.

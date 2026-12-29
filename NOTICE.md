@@ -9,7 +9,7 @@ Changed lines are marked `CAMBIO PROPIO`. Main changes: name, emblem and colours
 special cities and ports; economy balance; early goals; skins bought directly with Stars and the Rainbow territory;
 bug fixes. Since 2026-12-29 ("V2"): attacks that push toward the tile you click, named regions, upgrades to choose
 during the match, coalitions against a runaway leader, a replay of the match and a rank at the end, a new title screen,
-and a new look for the map (relief, climates, coasts, names).
+and clearer names on the map.
 
 Also merged on 2026-12-29: the `roworld-enhanced` line of the same repository (© 2026 facussc24): equal weapons for everyone,
 map pings and emotes, effects for artillery, railgun, airstrike and nukes, structure animations, one configuration file.

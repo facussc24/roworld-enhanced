@@ -18,13 +18,9 @@ Todo lo que cambia va en **`src/shared/Data/GameConfig.luau`**. No hay que busca
 ## 3. Imágenes y sonidos
 - [x] Sonidos y música: ya son de las bibliotecas libres de Roblox (los del original eran privados y no sonarían).
 - [ ] Subir las banderas y poner `FLAGS_READY = true` en `Data/Cosmetics.luau`. Mientras, están escondidas.
-- [ ] **18 imágenes son privadas de RoWorld y NO se ven** (la consola dice "Requester does not have permission"). Hay que subir las nuestras y
-      cambiar el número:
-      - `Assets/MapFx.luau` (1): la explosión de las bombas, el fuego, el humo y la bandera al conquistar. Dibujo: `assets/map_fx/map_fx.png`.
-      - `Assets/CrateArt.luau` (8): los brillos detrás de los botones del menú. Dibujos: `assets/crate/*.svg` (falta alguno: rehacer).
-      - `Assets/ArsenalMaps.luau` (1): el fondo de las vistas previas del Arsenal. Se genera con `tools/assets/make_arsenal_maps.py`.
-      - `Assets/Flags.luau` y `ShopFlags.luau` (8): las banderas; ya están escondidas.
-      Ojo: `ContentProvider:PreloadAsync` dice que cargan aunque no tengan permiso; hay que mirar la consola jugando.
+- [x] Explosiones, brillos del menú y fondo del Arsenal: subidas a nuestra cuenta (29/12/2026). Los dibujos están en `assets/propias` y se
+      rehacen con `armador/imagenes.py`. Las banderas (8 láminas privadas de RoWorld) siguen escondidas.
+      Ojo: `ContentProvider:PreloadAsync` dice que una imagen carga aunque no tengamos permiso; hay que mirar la consola jugando.
 - [ ] El resto de los íconos se carga desde la cuenta de RoWorld: se ven, pero desaparecen si los borran.
 - [ ] Ícono, miniatura y descripción propios.
 

@@ -438,7 +438,9 @@ function PartyPanel.apply_layout(self)
 		p.grow_horizontal = W.GROW_END
 		p.grow_vertical = W.GROW_BOTH
 		p.offset_left, p.offset_right = x + 4.0, x + 4.0
-		p.offset_top, p.offset_bottom = 0, 0
+		-- (CAMBIO PROPIO: en una pantalla cuadrada, como una iPad, mas arriba: pisaba las fichas de los modos)
+		local up = if ctx.vp.X / ctx.vp.Y < 1.5 then -ctx.vp.Y * 0.08 else 0
+		p.offset_top, p.offset_bottom = up, up
 	end
 	p:reset_size()
 	-- the invite list: under the top bar row (its buttons draw above our layer), growing down, its rows
