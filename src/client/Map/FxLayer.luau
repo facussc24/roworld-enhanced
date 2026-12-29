@@ -1166,7 +1166,7 @@ function FxLayer.tick(self: any, _dt: number)
 	local beams = self._beams
 	local keep_b = 0
 	local used_b = 0
-	local vp = cam.viewport or Vector2.new(1280, 720)
+	local vp = cam:viewport_size()
 	local xmin, ymin, xmax, ymax = -64, -64, vp.X + 64, vp.Y + 64
 	for i = 1, #beams do
 		local b = beams[i]
@@ -1300,7 +1300,7 @@ function FxLayer.tick(self: any, _dt: number)
 		keep_o += 1
 		orbs[keep_o] = o
 		local x, y = cam:map_to_screen(o.u, o.v)
-		if not cam:on_screen(x, y, 80) then
+		if used_o >= 8 or not cam:on_screen(x, y, 80) then
 			continue
 		end
 		used_o += 1
@@ -1326,7 +1326,7 @@ function FxLayer.tick(self: any, _dt: number)
 			crown.AnchorPoint = Vector2.new(0.5, 0.5)
 			crown.Size = UDim2.fromOffset(36, 36)
 			crown.FontFace = FxLayer.GOLD_FONT
-			crown.Text = "♛"
+			crown.Text = "👑"
 			crown.TextSize = 26
 			crown.ZIndex = FxLayer.Z + 3
 			local cs = Instance.new("UIStroke")

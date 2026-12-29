@@ -899,7 +899,7 @@ function Locker._card(self, it: any, order: number, slot: string): TextButton
 		then UITheme.color3(UITheme.to_rgba(UITheme.AMBER))
 		elseif rar and owned then c3(rar.color)
 		else Color3.fromRGB(150, 158, 180)
-	sub.Text = if equipped then "WEARING" elseif not owned and for_sale(it) then self:_premium_text(it) elseif not owned then "LOCKED" elseif slot == "emote" then "OWNED  ·  USE IT IN A MATCH" elseif rar then string.upper(rar.name) else ""
+	sub.Text = if equipped then "WEARING" elseif not owned and for_sale(it) then self:_premium_text(it) elseif not owned then "LOCKED" elseif slot == "emote" then "OWNED  ·  ONLINE MATCHES" elseif rar then string.upper(rar.name) else ""
 	sub.Position = UDim2.new(0, math.floor(8 * s), 1, -math.floor(18 * s))
 	sub.Size = UDim2.new(1, -math.floor(16 * s), 0, math.floor(12 * s))
 	sub.ZIndex = 42

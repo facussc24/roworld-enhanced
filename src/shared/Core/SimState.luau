@@ -260,14 +260,6 @@ local function set_owner(self: any, t: number, nw: number)
 	if readi32(self.struct_at, t * 4) ~= 0 then
 		self:_struct_tile_changed(t, old, nw)
 	end
-	if
-		old ~= 0
-		and nw ~= 0
-		and self._bounty_active_n ~= 0
-		and (self.bounty[old] ~= nil or (self.team_mode and self._bounty_team[self.o_team[old]] ~= nil))
-	then
-		self:_bounty_on_tile_loss(old, nw)
-	end
 end
 
 --- True if `id` owns a 4-neighbour of `t`.
@@ -460,10 +452,6 @@ function SimState.install(C: any)
 		--- Sums of the owned tiles' x and y per owner (territory centroid, maintained by set_owner).
 		self.o_cx = filled(MAXO, 0.0)
 		self.o_cy = filled(MAXO, 0.0)
-		--- Fast-path counter for active bounties (0 when SimBounty is idle or not installed).
-		self._bounty_active_n = 0
-		self.bounty = {}
-		self._bounty_team = {}
 	end
 
 	-- =========================================================================================
@@ -640,11 +628,6 @@ function SimState.install(C: any)
 
 	--- Overridden by SimStructures: a structure's tile changed hands.
 	function C._struct_tile_changed(_self: any, _t: number, _old: number, _nw: number) end
-
-	--- Overridden by SimBounty: bounty hooks (no-ops when SimBounty is not installed).
-	function C._bounty_on_tile_loss(_self: any, _victim: number, _attacker: number, _count: number?) end
-	function C._bounty_on_struct_hit(_self: any, _victim: number, _attacker: number, _levels: number?) end
-	function C._bounty_on_traitor(_self: any, _id: number) end
 
 	--- True when tile `t` is contestable, not fallout and may be claimed.
 	function C.claimable(self: any, t: number): boolean
@@ -956,7 +939,6 @@ function SimState.install(C: any)
 			local victim = if traitor == a then b else a
 			self.o_traitor_until[traitor] = self.tick + Rules.TRAITOR_TICKS
 			self:ev({ Ev.TRAITOR, traitor, self.o_traitor_until[traitor] })
-			self:_bounty_on_traitor(traitor)
 			self:add_grudge(victim, traitor, Rules.HOSTILE_TICKS * 3)
 			local o_name = self.o_name
 			self:msg(victim, Defs.MSG_BAD, o_name[traitor] .. " betrayed your alliance!")

@@ -10,8 +10,6 @@
 local UICtx = require("./UICtx") :: any
 local UIRules = require("./UIRules") :: any
 local Defs = UICtx.core("Defs")
-local Ev = UICtx.core("Ev")
-local Locale = UICtx.data("Locale")
 
 local _T: any = nil
 local function T(): any
@@ -1276,18 +1274,6 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 				rows,
 				{ "Traitor", string.format("%ds left", math.ceil((o.traitor_until - s.tick) / Defs.TICK_RATE)), Th.RED }
 			)
-		end
-		local b = s.bounties and s.bounties[own]
-		if b ~= nil then
-			local is_tr = b.kind == Ev.BOUNTY_TRAITOR
-			local btitle = if is_tr
-				then Locale.t("bounty_traitor")
-				else Locale.t("bounty_lvl_" .. tostring(math.clamp(tonumber(b.level) or 1, 1, 3)))
-			table.insert(rows, {
-				Locale.t("bounty_row_label"),
-				string.format("◎ %s · %s", btitle, Th.fmt_num(b.pool_gold)),
-				if is_tr then Th.RED else Th.GOLD,
-			})
 		end
 		-- game admins only: whether this "player" is a real person
 		local bots = if ctx.session ~= nil then ctx.session.admin_bots else nil

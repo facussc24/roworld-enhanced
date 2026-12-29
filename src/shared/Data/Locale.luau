@@ -24,39 +24,6 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	-- Fair Play & Free Crates (Crate Shards / Fragmentos de Cofre)
 	fair_play_badge = { es = "JUEGO JUSTO · GRATIS PARA TODOS", en = "FAIR PLAY · FREE FOR ALL" },
 	fair_play_unlocked = { es = "Gratis (Juego Justo)", en = "Free (Fair Play)" },
-	-- Bounty System (Anti-Snowball)
-	bounty_lvl_1 = { es = "Amenaza", en = "Threat" },
-	bounty_lvl_2 = { es = "Tirano", en = "Tyrant" },
-	bounty_lvl_3 = { es = "Emperador Objetivo", en = "Target Emperor" },
-	bounty_traitor = { es = "Traidor", en = "Traitor" },
-	bounty_chip = { es = "◎ BOUNTY", en = "◎ BOUNTY" },
-	bounty_traitor_chip = { es = "◎ TRAIDOR", en = "◎ TRAITOR" },
-	bounty_row_label = { es = "Bounty", en = "Bounty" },
-	bounty_coalition = { es = "Coalición", en = "Coalition" },
-	bounty_active_leader = {
-		es = "¡RECOMPENSA ACTIVA! Nv.%d (%s) sobre %s · %s Oro",
-		en = "BOUNTY ACTIVE! Lv.%d (%s) on %s · %s Gold",
-	},
-	bounty_active_traitor = {
-		es = "¡RECOMPENSA ACTIVA! Traidor %s (90s) · %s Oro",
-		en = "BOUNTY ACTIVE! Traitor %s (90s) · %s Gold",
-	},
-	bounty_claimed_you = {
-		es = "¡RECOMPENSA COBRADA! Derrocaste a %s (+%s Oro · +%d Stars)",
-		en = "BOUNTY CLAIMED! Toppled %s (+%s Gold · +%d Stars)",
-	},
-	bounty_claimed_other = {
-		es = "¡RECOMPENSA COBRADA! %s fue derrocado por %s (%s Oro)",
-		en = "BOUNTY CLAIMED! %s toppled by %s (%s Gold)",
-	},
-	bounty_survived_you = {
-		es = "¡REY INTOCABLE! Sobreviviste la cacería (+%s Oro · +600 Stars)",
-		en = "UNTOUCHABLE KING! Survived the hunt (+%s Gold · +600 Stars)",
-	},
-	bounty_survived_other = {
-		es = "¡REY INTOCABLE! %s sobrevivió la cacería (+%s Oro)",
-		en = "UNTOUCHABLE KING! %s survived the hunt (+%s Gold)",
-	},
 }
 
 local forced_lang: string? = nil

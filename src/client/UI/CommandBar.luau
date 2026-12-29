@@ -491,18 +491,38 @@ end
 function CommandBar._unlocked_arsenal(self): { string }
 	local out = {}
 	local rules = self.ctx.rules
+	-- CAMBIO PROPIO (2026-12-29): las armas son gratis para todos, pero ocho botones mas de golpe confunden al que
+	-- empieza. Cada una aparece cuando sirve: alcanza el oro (y esta el edificio que la dispara). Despues queda.
+	local st = self.ctx.state
+	if self._useful == nil or self._useful_of ~= st then
+		self._useful_of, self._useful = st, {}
+	end
 	for _, k in ipairs(UIRules().ARSENAL) do
-		if rules ~= nil and not rules:arsenal_locked(k) then
+		if rules ~= nil and not rules:arsenal_locked(k) and (self._useful[k] or self:_is_useful(k)) then
+			self._useful[k] = true
 			table.insert(out, k)
 		end
 	end
 	return out
 end
 
+function CommandBar._is_useful(self, kind: string): boolean
+	local me = self.ctx:my()
+	if me == nil or not me.alive or not self.ctx:in_match() then
+		return false
+	end
+	local rules, R = self.ctx.rules, UIRules()
+	if R.is_nuke(kind) and rules:struct_count(R.launcher(kind)) == 0 then
+		return false
+	end
+	return (me.gold or 0) >= rules:cost(kind)
+end
+
 --- What the single-row bar holds beyond its ten slots, in px: SHOP (wider while there is anything to get)
 --- and a slot per unlocked Arsenal kind. UIRoot: how wide the screen must be for the wide flow.
 function CommandBar.extra_width(self): number
-	local shop = math.max(CommandBar.SHOP_W, TrayFit.shop_width(#self._shop:locked()))
+	local left = #self._shop:locked()
+	local shop = if left > 0 then math.max(CommandBar.SHOP_W, TrayFit.shop_width(left)) else 0.0
 	return 62.0 * #self:_unlocked_arsenal() + shop + 4.0
 end
 
@@ -561,6 +581,7 @@ function CommandBar._arrange_slots(self, two_rows: boolean)
 		row:add_child(self.buttons[k])
 	end
 	row:add_child(self._arsenal_wrap)
+	self._arsenal_wrap:set_visible(#self._shop:locked() > 0) -- (CAMBIO PROPIO: sin nada para vender no hay SHOP)
 end
 
 function CommandBar._detach(_self, c)

@@ -11,6 +11,7 @@ local Locale: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Locale)
 	else require("./Locale")
 
+-- (los simbolos se probaron uno por uno: la letra del juego no dibuja ⛨ ⚑ ✦ ♛ ♔, salen como un cuadrado)
 local Emotes = {}
 
 export type PingDef = {
@@ -37,7 +38,7 @@ Emotes.PINGS = {
 		kind = "attack",
 		label = "ATTACK HERE!",
 		short = "Attack",
-		glyph = "◎",
+		glyph = "⚔️",
 		color = 0xEF4444,
 		scope = "team",
 		hotkey = 1,
@@ -46,7 +47,7 @@ Emotes.PINGS = {
 		kind = "defend",
 		label = "DEFEND!",
 		short = "Defend",
-		glyph = "⛨",
+		glyph = "🛡️",
 		color = 0x3B82F6,
 		scope = "team",
 		hotkey = 2,
@@ -64,7 +65,7 @@ Emotes.PINGS = {
 		kind = "truce",
 		label = "TRUCE!",
 		short = "Truce",
-		glyph = "⚑",
+		glyph = "🤝",
 		color = 0x22C55E,
 		scope = "all",
 		hotkey = 4,
@@ -74,14 +75,14 @@ Emotes.PINGS = {
 Emotes.LIST = {
 	-- Starter emotes (always free for every commander)
 	{ id = "emote_gg", name = "GG", glyph = "GG", accent = 0x38BDF8, rarity = "common", free = true },
-	{ id = "emote_white_flag", name = "White Flag", glyph = "⚑", accent = 0xE2E8F0, rarity = "common", free = true },
-	{ id = "emote_salute", name = "Salute", glyph = "★", accent = 0x60A5FA, rarity = "common", free = true },
+	{ id = "emote_white_flag", name = "White Flag", glyph = "🏳️", accent = 0xE2E8F0, rarity = "common", free = true },
+	{ id = "emote_salute", name = "Salute", glyph = "👋", accent = 0x60A5FA, rarity = "common", free = true },
 	{ id = "emote_alert", name = "Watch out!", glyph = "!", accent = 0xFACC15, rarity = "common", free = true },
 	-- Collectible cosmetic emotes (bought with Stars)
 	{ id = "emote_skull", name = "Skull", glyph = "☠", accent = 0xEF4444, rarity = "rare", free = false },
-	{ id = "emote_fire", name = "On Fire", glyph = "✦", accent = 0xF97316, rarity = "rare", free = false },
-	{ id = "emote_crown", name = "Golden Crown", glyph = "♛", accent = 0xFACC15, rarity = "epic", free = false },
-	{ id = "emote_victory", name = "Emperor", glyph = "♔", accent = 0xA855F7, rarity = "legendary", free = false },
+	{ id = "emote_fire", name = "On Fire", glyph = "🔥", accent = 0xF97316, rarity = "rare", free = false },
+	{ id = "emote_crown", name = "Golden Crown", glyph = "👑", accent = 0xFACC15, rarity = "epic", free = false },
+	{ id = "emote_victory", name = "Emperor", glyph = "🏆", accent = 0xA855F7, rarity = "legendary", free = false },
 } :: { EmoteDef }
 
 local PING_BY_KIND: { [string]: PingDef } = {}

@@ -924,7 +924,7 @@ local function collect_owed(player: any)
 	for _, e in v do
 		local n = if type(e) == "table" then math.floor(tonumber(e.stars) or 0) else 0
 		if type(e) == "table" and type(e.id) == "string" and #e.id <= 24 and not have[e.id] and n > 0 and n <= 1000000 then
-			table.insert(list, { id = e.id, stars = n, tutorial = if e.tutorial == true then true else nil, m = true, late = true })
+			table.insert(list, { id = e.id, stars = n, tutorial = if e.tutorial == true then true else nil, solo = tonumber(e.solo), m = true, late = true })
 			have[e.id] = true
 		end
 	end
@@ -1073,7 +1073,7 @@ function Purchases.leave_owed(player: any): boolean
 				end
 				for _, e in entries do
 					if not have[e.id] then
-						table.insert(list, { id = e.id, stars = e.stars, tutorial = e.tutorial })
+						table.insert(list, { id = e.id, stars = e.stars, tutorial = e.tutorial, solo = e.solo })
 					end
 				end
 				return list

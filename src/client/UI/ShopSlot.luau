@@ -227,7 +227,7 @@ function ShopSlot.locked(self): { any }
 	local out = {}
 	local s = self.ctx.session
 	local has = s ~= nil and type(s.has_unlock) == "function"
-	local prods = UICtx.data("Products")
+	local prods = airfront("Data", "Products")
 	for _, it in Catalog.ITEMS do
 		if Catalog.is_fair_disabled(it.key) then
 			continue

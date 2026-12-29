@@ -22,10 +22,6 @@ local GlassPanel = require("./GlassPanel")
 local Cosmetics: any = if typeof(game) == "Instance"
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Cosmetics)
 	else (require :: any)("../../shared/Data/Cosmetics")
-local Locale: any = if typeof(game) == "Instance"
-	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Locale)
-	else (require :: any)("../../shared/Data/Locale")
-local Ev = UITheme.core("Ev")
 local Signal = UITheme.core("Signal")
 
 local Leaderboard = W.class(W.Control)
@@ -108,17 +104,6 @@ function Row.new(c: any)
 	self.name_l:set_min_size(Vector2.new(40, 0))
 	self.name_l.size_flags_vertical = W.SHRINK_CENTER
 	h:add_child(self.name_l)
-	-- Compact gold / red BOUNTY tag when this nation has an active bounty (passes clicks through).
-	local bp = W.Panel.new()
-	bp:set_mouse_filter(W.MOUSE_IGNORE)
-	bp.size_flags_vertical = W.SHRINK_CENTER
-	local bl = T.label("", 9, 800, T.GOLD, 1)
-	bp:add_child(bl)
-	bp:set_visible(false)
-	self.bounty_chip = bp
-	self.bounty_lbl = bl
-	self._bounty_key = ""
-	h:add_child(bp)
 	self.mark = T.icon_rect("alliance", 13.0, T.GREEN)
 	self.mark.size_flags_vertical = W.SHRINK_CENTER
 	h:add_child(self.mark)
@@ -203,30 +188,6 @@ function Row.set_row(self, o: any, r: number)
 	T.set_font_color(self.troops, if threat then T.RED else T.TEXT_2)
 	local ally = s:are_allies(ctx:me(), o.id)
 	local traitor = s:is_traitor(o.id)
-	local bounty = s.bounties and s.bounties[o.id]
-	local compact = ctx.compact == true
-	local bkey = if bounty ~= nil
-		then (tostring(bounty.kind) .. ":" .. tostring(bounty.level) .. (if compact then ":c" else ":d"))
-		else ""
-	if bkey ~= self._bounty_key then
-		self._bounty_key = bkey
-		if bounty ~= nil then
-			local is_traitor = bounty.kind == Ev.BOUNTY_TRAITOR
-			local col = if is_traitor then T.RED else T.GOLD
-			local txt = if compact
-				then (if is_traitor then "◎!" else ("◎" .. tostring(bounty.level)))
-				else (if is_traitor then Locale.t("bounty_traitor_chip") else Locale.t("bounty_chip"))
-			self.bounty_chip:add_theme_stylebox_override(
-				"panel",
-				T.flat(T.c(col, 0.18), 999, T.c(col, 0.65), 1, 5.0, 1.0)
-			)
-			T.set_font_color(self.bounty_lbl, col)
-			self.bounty_lbl:set_text(txt)
-			self.bounty_chip:set_visible(true)
-		else
-			self.bounty_chip:set_visible(false)
-		end
-	end
 	self.mark:set_visible(ally or traitor)
 	if traitor then
 		self.mark:set_icon("betray")

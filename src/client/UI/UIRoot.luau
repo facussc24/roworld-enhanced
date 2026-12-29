@@ -58,9 +58,6 @@ local Coach = require("./Coach")
 local PingWheel = require("./PingWheel")
 local Signal = UITheme.core("Signal")
 local Defs = UICtx.core("Defs")
-local Ev = UICtx.core("Ev")
-local NumberFormat = UICtx.core("NumberFormat")
-local Locale = UICtx.data("Locale")
 
 local UIRoot = {}
 UIRoot.__index = UIRoot
@@ -1902,10 +1899,6 @@ function UIRoot._bind_state(self, s: any)
 	c("traitor_marked", function(_id, _until)
 		self.board:mark_dirty()
 	end)
-	c("bounty_changed", function(action, target, kind, level, pool_gold, _expires_tick, winners)
-		self.board:mark_dirty()
-		self:_on_bounty_changed(action, target, kind, level, pool_gold, winners)
-	end)
 	c("message", function(to, cat, text)
 		adv:on_message(to, cat, text)
 	end)
@@ -2032,67 +2025,6 @@ function UIRoot._on_notice(self, text: string, severity: number)
 	end
 	self.notices:toast(cat, text, if severity == 0 then "info" else "target", if severity > 0 then 9.0 else 6.0)
 	self.ctx:sfx(if severity == 2 then "deny" else "toast", -4.0)
-end
-
-function UIRoot._on_bounty_changed(
-	self,
-	action: number,
-	target: number,
-	kind: number,
-	level: number,
-	pool_gold: number,
-	winners: any
-)
-	local ctx = self.ctx
-	local s = ctx.state
-	if s == nil or not ctx:in_match() then
-		return
-	end
-	local tname = s:owner_name(target)
-	local gold_str = NumberFormat.render_number(tonumber(pool_gold) or 0)
-	local me = ctx:me()
-	if action == Ev.BOUNTY_SET then
-		if kind == Ev.BOUNTY_TRAITOR then
-			self.feed:toast(Defs.MSG_BAD, Locale.t("bounty_active_traitor", tname, gold_str), "betray")
-		else
-			local title = Locale.t("bounty_lvl_" .. tostring(math.clamp(tonumber(level) or 1, 1, 3)))
-			self.feed:toast(Defs.MSG_ALERT, Locale.t("bounty_active_leader", level, title, tname, gold_str), "target")
-			ctx:sfx("toast", -4.0)
-		end
-	elseif action == Ev.BOUNTY_CLAIMED then
-		local my_gold, my_stars = 0, 0
-		local top_id = 0
-		if type(winners) == "table" then
-			if #winners > 0 and type(winners[1]) == "table" then
-				top_id = tonumber(winners[1][1]) or 0
-			end
-			for _, w in ipairs(winners) do
-				if type(w) == "table" and w[1] == me and me ~= 0 then
-					my_gold = tonumber(w[2]) or 0
-					my_stars = tonumber(w[3]) or 0
-					break
-				end
-			end
-		end
-		if my_gold > 0 or my_stars > 0 then
-			self.feed:toast(
-				Defs.MSG_GOOD,
-				Locale.t("bounty_claimed_you", tname, NumberFormat.render_number(my_gold), my_stars),
-				"target"
-			)
-			ctx:sfx("confirm")
-		else
-			local top_name = if top_id > 0 then s:owner_name(top_id) else Locale.t("bounty_coalition")
-			self.feed:toast(Defs.MSG_INFO, Locale.t("bounty_claimed_other", tname, top_name, gold_str), "target")
-		end
-	elseif action == Ev.BOUNTY_SURVIVED then
-		if target == me and me ~= 0 then
-			self.feed:toast(Defs.MSG_GOOD, Locale.t("bounty_survived_you", gold_str), "crown")
-			ctx:sfx("confirm")
-		else
-			self.feed:toast(Defs.MSG_ALERT, Locale.t("bounty_survived_other", tname, gold_str), "crown")
-		end
-	end
 end
 
 function UIRoot._on_phase_changed(self, phase: number, ticks_left: number)
