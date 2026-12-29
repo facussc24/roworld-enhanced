@@ -807,7 +807,10 @@ function SimStructures.install(C)
 			local lv = s.level
 			self:destroy_struct(s)
 			if old > 0 and nw > 0 then
-				if self._bounty_active_n ~= 0 and self.bounty[old] ~= nil then
+				if
+					self._bounty_active_n ~= 0
+					and (self.bounty[old] ~= nil or (self.team_mode and self._bounty_team[self.o_team[old]] ~= nil))
+				then
 					self:_bounty_on_struct_hit(old, nw, lv)
 				end
 				self:msg(
@@ -818,7 +821,12 @@ function SimStructures.install(C)
 			end
 			return
 		end
-		if old > 0 and nw > 0 and self._bounty_active_n ~= 0 and self.bounty[old] ~= nil then
+		if
+			old > 0
+			and nw > 0
+			and self._bounty_active_n ~= 0
+			and (self.bounty[old] ~= nil or (self.team_mode and self._bounty_team[self.o_team[old]] ~= nil))
+		then
 			self:_bounty_on_struct_hit(old, nw, s.level)
 		end
 		local bo = old * STRUCT_KINDS + s.kind

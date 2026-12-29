@@ -79,7 +79,8 @@ function DailyQuests.extract_match_deltas(result: any): { [string]: number }
 	if type(result) ~= "table" then
 		return d
 	end
-	local conquests = math.max(0, math.floor(tonumber(result.conquests) or tonumber(result.eliminations) or 0))
+	local conquests =
+		math.max(0, math.floor(tonumber(result.conquests) or tonumber(result.kills) or tonumber(result.eliminations) or 0))
 	if conquests > 0 then
 		d.conquests = conquests
 	end

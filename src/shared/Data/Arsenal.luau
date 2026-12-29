@@ -16,14 +16,17 @@ local IS_ROBLOX = typeof(game) == "Instance"
 local Defs: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Core.Defs)
 	else require("../Core/Defs")
+local GameConfig: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameConfig)
+	else require("./GameConfig")
 
 local Arsenal = {}
 
---- Fair Play mode (DESIGN_PRINCIPLES.md): 100% Zero Pay-to-Win.
+--- Fair Play mode (Data/GameConfig.FAIR_PLAY): 100% Zero Pay-to-Win.
 --- Every player has equal in-match access to all combat tools (Mega Nuke, Scattershot,
 --- Reinforcements, Artillery, Airfield/Airstrike, Railgun), and paid combat advantages
 --- like Rapid Reload (reload2x) are disabled.
-Arsenal.FAIR_PLAY = true
+Arsenal.FAIR_PLAY = GameConfig.FAIR_PLAY
 
 --- Gameplay tools granted equally to every player under Fair Play (never paywalled).
 Arsenal.FAIR_KEYS = {
@@ -251,7 +254,12 @@ end
 --- The cheapest item (in Stars) the player doesn't own yet: what the Stars they earn go towards.
 function Arsenal.next_goal(owned: { [string]: boolean }): Item?
 	for _, it in Arsenal.ITEMS do
-		if it.stars ~= nil and not owned[it.key] then
+		if
+			it.stars ~= nil
+			and not owned[it.key]
+			and not Arsenal.is_fair_unlocked(it.key)
+			and not Arsenal.is_fair_disabled(it.key)
+		then
 			return it
 		end
 	end

@@ -103,7 +103,11 @@ function SimArsenal.install(C)
 		end
 		local owner = s.owner
 		local title = Defs.STRUCT_TITLES[s.kind]
-		if by > 0 and self._bounty_active_n ~= 0 and self.bounty[owner] ~= nil then
+		if
+			by > 0
+			and self._bounty_active_n ~= 0
+			and (self.bounty[owner] ~= nil or (self.team_mode and self._bounty_team[self.o_team[owner]] ~= nil))
+		then
 			self:_bounty_on_struct_hit(owner, by, 1)
 		end
 		if s.level <= 1 then

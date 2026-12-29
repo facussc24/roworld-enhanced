@@ -276,7 +276,16 @@ function StructureLayer.on_structure_added(self: any, sid: number?)
 	end
 end
 StructureLayer.on_structure_changed = StructureLayer.on_structure_added
-StructureLayer.on_structure_removed = StructureLayer.on_structure_added
+function StructureLayer.on_structure_removed(self: any, sid: number?)
+	if type(sid) == "number" then
+		self._touched[sid] = true
+		self._was_building[sid] = nil
+		self._seen_level[sid] = nil
+		self._pulses[sid] = nil
+	else
+		self._dirty = true
+	end
+end
 function StructureLayer.on_structure_leveled(self: any, sid: number?)
 	if type(sid) == "number" then
 		self._touched[sid] = true
@@ -285,7 +294,7 @@ function StructureLayer.on_structure_leveled(self: any, sid: number?)
 		if s ~= nil then
 			local lv = s.level or 1
 			local prev = self._seen_level[sid]
-			if prev ~= nil and lv > prev then
+			if prev ~= nil and lv > prev and self._micro_was_on then
 				self._pulses[sid] = { kind = "levelup", t0 = FrameClock.now() }
 			end
 			self._seen_level[sid] = lv
@@ -719,13 +728,15 @@ function StructureLayer._tick_micro(self: any, st: any, rt: number, zoom: number
 
 				local arm = Instance.new("Frame")
 				arm.Name = "SamArm"
-				arm.AnchorPoint = Vector2.new(0, 0.5)
+				-- Roblox rotates GuiObjects around geometric center (0.5, 0.5), so center-anchor
+				-- and position the arm's midpoint at (x + cos(ang)*rad*0.5, y + sin(ang)*rad*0.5).
+				arm.AnchorPoint = Vector2.new(0.5, 0.5)
 				arm.BackgroundColor3 = Color3.fromRGB(134, 239, 172)
 				arm.BorderSizePixel = 0
 				arm.ZIndex = StructureLayer.Z
 				arm.Parent = self._bar_root
 
-				g = { ring = ring, stroke = str, arm = arm, vis = true }
+				g = { ring = ring, stroke = str, arm = arm, vis = true, rx = -1, ry = -1, rad = -1 }
 				self._micro_radar[nr] = g
 			end
 			if not g.vis then
@@ -735,12 +746,21 @@ function StructureLayer._tick_micro(self: any, st: any, rt: number, zoom: number
 			end
 			local rad = math.max(18, math.round(sz * 1.05))
 			local ang = (now * 2.1 + (sid % 7) * 0.9) % (math.pi * 2)
-			g.ring.Position = UDim2.fromOffset(x, y)
-			g.ring.Size = UDim2.fromOffset(rad * 2, rad * 2)
+			if g.rx ~= x or g.ry ~= y then
+				g.rx, g.ry = x, y
+				g.ring.Position = UDim2.fromOffset(x, y)
+			end
+			if g.rad ~= rad then
+				g.rad = rad
+				g.ring.Size = UDim2.fromOffset(rad * 2, rad * 2)
+				g.arm.Size = UDim2.fromOffset(rad, 2)
+			end
 			g.ring.BackgroundTransparency = 1 - 0.08 * alpha
 			g.stroke.Transparency = 1 - 0.45 * alpha
-			g.arm.Position = UDim2.fromOffset(x, y)
-			g.arm.Size = UDim2.fromOffset(rad, 2)
+			g.arm.Position = UDim2.fromOffset(
+				math.round(x + math.cos(ang) * rad * 0.5),
+				math.round(y + math.sin(ang) * rad * 0.5)
+			)
 			g.arm.Rotation = math.deg(ang)
 			g.arm.BackgroundTransparency = 1 - 0.72 * alpha
 

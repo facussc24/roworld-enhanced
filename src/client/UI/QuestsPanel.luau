@@ -4,7 +4,9 @@
 -- Displays:
 --   1. Compact 7-Day Login Streak strip (Days 1-6 Stars, Day 7 +50 Crate Shards) with one-click Claim.
 --   2. 3 UTC Daily Missions with progress bars, Stars + Crate Shards rewards, and Claim buttons.
--- Fits cleanly on desktop and landscape phones (~340px total height). Auto-localizes ES / EN via Locale.
+-- Uses sibling dim + Active card (interior clicks never close the modal), responsive UIScale fitted
+-- to ctx:clear_rect() for landscape phones, and left-edge launcher placement clear of CrateButton
+-- and Leaderboard. Auto-localizes ES / EN via Locale.
 local IS_ROBLOX = typeof(game) == "Instance"
 local DailyQuests: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.DailyQuests)
@@ -21,12 +23,14 @@ QuestsPanel.__index = QuestsPanel
 
 local FONT_B = Font.fromId(12187365977, Enum.FontWeight.Bold)
 local FONT_M = Font.fromId(12187365977, Enum.FontWeight.Medium)
+local DESIGN_W, DESIGN_H = 420, 344
 
 function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 	local self = setmetatable({}, QuestsPanel) :: any
 	self.ctx = ctx
 	self.is_open = false
 	self.visible = false
+	self.on_toggle = nil :: ((boolean) -> ())?
 	self._rows = {} :: { any }
 	self._streak_tiles = {} :: { any }
 
@@ -34,12 +38,12 @@ function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 		return self
 	end
 
-	-- Compact launcher button (top-right unobtrusive badge, shown on title & play)
+	-- Compact launcher button anchored LEFT edge (clear of top-right CrateButton & Leaderboard)
 	local btn = Instance.new("TextButton")
 	btn.Name = "DailyQuestsBtn"
-	btn.AnchorPoint = Vector2.new(1, 0)
-	btn.Position = UDim2.new(1, -14, 0, 62)
-	btn.Size = UDim2.fromOffset(122, 32)
+	btn.AnchorPoint = Vector2.new(0, 0)
+	btn.Position = UDim2.new(0, 14, 0, 14)
+	btn.Size = UDim2.fromOffset(124, 30)
 	btn.BackgroundColor3 = Color3.fromRGB(15, 23, 36)
 	btn.BackgroundTransparency = 0.12
 	btn.BorderSizePixel = 0
@@ -47,7 +51,7 @@ function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 	btn.TextSize = 12
 	btn.TextColor3 = Color3.fromRGB(250, 204, 21)
 	btn.Text = Locale.t("quests_btn")
-	btn.ZIndex = 41
+	btn.ZIndex = 20
 	btn.Visible = false
 	local bc = Instance.new("UICorner")
 	bc.CornerRadius = UDim.new(0, 9)
@@ -61,9 +65,18 @@ function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 	self._btn = btn
 	self._btn_stroke = bs
 
-	-- Centered Glass Modal
+	-- Wrapper holds dim & card as SIBLINGS so interior card clicks never bubble to dim
+	local modal = Instance.new("Frame")
+	modal.Name = "DailyQuestsModal"
+	modal.BackgroundTransparency = 1
+	modal.Size = UDim2.fromScale(1, 1)
+	modal.ZIndex = 70
+	modal.Visible = false
+	modal.Parent = parent_gui
+	self._modal = modal
+
 	local dim = Instance.new("TextButton")
-	dim.Name = "DailyQuestsModal"
+	dim.Name = "Dim"
 	dim.Text = ""
 	dim.AutoButtonColor = false
 	dim.BackgroundColor3 = Color3.fromRGB(3, 7, 18)
@@ -71,8 +84,7 @@ function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 	dim.BorderSizePixel = 0
 	dim.Size = UDim2.fromScale(1, 1)
 	dim.ZIndex = 70
-	dim.Visible = false
-	dim.Parent = parent_gui
+	dim.Parent = modal
 	self._dim = dim
 
 	local card = Instance.new("Frame")
@@ -80,11 +92,16 @@ function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.Size = UDim2.fromOffset(420, 0)
+	card.Size = UDim2.fromOffset(DESIGN_W, 0)
 	card.BackgroundColor3 = Color3.fromRGB(15, 23, 36)
 	card.BackgroundTransparency = 0.04
 	card.BorderSizePixel = 0
+	card.Active = true
 	card.ZIndex = 71
+	local cscale = Instance.new("UIScale")
+	cscale.Scale = 1
+	cscale.Parent = card
+	self._card_scale = cscale
 	local cc = Instance.new("UICorner")
 	cc.CornerRadius = UDim.new(0, 14)
 	cc.Parent = card
@@ -103,7 +120,7 @@ function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 	list.Padding = UDim.new(0, 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = card
-	card.Parent = dim
+	card.Parent = modal
 	self._card = card
 
 	local head = Instance.new("Frame")
@@ -298,23 +315,55 @@ function QuestsPanel.new(ctx: any, parent_gui: Instance?)
 	return self
 end
 
+--- Position launcher button clear of top-left safe insets & TopBar, and scale modal for phones.
+function QuestsPanel.apply_layout(self: any)
+	local ctx = self.ctx
+	if ctx == nil then
+		return
+	end
+	local area = ctx:clear_rect()
+	if self._btn ~= nil then
+		local left_x = math.floor(math.max(12, area.Min.X + 10))
+		local res_y = if ctx.reserved_top_left ~= nil then ctx.reserved_top_left.Max.Y else 0
+		local top_y = math.floor(math.max(area.Min.Y + 8, res_y + 8))
+		self._btn.Position = UDim2.fromOffset(left_x, top_y)
+	end
+	if self._card ~= nil and self._card_scale ~= nil then
+		local sc = math.min((area.Width - 20) / DESIGN_W, (area.Height - 16) / DESIGN_H, 1.0)
+		self._card_scale.Scale = math.max(0.62, sc)
+		local cx = math.floor(area.Min.X + area.Width * 0.5)
+		local cy = math.floor(area.Min.Y + area.Height * 0.5)
+		self._card.Position = UDim2.fromOffset(cx, cy)
+	end
+end
+
 function QuestsPanel.set_visible(self: any, on: boolean)
 	self.visible = on
 	if self._btn ~= nil then
 		self._btn.Visible = on
+		if on then
+			self:apply_layout()
+		end
 	end
-	if not on then
+	if not on and self.is_open then
 		self:set_open(false)
 	end
 end
 
 function QuestsPanel.set_open(self: any, on: boolean)
+	if self.is_open == on then
+		return
+	end
 	self.is_open = on
-	if self._dim ~= nil then
-		self._dim.Visible = on
+	if self._modal ~= nil then
+		self._modal.Visible = on
 	end
 	if on then
 		self:refresh()
+		self:apply_layout()
+	end
+	if type(self.on_toggle) == "function" then
+		pcall(self.on_toggle, on)
 	end
 end
 
@@ -531,8 +580,8 @@ function QuestsPanel.destroy(self: any)
 	if self._btn ~= nil then
 		self._btn:Destroy()
 	end
-	if self._dim ~= nil then
-		self._dim:Destroy()
+	if self._modal ~= nil then
+		self._modal:Destroy()
 	end
 end
 

@@ -597,14 +597,16 @@ function UnitLayer.tick(self: any, _dt: number)
 			continue
 		end
 		-- Redesigned Airstrike Bomber (DESIGN_PRINCIPLES.md): clearly recognizable top-down twin-engine
-		-- bomber with distinct fuselage, swept wings, wing engine pods, tail stabilizer, offset ground
-		-- shadow, and twin wingtip contrails (replaces the confusing small dark triangular arrow).
-		if n.kind == Defs.N_AIRSTRIKE then
+		-- bomber with distinct fuselage, swept wings, wing engine pods, tail stabilizer, owner stripe,
+		-- offset ground shadow, and twin wingtip contrails (keeps pulsing red target ring below!).
+		local is_bomber = n.kind == Defs.N_AIRSTRIKE
+		local c = st:owner_color(n.owner)
+		if is_bomber then
+			local W = st.map.W or Defs.W
+			local u0, v0 = centre(n.from_tile, W)
+			local u1, v1 = centre(n.to_tile, W)
+			local ang = math.atan2(v1 - v0, u1 - u0)
 			local x, y = cam:map_to_screen(UnitLayer.nuke_uv(st, n, t))
-			local prev_u, prev_v = UnitLayer.nuke_uv(st, n, math.max(0, t - 0.06))
-			local px_prev, py_prev = cam:map_to_screen(prev_u, prev_v)
-			local head_dx, head_dy = x - px_prev, y - py_prev
-			local ang = if head_dx * head_dx + head_dy * head_dy > 1e-4 then math.atan2(head_dy, head_dx) else 0
 			local bsz = math.clamp(npx * 1.65, 22, 46)
 			-- Twin subtle white wingtip contrails
 			if t > 0.04 then
@@ -622,13 +624,13 @@ function UnitLayer.tick(self: any, _dt: number)
 				self._bombers_used += 1
 				local bm = self._bombers[self._bombers_used]
 				if bm == nil then
-					local function build_plane(name: string, fill: Color3, outline: Color3?, trans: number, z: number): Frame
+					local function build_plane(name: string, fill: Color3, outline: Color3?, trans: number, z: number): (Frame, Frame?)
 						local holder = Instance.new("Frame")
 						holder.Name = name
 						holder.AnchorPoint = Vector2.new(0.5, 0.5)
 						holder.BackgroundTransparency = 1
 						holder.ZIndex = z
-						local function part(pname: string, sx_s: number, sy_s: number, px_s: number, py_s: number, rad: number?)
+						local function part(pname: string, sx_s: number, sy_s: number, px_s: number, py_s: number, rad: number?): Frame
 							local f = Instance.new("Frame")
 							f.Name = pname
 							f.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -651,6 +653,7 @@ function UnitLayer.tick(self: any, _dt: number)
 								st_o.Parent = f
 							end
 							f.Parent = holder
+							return f
 						end
 						-- Main broad wings (perpendicular to flight axis X)
 						part("Wings", 0.24, 0.96, 0.52, 0.50, 0.25)
@@ -658,27 +661,31 @@ function UnitLayer.tick(self: any, _dt: number)
 						part("EngL", 0.22, 0.11, 0.58, 0.27, 0.4)
 						part("EngR", 0.22, 0.11, 0.58, 0.73, 0.4)
 						-- Distinct horizontal tail stabilizer at the rear
-						part("Tail", 0.14, 0.44, 0.14, 0.50, 0.25)
+						local tail_f = part("Tail", 0.14, 0.44, 0.14, 0.50, 0.25)
 						-- Fuselage along flight axis (+X nose)
 						part("Fuselage", 0.88, 0.18, 0.50, 0.50, 0.45)
 						holder.Parent = self.root
-						return holder
+						return holder, tail_f
 					end
 					local shadow = build_plane("BomberShadow", Color3.fromRGB(15, 23, 42), nil, 0.68, UnitLayer.Z)
-					local body = build_plane(
+					local body, tail_f = build_plane(
 						"BomberPlane",
 						Color3.fromRGB(226, 232, 240),
 						Color3.fromRGB(15, 23, 42),
 						0,
 						UnitLayer.Z + 2
 					)
-					bm = { root = body, shadow = shadow, body = body, vis = true }
+					bm = { root = body, shadow = shadow, body = body, tail = tail_f, col = nil, vis = true }
 					self._bombers[self._bombers_used] = bm
 				end
 				if not bm.vis then
 					bm.vis = true
 					bm.root.Visible = true
 					bm.shadow.Visible = true
+				end
+				if bm.tail ~= nil and bm.col ~= c then
+					bm.col = c
+					bm.tail.BackgroundColor3 = c
 				end
 				local deg = math.deg(ang)
 				local size_udim = UDim2.fromOffset(math.round(bsz), math.round(bsz))
@@ -689,45 +696,44 @@ function UnitLayer.tick(self: any, _dt: number)
 				bm.root.Size = size_udim
 				bm.root.Rotation = deg
 			end
-			continue
-		end
-		local c = st:owner_color(n.owner)
-		-- Custom cosmetic nuke trail tint (Data/Cosmetics.nuke_fx — 100% aesthetic, zero P2W)
-		local ocos = st.cosmetics and st.cosmetics[n.owner]
-		if ocos ~= nil and ocos.nuke_fx ~= nil then
-			local nfx = Cosmetics.item(ocos.nuke_fx)
-			if nfx ~= nil and type(nfx.trail) == "number" then
-				local hx = nfx.trail
-				c = Color3.fromRGB((hx // 65536) % 256, (hx // 256) % 256, hx % 256)
+		else
+			-- Custom cosmetic nuke trail tint (Data/Cosmetics.nuke_fx — 100% aesthetic, zero P2W)
+			local ocos = st.cosmetics and st.cosmetics[n.owner]
+			if ocos ~= nil and ocos.nuke_fx ~= nil then
+				local nfx = Cosmetics.item(ocos.nuke_fx)
+				if nfx ~= nil and type(nfx.trail) == "number" then
+					local hx = nfx.trail
+					c = Color3.fromRGB((hx // 65536) % 256, (hx // 256) % 256, hx % 256)
+				end
 			end
-		end
-		-- trail: the curve flown so far, a line through points every TRAIL_STEP full-size tiles, up to
-		-- the munition (it was a dot at each point, spaced wider than a dot: a broken line that looked
-		-- glitchy; solid since 2026-10-12)
-		local W = st.map.W or Defs.W
-		local sx, sy = centre(n.from_tile, W)
-		local dx, dy = centre(n.to_tile, W)
-		local len = math.sqrt((dx - sx) ^ 2 + (dy - sy) ^ 2) * 1.4 + 1
-		local steps = math.clamp(math.floor(len * k / UnitLayer.TRAIL_STEP), 2, TrailBudget.MAX)
-		local thick = math.max(2, math.round(cam.scale * UnitLayer.TRAIL_WIDTH))
-		local x, y = cam:map_to_screen(UnitLayer.nuke_uv(st, n, t))
-		-- (the newest `trail_dots` points: the whole trail unless many munitions fly at once)
-		local newest = math.floor(steps * t)
-		local px0, py0 = nil, nil
-		for i = math.max(0, newest - trail_dots + 1), newest + 1 do
-			local tx, ty
-			if i > newest then
-				tx, ty = x, y
-			else
-				tx, ty = cam:map_to_screen(UnitLayer.nuke_uv(st, n, i / steps))
+			-- trail: the curve flown so far, a line through points every TRAIL_STEP full-size tiles, up to
+			-- the munition (it was a dot at each point, spaced wider than a dot: a broken line that looked
+			-- glitchy; solid since 2026-10-12)
+			local W = st.map.W or Defs.W
+			local sx, sy = centre(n.from_tile, W)
+			local dx, dy = centre(n.to_tile, W)
+			local len = math.sqrt((dx - sx) ^ 2 + (dy - sy) ^ 2) * 1.4 + 1
+			local steps = math.clamp(math.floor(len * k / UnitLayer.TRAIL_STEP), 2, TrailBudget.MAX)
+			local thick = math.max(2, math.round(cam.scale * UnitLayer.TRAIL_WIDTH))
+			local x, y = cam:map_to_screen(UnitLayer.nuke_uv(st, n, t))
+			-- (the newest `trail_dots` points: the whole trail unless many munitions fly at once)
+			local newest = math.floor(steps * t)
+			local px0, py0 = nil, nil
+			for i = math.max(0, newest - trail_dots + 1), newest + 1 do
+				local tx, ty
+				if i > newest then
+					tx, ty = x, y
+				else
+					tx, ty = cam:map_to_screen(UnitLayer.nuke_uv(st, n, i / steps))
+				end
+				if px0 ~= nil and (cam:on_screen(tx, ty, thick) or cam:on_screen(px0, py0, thick)) then
+					self:_bar(px0, py0, tx, ty, thick, c)
+				end
+				px0, py0 = tx, ty
 			end
-			if px0 ~= nil and (cam:on_screen(tx, ty, thick) or cam:on_screen(px0, py0, thick)) then
-				self:_bar(px0, py0, tx, ty, thick, c)
+			if cam:on_screen(x, y, npx) then
+				self:_sprite(uid * 16 + KEY_NUKE, col, n.owner, x, y, npx, seen)
 			end
-			px0, py0 = tx, ty
-		end
-		if cam:on_screen(x, y, npx) then
-			self:_sprite(uid * 16 + KEY_NUKE, col, n.owner, x, y, npx, seen)
 		end
 		if n.kind == Defs.N_WARHEAD and not rings_for_warheads then
 			continue
@@ -830,9 +836,13 @@ function UnitLayer.tick(self: any, _dt: number)
 			b.f.Visible = false
 		end
 	end
-	for i = self._bombers_used + 1, #self._bombers do
+	for i = #self._bombers, self._bombers_used + 1, -1 do
 		local bm = self._bombers[i]
-		if bm.vis then
+		if i > self._bombers_used + 8 then
+			bm.root:Destroy()
+			bm.shadow:Destroy()
+			self._bombers[i] = nil
+		elseif bm.vis then
 			bm.vis = false
 			bm.root.Visible = false
 			bm.shadow.Visible = false

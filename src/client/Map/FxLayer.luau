@@ -459,15 +459,18 @@ function FxLayer.nuke(self: any, kind: number, tile: number, radius: number, own
 		local outer_c = hex_c3(nfx.outer)
 		local inner_c = hex_c3(nfx.inner or nfx.outer)
 		add(self, tile, 0, shock_r, FxLayer.NUKE_SHOCK_S, outer_c, kind ~= Defs.N_WARHEAD)
-		add(self, tile, 0, shock_r * 0.68, FxLayer.NUKE_SHOCK_S * 0.85, inner_c, false)
-		-- Supernova 4-point solar flare cross beams
-		if nfx.star_flare and st ~= nil and tile >= 0 then
-			local W = st.map.W or Defs.W
-			local u0, v0 = tile % W + 0.5, tile // W + 0.5
-			local arm = math.max(8, shock_r * 0.65)
-			local now_t = FrameClock.now()
-			table.insert(self._beams, { u0 = u0 - arm, v0 = v0, u1 = u0 + arm, v1 = v0, t0 = now_t, dur = 0.85, col = inner_c })
-			table.insert(self._beams, { u0 = u0, v0 = v0 - arm, u1 = u0, v1 = v0 + arm, t0 = now_t, dur = 0.85, col = inner_c })
+		-- Gate secondary ring & Supernova flare beams on non-warheads so a 350-warhead MIRV never
+		-- spawns 700 rings + 700 beams (4,900 permanent GUI instances on mobile).
+		if kind ~= Defs.N_WARHEAD then
+			add(self, tile, 0, shock_r * 0.68, FxLayer.NUKE_SHOCK_S * 0.85, inner_c, false)
+			if nfx.star_flare and st ~= nil and tile >= 0 and #self._beams < 30 then
+				local W = st.map.W or Defs.W
+				local u0, v0 = tile % W + 0.5, tile // W + 0.5
+				local arm = math.max(8, shock_r * 0.65)
+				local now_t = FrameClock.now()
+				table.insert(self._beams, { u0 = u0 - arm, v0 = v0, u1 = u0 + arm, v1 = v0, t0 = now_t, dur = 0.85, col = inner_c })
+				table.insert(self._beams, { u0 = u0, v0 = v0 - arm, u1 = u0, v1 = v0 + arm, t0 = now_t, dur = 0.85, col = inner_c })
+			end
 		end
 	else
 		-- (a warhead's ring without the flash: 350 flashes a look radius
@@ -607,19 +610,21 @@ function FxLayer.banner_color(c: any): Color3
 	return if luma < FxLayer.BANNER_MIN_LUMA then c:Lerp(Color3.new(1, 1, 1), FxLayer.BANNER_LIFT) else c
 end
 
-function FxLayer.conquest(self: any, u: number, v: number, gold: number, by: number?)
+function FxLayer.conquest(self: any, u: number, v: number, gold: number, by: number?, show_popup: boolean?)
 	local st = self._state
 	if st == nil then
 		return
 	end
 	local who = by or st.local_owner
-	table.insert(self._pops, {
-		u = u,
-		v = v,
-		t0 = FrameClock.now(),
-		text = "+ " .. FxLayer.format_gold(gold),
-		col = FxLayer.banner_color(st:owner_color(who)),
-	})
+	if show_popup ~= false then
+		table.insert(self._pops, {
+			u = u,
+			v = v,
+			t0 = FrameClock.now(),
+			text = "+ " .. FxLayer.format_gold(gold),
+			col = FxLayer.banner_color(st:owner_color(who)),
+		})
+	end
 	-- Custom Conquest FX cosmetic (Rayo Orbital + Corona / Triunfo Dorado)
 	local ocos = st.cosmetics and st.cosmetics[who]
 	if ocos ~= nil and ocos.conquest_fx ~= nil then
@@ -1157,10 +1162,12 @@ function FxLayer.tick(self: any, _dt: number)
 		end
 	end
 	pops_step(self, cam, now)
-	-- Railgun linear beams
+	-- Railgun & Supernova linear beams (viewport-clipped via Liang-Barsky + bounded pool)
 	local beams = self._beams
 	local keep_b = 0
 	local used_b = 0
+	local vp = cam.viewport or Vector2.new(1280, 720)
+	local xmin, ymin, xmax, ymax = -64, -64, vp.X + 64, vp.Y + 64
 	for i = 1, #beams do
 		local b = beams[i]
 		local p = (now - b.t0) / b.dur
@@ -1169,10 +1176,52 @@ function FxLayer.tick(self: any, _dt: number)
 		end
 		keep_b += 1
 		beams[keep_b] = b
+		if used_b >= 32 then
+			continue
+		end
 		local x0, y0 = cam:map_to_screen(b.u0, b.v0)
 		local x1, y1 = cam:map_to_screen(b.u1, b.v1)
 		local dx, dy = x1 - x0, y1 - y0
-		local len = math.sqrt(dx * dx + dy * dy)
+		-- Liang-Barsky clip to padded viewport so zoomed cross-map railgun beams never exceed GPU limits.
+		local t0_c, t1_c = 0.0, 1.0
+		local ok_clip = true
+		local function clip_edge(pp: number, qq: number): boolean
+			if pp == 0 then
+				return qq >= 0
+			end
+			local rr = qq / pp
+			if pp < 0 then
+				if rr > t1_c then
+					return false
+				end
+				if rr > t0_c then
+					t0_c = rr
+				end
+			else
+				if rr < t0_c then
+					return false
+				end
+				if rr < t1_c then
+					t1_c = rr
+				end
+			end
+			return true
+		end
+		if
+			not clip_edge(-dx, x0 - xmin)
+			or not clip_edge(dx, xmax - x0)
+			or not clip_edge(-dy, y0 - ymin)
+			or not clip_edge(dy, ymax - y0)
+		then
+			ok_clip = false
+		end
+		if not ok_clip then
+			continue
+		end
+		local cx0, cy0 = x0 + t0_c * dx, y0 + t0_c * dy
+		local cx1, cy1 = x0 + t1_c * dx, y0 + t1_c * dy
+		local cdx, cdy = cx1 - cx0, cy1 - cy0
+		local len = math.sqrt(cdx * cdx + cdy * cdy)
 		if len < 1 then
 			continue
 		end
@@ -1200,7 +1249,7 @@ function FxLayer.tick(self: any, _dt: number)
 			cc.Parent = core
 			core.Parent = self.root
 
-			g = { glow = glow, core = core, vis = true }
+			g = { glow = glow, core = core, vis = true, col = nil }
 			self._beam_gui[used_b] = g
 		end
 		if not g.vis then
@@ -1209,12 +1258,15 @@ function FxLayer.tick(self: any, _dt: number)
 			g.core.Visible = true
 		end
 		local fade = (1 - p) * (1 - p)
-		local mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
-		local deg = math.deg(math.atan2(dy, dx))
+		local mx, my = (cx0 + cx1) * 0.5, (cy0 + cy1) * 0.5
+		local deg = math.deg(math.atan2(cdy, cdx))
 		g.glow.Position = UDim2.fromOffset(math.round(mx), math.round(my))
 		g.glow.Size = UDim2.fromOffset(math.round(len), math.max(3, math.round(12 * fade)))
 		g.glow.Rotation = deg
-		g.glow.BackgroundColor3 = b.col
+		if g.col ~= b.col then
+			g.col = b.col
+			g.glow.BackgroundColor3 = b.col
+		end
 		g.glow.BackgroundTransparency = math.clamp(1 - fade * 0.72, 0, 1)
 
 		g.core.Position = UDim2.fromOffset(math.round(mx), math.round(my))
@@ -1223,9 +1275,13 @@ function FxLayer.tick(self: any, _dt: number)
 		g.core.BackgroundTransparency = math.clamp(1 - fade, 0, 1)
 	end
 	truncate(beams, keep_b)
-	for j = used_b + 1, #self._beam_gui do
+	for j = #self._beam_gui, used_b + 1, -1 do
 		local g = self._beam_gui[j]
-		if g.vis then
+		if j > 16 then
+			g.glow:Destroy()
+			g.core:Destroy()
+			self._beam_gui[j] = nil
+		elseif g.vis then
 			g.vis = false
 			g.glow.Visible = false
 			g.core.Visible = false
@@ -1279,7 +1335,7 @@ function FxLayer.tick(self: any, _dt: number)
 			cs.Parent = crown
 			crown.Parent = self.root
 
-			g = { pillar = pillar, core = core, crown = crown, vis = true }
+			g = { pillar = pillar, core = core, crown = crown, crown_stroke = cs, vis = true }
 			self._orbital_gui[used_o] = g
 		end
 		if not g.vis then
@@ -1305,6 +1361,7 @@ function FxLayer.tick(self: any, _dt: number)
 			g.crown.Position = UDim2.fromOffset(math.round(x), math.round(y - 32 - p * 14))
 			g.crown.TextColor3 = o.outer
 			g.crown.TextTransparency = math.clamp(1 - a, 0, 1)
+			g.crown_stroke.Transparency = math.clamp(1 - a, 0, 1)
 		else
 			g.crown.Visible = false
 		end

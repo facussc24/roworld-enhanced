@@ -200,11 +200,24 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 				self:_on_notice((if it ~= nil then it.title else "Arsenal item") .. " unlocked!", 0)
 			end
 		end)
-		self:_sig(session, "inventory_changed", function()
+		self:_sig(session, "inventory_changed", function(inv: any)
 			self.bar:refresh_buttons()
 			-- (the result screen's offers: what was just unlocked is no longer one)
 			if self.over ~= nil then
 				self.over:refresh_offers()
+			end
+			if self.ping_wheel ~= nil then
+				self.ping_wheel:refresh_emotes()
+			end
+			-- Client-localized Free Crate unlocked toast (ES/EN) whenever crate count rises
+			local cur_fc = if type(inv) == "table" and type(inv.merit) == "table"
+				then (tonumber(inv.merit.crates) or 0)
+				else nil
+			if cur_fc ~= nil then
+				if self._seen_free_crates ~= nil and cur_fc > self._seen_free_crates then
+					self:_on_notice(Locale.t("merit_notice"), 0)
+				end
+				self._seen_free_crates = cur_fc
 			end
 		end)
 		self:_sig(session, "hop_result", function(going: boolean)
@@ -898,6 +911,10 @@ function UIRoot._build(self)
 	hud:add_child(self.spectate_pill)
 	self.ping_wheel = PingWheel.new(ctx, self.gui)
 	self.quests_panel = QuestsPanel.new(ctx, self.gui)
+	self.quests_panel.on_toggle = function()
+		self:_update_input_gate()
+		self:_update_pause()
+	end
 	root:add_child(hud)
 
 	local target_card = TargetCard.new(ctx)
@@ -2303,7 +2320,7 @@ end
 
 function UIRoot._update_input_gate(self)
 	local ctx = self.ctx
-	local modal = self.help.is_open
+	local other_modal = self.help.is_open
 		or self.pause.is_open
 		or self.over.is_open
 		or (self.next_match ~= nil and self.next_match.is_open)
@@ -2313,7 +2330,25 @@ function UIRoot._update_input_gate(self)
 		or (self.arsenal ~= nil and self.arsenal.is_open)
 		or (self.starter ~= nil and self.starter.is_open)
 		or (self.general ~= nil and self.general.is_open)
+	local quests_open = self.quests_panel ~= nil and self.quests_panel.is_open
+	local modal = other_modal or quests_open
 	ctx:set_world_input(not modal and not self.rotate_card.visible and not self.radial.is_open)
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:set_visible(
+			self._screen == "play" and ctx:alive_player() and not modal and not self.rotate_card.visible
+		)
+	end
+	if self.quests_panel ~= nil then
+		local show_q = (self._screen == "title" or self._screen == "play")
+			and not other_modal
+			and not self.rotate_card.visible
+		if self.quests_panel._btn ~= nil then
+			self.quests_panel._btn.Visible = show_q
+		end
+		if other_modal and quests_open then
+			self.quests_panel:set_open(false)
+		end
+	end
 	self.feed:set_visible(self.hud.visible and not self.over.is_open)
 	self.coach:set_visible(
 		self.hud.visible and (self._screen == "play" or self._screen == "spawn") and not self.over.is_open
@@ -2347,6 +2382,7 @@ function UIRoot._update_pause(self)
 	local want = (
 		self.help.is_open
 		or self.pause.is_open
+		or (self.quests_panel ~= nil and self.quests_panel.is_open)
 		or (self.takeover ~= nil and self.takeover:pending())
 		or (self.arsenal ~= nil and self.arsenal.is_open)
 	)
@@ -2421,6 +2457,12 @@ function UIRoot._layout(self)
 	self.top:apply_layout()
 	self.spawn:apply_layout()
 	self.bar:apply_layout()
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:apply_layout()
+	end
+	if self.quests_panel ~= nil then
+		self.quests_panel:apply_layout()
+	end
 	-- Leaderboard: top-right, dropping below the status pill / spawn banner when they would touch.
 	local board_top = 12.0 + ctx.insets.y
 	local board_w = if ctx.compact then 250.0 else 300.0
@@ -2621,6 +2663,7 @@ function UIRoot._process(self, delta: number)
 		self.help.is_open
 		or self.pause.is_open
 		or self.over.is_open
+		or (self.quests_panel ~= nil and self.quests_panel.is_open)
 		or self.rotate_card.visible
 		or self.radial.is_open
 	)
@@ -2744,6 +2787,15 @@ function UIRoot.destroy(self)
 	end
 	for _, c in ipairs(self._conns) do
 		c:Disconnect()
+	end
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:destroy()
+	end
+	if self.quests_panel ~= nil then
+		self.quests_panel:destroy()
+	end
+	if self.over ~= nil and self.over._timelapse ~= nil then
+		self.over._timelapse:destroy()
 	end
 	self.interact:destroy()
 	self.touch_router:destroy()

@@ -377,7 +377,7 @@ function GameOver._stars_spec(self): { [string]: any }
 	end
 	return {
 		title = "Stars earned",
-		body = "Stars unlock new weapons in the Arsenal.",
+		body = "Stars unlock cosmetic crates in the Locker.",
 		rows = rows,
 		hint = string.format("You have %s Stars", UICtx.commas(a.balance or 0)),
 		hint_color = UITheme.GOLD,
@@ -994,6 +994,9 @@ function GameOver.close(self)
 end
 
 function GameOver.apply_layout(self)
+	if self._timelapse ~= nil then
+		self._timelapse:apply_layout()
+	end
 	local ctx = self.ctx
 	local compact = ctx.compact
 	local title_px = if compact

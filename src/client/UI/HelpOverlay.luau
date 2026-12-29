@@ -263,7 +263,7 @@ local _GameConfig: any = if typeof(game) == "Instance"
 
 HelpOverlay.LEGAL = {
 	(_GameConfig.GAME_NAME or "RoWorld Enhanced")
-		.. " is a modified version of RoWorld and OpenFront. © OpenFront and Contributors. RoWorld changes © 2026 Snick Co.",
+		.. " is a modified version of RoWorld and OpenFront. © OpenFront and Contributors. RoWorld changes © 2026 Snick Co. Enhanced modifications © 2026 facussc24.",
 	"This game is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, with the additional terms in its LICENSE file. It comes with ABSOLUTELY NO WARRANTY. The licence comes with the source code.",
 	"Maps made with Natural Earth and NOAA ETOPO1 data (public domain). Country flags from Wikimedia Commons (public domain).",
 	"Not affiliated with or endorsed by OpenFront.",

@@ -567,7 +567,14 @@ end
 function MatchServer.handle_ping(self: any, peer: any, kind: any, tile: any)
 	local sim = self._mp_sim
 	local part = self._participants[peer]
-	if sim == nil or part == nil or part.spectator or part.owner == 0 then
+	if
+		sim == nil
+		or part == nil
+		or part.spectator
+		or part.owner == 0
+		or (self._stage ~= STAGE_SPAWN and self._stage ~= STAGE_PLAYING)
+		or (sim.o_alive ~= nil and sim.o_alive[part.owner] ~= 1)
+	then
 		return
 	end
 	local def = Emotes.ping(kind)
@@ -612,14 +619,24 @@ end
 function MatchServer.handle_emote(self: any, peer: any, emote_id: any)
 	local sim = self._mp_sim
 	local part = self._participants[peer]
-	if sim == nil or part == nil or part.spectator or part.owner == 0 then
+	if
+		sim == nil
+		or part == nil
+		or part.spectator
+		or part.owner == 0
+		or (self._stage ~= STAGE_SPAWN and self._stage ~= STAGE_PLAYING)
+		or (sim.o_alive ~= nil and sim.o_alive[part.owner] ~= 1)
+	then
 		return
 	end
 	local def = Emotes.emote(emote_id)
 	if def == nil then
 		return
 	end
-	if not def.free and type(self.deps.owns_cosmetic) == "function" then
+	if not def.free then
+		if type(self.deps.owns_cosmetic) ~= "function" then
+			return
+		end
 		local ok, owns = pcall(self.deps.owns_cosmetic, peer, def.id)
 		if not (ok and owns == true) then
 			return
@@ -1000,7 +1017,7 @@ function MatchServer._dress_bots(self: any, ids: any)
 	for _, it in Cosmetics.all() do
 		if it.kind == "flag" then
 			table.insert(flags, it.id)
-		elseif it.rarity == "common" or it.rarity == "rare" then
+		elseif it.kind == "skin" and (it.rarity == "common" or it.rarity == "rare") then
 			table.insert(skins, it.id)
 		end
 	end

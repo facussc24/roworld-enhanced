@@ -622,6 +622,28 @@ function SimNukes.install(C)
 		local lost = {}
 		local before = {}
 		local order = {}
+		-- Structures inside the outer radius are destroyed FIRST (before set_owner(t, 0) clears them
+		-- via _struct_tile_changed) so Bounty credits 100% of inner + outer blast structure hits.
+		local r = math.ceil(radius)
+		local r2 = radius * radius
+		local o_name = self.o_name
+		for _, s in self:structs_in_box(to, self.geo_span(to, radius), r) do
+			if not s.dead and range_d2(to, s.tile) <= r2 then
+				local so = s.owner
+				local slv = s.level
+				self:destroy_struct(s)
+				if so ~= n.owner then
+					if self._bounty_active_n ~= 0 then
+						self:_bounty_on_struct_hit(so, n.owner, slv)
+					end
+					self:msg(
+						so,
+						Defs.MSG_BAD,
+						string.format("%s destroyed your %s", o_name[n.owner], Defs.STRUCT_TITLES[s.kind])
+					)
+				end
+			end
+		end
 		local owner = self.owner
 		local flags = self.flags
 		local d_flags = self.d_flags
@@ -657,30 +679,12 @@ function SimNukes.install(C)
 			end
 			if o ~= n.owner then
 				self:add_grudge(o, n.owner, Rules.NUKE_GRUDGE_TICKS)
-				if self._bounty_active_n ~= 0 and self.bounty[o] ~= nil then
+				if self._bounty_active_n ~= 0 then
 					self:_bounty_on_tile_loss(o, n.owner, lost[o])
 				end
-			end
-		end
-		-- Structures and units inside the outer radius are destroyed.
-		local r = math.ceil(radius)
-		local r2 = radius * radius
-		local o_name = self.o_name
-		for _, s in self:structs_in_box(to, self.geo_span(to, radius), r) do
-			if not s.dead and range_d2(to, s.tile) <= r2 then
-				local so = s.owner
-				local slv = s.level
-				self:destroy_struct(s)
-				if so ~= n.owner then
-					if self._bounty_active_n ~= 0 and self.bounty[so] ~= nil then
-						self:_bounty_on_struct_hit(so, n.owner, slv)
-					end
-					self:msg(
-						so,
-						Defs.MSG_BAD,
-						string.format("%s destroyed your %s", o_name[n.owner], Defs.STRUCT_TITLES[s.kind])
-					)
-				end
+			elseif self._bounty_active_n ~= 0 then
+				-- Lower high-water mark on self-nuke so an enemy can't snipe wear gold from 1 tile.
+				self:_bounty_on_tile_loss(o, o, lost[o])
 			end
 		end
 		for _, u in self.unit_list do

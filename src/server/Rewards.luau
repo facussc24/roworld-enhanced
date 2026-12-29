@@ -147,7 +147,7 @@ function Rewards.solo_result(player: any, report: any): number
 		solo_paid[player] = t
 	end
 	local paid = deliver(player, lines, total, m.mode)
-	if deps.on_merit and real >= 4.0 then
+	if deps.on_merit and r.spawned and real >= 4.0 then
 		-- Pass validated server-measured elapsed minutes so solo Merit cannot be speed-farmed.
 		local safe = table.clone(r)
 		safe.minutes = math.min(tonumber(r.minutes) or real, real)

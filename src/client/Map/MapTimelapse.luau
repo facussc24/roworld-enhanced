@@ -155,7 +155,22 @@ function MapTimelapse._build_base(self: any, st: any)
 	end
 	self._sample_map = idx_map
 	self._terrain_rgba = base
-	self._land_total = math.max(1, tonumber(map.land_tiles) or land_n * (W * H / count))
+	self._land_total =
+		math.max(1, tonumber(map.contestable_count) or tonumber(map.land_count) or (land_n * (W * H / count)))
+end
+
+--- Rebuild base terrain & reset frames when snapshot_loaded switches the map.
+function MapTimelapse.on_snapshot(self: any)
+	local st = self._state
+	if st == nil then
+		return
+	end
+	table.clear(self._frames)
+	table.clear(self._frame_times)
+	table.clear(self._owner_rgb)
+	self._started_at = FrameClock.now()
+	self._next_sample = self._started_at
+	self:_build_base(st)
 end
 
 --- Capture one downsampled owner frame + update live MVP peaks.
@@ -177,11 +192,13 @@ function MapTimelapse.capture_now(self: any)
 			end
 			if typeof(o.color) == "Color3" then
 				local c = o.color
-				self._owner_rgb[id] = {
-					math.floor(c.R * 255 + 0.5),
-					math.floor(c.G * 255 + 0.5),
-					math.floor(c.B * 255 + 0.5),
-				}
+				local rgb = self._owner_rgb[id]
+				local r8, g8, b8 = math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)
+				if rgb == nil then
+					self._owner_rgb[id] = { r8, g8, b8 }
+				else
+					rgb[1], rgb[2], rgb[3] = r8, g8, b8
+				end
 			end
 			if (o.gold or 0) > (self._peak_gold[id] or 0) then
 				self._peak_gold[id] = o.gold
@@ -196,9 +213,11 @@ function MapTimelapse.capture_now(self: any)
 	local n = TW * TH
 	local frame = buffer.create(n * 2)
 	local owner_buf = st.owner
+	local buf_len = buffer.len(owner_buf)
 	for i = 0, n - 1 do
 		local tile = idx_map[i + 1]
-		local oid = readi32(owner_buf, tile * 4)
+		local off = tile * 4
+		local oid = if off >= 0 and off + 4 <= buf_len then readi32(owner_buf, off) else 0
 		writeu16(frame, i * 2, math.clamp(oid, 0, 65535))
 	end
 	table.insert(self._frames, frame)
@@ -207,7 +226,11 @@ end
 
 function MapTimelapse.tick(self: any, _dt: number)
 	local st = self._state
-	if st == nil or st.phase == Defs.PHASE_OVER then
+	if
+		st == nil
+		or st.phase ~= Defs.PHASE_PLAYING
+		or (self.view ~= nil and type(self.view.is_attract) == "function" and self.view:is_attract())
+	then
 		return
 	end
 	local now = FrameClock.now()

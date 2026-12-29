@@ -30,6 +30,7 @@ local function shared(name: string): any
 end
 local Cosmetics = shared("Cosmetics")
 local Products = shared("Products")
+local FairCrates = shared("FairCrates")
 local Locale = shared("Locale")
 local Prices = require("./Prices")
 local SkinPreviews: any = (function()
@@ -49,6 +50,7 @@ Locker.TABS = {
 	{ Locale.t("tab_flags"), "flag" },
 	{ Locale.t("tab_nuke_fx"), "nuke_fx" },
 	{ Locale.t("tab_conquest_fx"), "conquest_fx" },
+	{ Locale.t("tab_emotes"), "emote" },
 }
 Locker.SKIN_CARD = Vector2.new(116, 128)
 Locker.FLAG_CARD = Vector2.new(104, 96)
@@ -460,7 +462,20 @@ function Locker._build_crate(self, parent: any)
 	self._note:set_autowrap(true)
 	self._note:set_min_size(Vector2.new(Locker.CRATE_W - 32, 0))
 	v:add_child(self._note)
-	-- Fair Play Free Merit Crate tracker (LoL Hextech-style earned crates, DESIGN_PRINCIPLES.md)
+	-- Fair Play Cosmetic Star Sink: buy & open a Cosmetic Crate with earned Stars (15,000 ★)
+	self._star_btn = UITheme.button(
+		Locale.t("star_crate_btn", UICtx.commas(FairCrates.STAR_CRATE_PRICE)),
+		"GlassButton",
+		"star",
+		36.0
+	)
+	self._star_btn:set_min_size(Vector2.new(Locker.CRATE_W - 32, 36))
+	self._star_btn:set_font_size(12)
+	self._star_btn.pressed:Connect(function()
+		self:_buy_star_crate_pressed()
+	end)
+	v:add_child(self._star_btn)
+	-- Fair Play Free Crate tracker (Crate Shards / Fragmentos de Cofre, DESIGN_PRINCIPLES.md)
 	self._merit_title = UITheme.label(Locale.t("merit_title"), 11, 800, UITheme.CYAN, 2)
 	self._merit_title:set_alignment(W.ALIGN_CENTER)
 	v:add_child(self._merit_title)
@@ -540,8 +555,15 @@ function Locker._refresh_crate(self)
 	local allowed = inv.crates_allowed == true
 	local has_paid_prod = prod ~= nil and (tonumber(prod.id) or 0) > 0
 	self._buy:set_visible(allowed and not all_owned and (waiting > 0 or has_paid_prod))
-	self._odds_box:set_visible(allowed and not all_owned)
+	self._odds_box:set_visible(not all_owned and (allowed or (inv.stars or 0) >= FairCrates.STAR_CRATE_PRICE))
 	self._buy:set_disabled(busy)
+	if self._star_btn ~= nil then
+		local stars = tonumber(inv.stars) or 0
+		local sprice = FairCrates.STAR_CRATE_PRICE
+		self._star_btn:set_visible(not all_owned)
+		self._star_btn:set_disabled(busy or stars < sprice)
+		self._star_btn:set_text(Locale.t("star_crate_btn", UICtx.commas(sprice)))
+	end
 	local packs = allowed and not busy and waiting <= 0 and has_paid_prod
 	local save = if packs then self:_pack_saving(total - owned, "crate3") else nil
 	local save10 = if packs then self:_pack_saving(total - owned, "crate10") else nil
@@ -569,7 +591,7 @@ function Locker._refresh_crate(self)
 	if not allowed then
 		self._note:set_text("Crates aren't available in your country. What you own stays yours.")
 	elseif all_owned then
-		self._note:set_text("You own every skin and flag.")
+		self._note:set_text("You own every cosmetic in the Locker.")
 	elseif waiting <= 0 and not has_paid_prod then
 		self._note:set_text(Locale.t("locker_free_only_note"))
 	elseif waiting <= 0 and prod == Products.crate_first then
@@ -603,6 +625,32 @@ function Locker._refresh_crate(self)
 	end
 end
 
+function Locker._buy_star_crate_pressed(self)
+	if self._pending ~= nil then
+		return
+	end
+	local inv = self:_inv()
+	if (tonumber(inv.stars) or 0) < FairCrates.STAR_CRATE_PRICE then
+		self.ctx:sfx("deny", -4.0)
+		return
+	end
+	local s = self.ctx.session
+	if s == nil or type(s.buy_star_crate) ~= "function" then
+		return
+	end
+	self._pending = { phase = "opening", since = os.clock() }
+	self:_refresh_crate()
+	if self.opening ~= nil then
+		self.opening:play(self:_offer())
+	end
+	if not s:buy_star_crate() then
+		if self.opening ~= nil then
+			self.opening:fail("Couldn't reach the server. Try again in a moment.")
+		end
+		self:_cancel("Couldn't reach the server. Try again in a moment.")
+	end
+end
+
 function Locker._open_merit_pressed(self)
 	if self._pending ~= nil then
 		return
@@ -627,7 +675,7 @@ function Locker._on_merit_result(self, ok: boolean, res: any)
 	self:_rebuild()
 	if not ok then
 		if type(res) == "string" and res ~= "" then
-			self:_toast(res)
+			self:_toast(if res == "no merit crate" then Locale.t("merit_err_none") else res)
 		end
 		return
 	end
@@ -703,10 +751,12 @@ end
 function Locker._offer(self): any
 	local inv = self:_inv()
 	local owned = Cosmetics.crate_owned(inv.owned)
+	local prod = self:_product()
+	local has_paid_prod = prod ~= nil and (tonumber(prod.id) or 0) > 0
 	return {
 		crates = self:_crates(),
 		price = self:_price(),
-		can_more = inv.crates_allowed == true and owned < #Cosmetics.all(),
+		can_more = inv.crates_allowed == true and owned < #Cosmetics.all() and (self:_crates() > 0 or has_paid_prod),
 		wearing = function(slot: string): string?
 			return self:_equipped(slot)
 		end,
@@ -800,7 +850,8 @@ function Locker._on_result(self, ok: boolean, res: string)
 		local it = Cosmetics.item(res)
 		if it ~= nil then
 			-- the grid behind shows the new item's tab
-			self._tab = if it.kind == "flag" then 2 else 1
+			local tab_for = { skin = 1, flag = 2, nuke_fx = 3, conquest_fx = 4, emote = 5 }
+			self._tab = tab_for[it.kind] or 1
 			for j, ch in ipairs(self._tabs) do
 				ch:set_pressed_no_signal(j == self._tab)
 			end
@@ -888,7 +939,12 @@ function Locker._card(self, it: any, order: number, slot: string): TextButton
 		then UITheme.color3(UITheme.to_rgba(UITheme.AMBER))
 		elseif rar and owned then c3(rar.color)
 		else Color3.fromRGB(150, 158, 180)
-	sub.Text = if equipped then "WEARING" elseif not owned then "LOCKED" elseif rar then string.upper(rar.name) else ""
+	sub.Text = if equipped
+		then "WEARING"
+		elseif not owned then "LOCKED"
+		elseif slot == "emote" then "READY [G]"
+		elseif rar then string.upper(rar.name)
+		else ""
 	sub.Position = UDim2.new(0, math.floor(8 * s), 1, -math.floor(18 * s))
 	sub.Size = UDim2.new(1, -math.floor(16 * s), 0, math.floor(12 * s))
 	sub.ZIndex = 42
@@ -908,6 +964,10 @@ function Locker._card(self, it: any, order: number, slot: string): TextButton
 	b.Activated:Connect(function()
 		if not owned then
 			self.ctx:sfx("deny", -6.0)
+			return
+		end
+		if table.find(Cosmetics.SLOTS, slot) == nil then
+			self.ctx:sfx("click")
 			return
 		end
 		local se = self.ctx.session
@@ -1059,12 +1119,23 @@ function Locker.apply_layout(self)
 	self._buy3:set_font_size(if compact then 12 else 13)
 	self._buy10:set_min_size(Vector2.new(cw - 32, if compact then 34 else 42))
 	self._buy10:set_font_size(if compact then 12 else 13)
-	self._crate_v:set_separation(if compact then 5 else 8)
+	if self._star_btn ~= nil then
+		self._star_btn:set_min_size(Vector2.new(cw - 32, if compact then 30 else 36))
+		self._star_btn:set_font_size(if compact then 11 else 12)
+	end
+	if self._merit_prog ~= nil then
+		self._merit_prog:set_min_size(Vector2.new(cw - 32, 0))
+		self._merit_prog:set_font_size(if compact then 10 else 11)
+	end
+	if self._merit_btn ~= nil then
+		self._merit_btn:set_min_size(Vector2.new(cw - 32, if compact then 30 else 36))
+		self._merit_btn:set_font_size(if compact then 11 else 12)
+	end
+	self._crate_v:set_separation(if compact then 4 else 7)
 	local gw = math.clamp(area.Width - cw - 110, 300, Locker.GRID_SIZE.X)
 	local gh = math.clamp(area.Height - (if compact then 120 else 170), 120, Locker.GRID_SIZE.Y)
 	self._host:set_min_size(Vector2.new(gw, gh))
-	-- still taller than the screen (a short phone): the grid gives up what it can, then the card its
-	-- note (the price is on the button), then the 3-crate button, then the 10-crate one
+	-- still taller than the screen (720p desktop or short phone): shed non-essential height smoothly
 	self._tight = 0
 	self._note:set_visible(true)
 	if self.is_open then
@@ -1076,15 +1147,18 @@ function Locker.apply_layout(self)
 	if over() > 0 then
 		self._host:set_min_size(Vector2.new(gw, math.max(100, gh - over())))
 	end
-	if compact and over() > 0 then
+	if over() > 0 and self._art.visible then
+		self._art:set_visible(false)
+	end
+	if over() > 0 then
 		self._tight = 1
 		self._note:set_visible(false)
 	end
-	if compact and over() > 0 then
+	if over() > 0 then
 		self._tight = 2
 		self._buy3:set_visible(false)
 	end
-	if compact and over() > 0 then
+	if over() > 0 then
 		self._tight = 3
 		self._buy10:set_visible(false)
 	end

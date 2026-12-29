@@ -179,8 +179,11 @@ function PingLayer.show_emote(self: any, data: { [string]: any })
 		end
 	end
 	if u < 0 then
-		local o = st:get_owner(owner)
-		local t = if o ~= nil and o.label_tile >= 0 then o.label_tile elseif o ~= nil then o.spawn_tile else -1
+		local t = if type(st.label_tile) == "function" then st:label_tile(owner) else -1
+		if t < 0 then
+			local o = st:get_owner(owner)
+			t = if o ~= nil and tonumber(o.spawn_tile) then (o.spawn_tile :: number) else -1
+		end
 		if t < 0 then
 			return
 		end
@@ -392,10 +395,19 @@ function PingLayer.tick(self: any, _dt: number)
 		g.holder.Position = UDim2.fromOffset(math.round(x), math.round(y))
 		g.badge.Size = UDim2.fromOffset(sz, sz)
 		g.badge.BackgroundTransparency = 1 - fade
-		g.badge_stroke.Color = p.color
+		if g.col ~= p.color then
+			g.col = p.color
+			g.badge_stroke.Color = p.color
+			g.glyph.TextColor3 = p.color
+			g.ring1_stroke.Color = p.color
+			g.ring2_stroke.Color = p.color
+			g.pill_stroke.Color = p.color
+		end
 		g.badge_stroke.Transparency = 1 - fade
-		g.glyph.Text = p.glyph
-		g.glyph.TextColor3 = p.color
+		if g.glyph_txt ~= p.glyph then
+			g.glyph_txt = p.glyph
+			g.glyph.Text = p.glyph
+		end
 		g.glyph.TextTransparency = 1 - fade
 
 		-- Double concentric pulsing radar rings
@@ -404,19 +416,22 @@ function PingLayer.tick(self: any, _dt: number)
 		local d1 = math.round(28 + r1p * 74)
 		local d2 = math.round(28 + r2p * 74)
 		g.ring1.Size = UDim2.fromOffset(d1, d1)
-		g.ring1_stroke.Color = p.color
 		g.ring1_stroke.Transparency = math.clamp(1 - (1 - r1p) * 0.78 * fade, 0, 1)
 		g.ring2.Size = UDim2.fromOffset(d2, d2)
-		g.ring2_stroke.Color = p.color
 		g.ring2_stroke.Transparency = math.clamp(1 - (1 - r2p) * 0.78 * fade, 0, 1)
 
-		g.title.Text = p.label
+		if g.title_txt ~= p.label then
+			g.title_txt = p.label
+			g.title.Text = p.label
+		end
 		g.title.TextTransparency = 1 - fade
-		g.sender.Visible = p.sender ~= ""
-		g.sender.Text = p.sender
+		if g.sender_txt ~= p.sender then
+			g.sender_txt = p.sender
+			g.sender.Visible = p.sender ~= ""
+			g.sender.Text = p.sender
+		end
 		g.sender.TextTransparency = 1 - fade
 		g.pill.BackgroundTransparency = 1 - 0.9 * fade
-		g.pill_stroke.Color = p.color
 		g.pill_stroke.Transparency = 1 - 0.7 * fade
 	end
 	for i = #pings, keep_p + 1, -1 do

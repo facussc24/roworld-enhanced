@@ -130,6 +130,7 @@ Protocol.OP = {
 	STREAK = 52, -- server → client: ({ today, streak_day, last_claim_day, next_day, can_claim, claimed_today, reward })
 	CLAIM_STREAK = 53, -- client → server: claim today's 7-day login streak reward (Data/DailyStreak)
 	STREAK_CLAIMED = 54, -- server → client: (ok: boolean, reward_or_err: any)
+	BUY_STAR_CRATE = 55, -- client → server: buy & open 1 Cosmetic Crate with Stars (reply CRATE_RESULT)
 }
 
 Protocol.INTENT_TYPES = {

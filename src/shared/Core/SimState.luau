@@ -256,7 +256,12 @@ local function set_owner(self: any, t: number, nw: number)
 	if readi32(self.struct_at, t * 4) ~= 0 then
 		self:_struct_tile_changed(t, old, nw)
 	end
-	if old ~= 0 and nw ~= 0 and self._bounty_active_n ~= 0 and self.bounty[old] ~= nil then
+	if
+		old ~= 0
+		and nw ~= 0
+		and self._bounty_active_n ~= 0
+		and (self.bounty[old] ~= nil or (self.team_mode and self._bounty_team[self.o_team[old]] ~= nil))
+	then
 		self:_bounty_on_tile_loss(old, nw)
 	end
 end
@@ -454,6 +459,7 @@ function SimState.install(C: any)
 		--- Fast-path counter for active bounties (0 when SimBounty is idle or not installed).
 		self._bounty_active_n = 0
 		self.bounty = {}
+		self._bounty_team = {}
 	end
 
 	-- =========================================================================================

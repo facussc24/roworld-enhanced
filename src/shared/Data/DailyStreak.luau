@@ -55,7 +55,8 @@ function DailyStreak.status(streak_day: number?, last_claim_day: number?, today:
 	local sday = math.clamp(math.floor(tonumber(streak_day) or 0), 0, DailyStreak.DAYS)
 	local last = math.max(0, math.floor(tonumber(last_claim_day) or 0))
 
-	if last == tday and last > 0 then
+	-- Same day OR cross-server UTC midnight clock skew (last > tday): never allow double-claim or wipe streak!
+	if last >= tday and last > 0 then
 		local cur = math.clamp(if sday > 0 then sday else 1, 1, DailyStreak.DAYS)
 		local nxt = if cur >= DailyStreak.DAYS then 1 else (cur + 1)
 		return {

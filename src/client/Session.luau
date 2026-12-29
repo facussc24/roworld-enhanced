@@ -635,6 +635,16 @@ function Session.open_crate(self: any): boolean
 	return true
 end
 
+--- Fair Play Star sink: spend Stars to buy & open 1 Cosmetic Crate (answer comes as crate_result).
+function Session.buy_star_crate(self: any): boolean
+	local net = self.env.net
+	if net == nil or not net.connected or type(net.send) ~= "function" then
+		return false
+	end
+	net.send(OP.BUY_STAR_CRATE)
+	return true
+end
+
 --- Open one earned free Merit Crate (Data/FairCrates; answer comes as merit_crate_result).
 function Session.open_merit_crate(self: any): boolean
 	local net = self.env.net

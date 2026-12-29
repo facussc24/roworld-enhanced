@@ -50,9 +50,9 @@ do
 	local s_miss = DailyStreak.status(4, D0 + 3, D0 + 5)
 	expect(s_miss.can_claim and s_miss.next_day == 1 and s_miss.streak_broken, "missing >= 1 UTC day resets to Day 1")
 
-	-- Clock skew (future last_claim_day) -> safely resets to Day 1
+	-- Clock skew (future last_claim_day across servers at UTC midnight) -> preserves streak & blocks double-claim!
 	local s_skew = DailyStreak.status(3, D0 + 99, D0)
-	expect(s_skew.can_claim and s_skew.next_day == 1 and not s_skew.streak_broken, "future clock skew handled safely")
+	expect(not s_skew.can_claim and s_skew.claimed_today and s_skew.streak_day == 3, "future clock skew preserves streak without double-claim")
 end
 
 -- =============================================================================================

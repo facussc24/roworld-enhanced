@@ -71,7 +71,7 @@ type Plate = {
 	troops: TextLabel,
 	bounty: TextLabel,
 	bounty_stroke: UIStroke,
-	bounty_key: string,
+	bounty_key: number,
 	flag: ImageLabel,
 	flag_id: string,
 	name_stroke: UIStroke,
@@ -503,7 +503,7 @@ function NameLayer._plate(self: any, id: number): Plate
 		troops = troops,
 		bounty = bounty,
 		bounty_stroke = bys,
-		bounty_key = "",
+		bounty_key = -1,
 		flag = flag,
 		flag_id = "",
 		face = face,
@@ -666,7 +666,7 @@ function NameLayer.tick(self: any, dt: number)
 			p.px = -1 -- resize the badge with the plate
 		end
 		local b = st.bounties and st.bounties[id]
-		local bkey = if b ~= nil then (tostring(b.kind) .. ":" .. tostring(b.level)) else ""
+		local bkey = if b ~= nil then (b.kind * 16 + b.level) else -1
 		if bkey ~= p.bounty_key then
 			p.bounty_key = bkey
 			if b ~= nil then

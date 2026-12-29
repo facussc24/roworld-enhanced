@@ -1052,6 +1052,9 @@ function Purchases.use(player: any, kind: string): (boolean, string?)
 	if Products[kind] == nil then
 		return false, "unknown product"
 	end
+	if GameConfig.is_fair_blocked_product(kind) then
+		return false, "disabled"
+	end
 	local known = settled_record(player)
 	if known ~= nil and (known.credits[kind] or 0) <= 0 then
 		Purchases.stats.skipped += 1
@@ -1223,7 +1226,7 @@ function Purchases.open_crate(player: any): (boolean, string?)
 			rec.credits.crate -= 1
 			rec.owned[id] = true
 			local it = Cosmetics.item(id)
-			if it ~= nil and rec.equipped[it.kind] == nil then
+			if it ~= nil and table.find(Cosmetics.SLOTS, it.kind) ~= nil and rec.equipped[it.kind] == nil then
 				rec.equipped[it.kind] = id
 			end
 			got = id
@@ -1445,6 +1448,12 @@ function Purchases.buy_unlock(player: any, item_key: any): (boolean, string?)
 	if it == nil then
 		return false, "unknown item"
 	end
+	if Arsenal.is_fair_disabled(it.key) then
+		return false, "disabled"
+	end
+	if Arsenal.is_fair_unlocked(it.key) then
+		return false, "owned"
+	end
 	if it.stars == nil then
 		return false, "robux only"
 	end
@@ -1499,6 +1508,93 @@ function Purchases.buy_unlock(player: any, item_key: any): (boolean, string?)
 	return true, nil
 end
 
+--- Fair Play Cosmetic Star Sink: spend FairCrates.STAR_CRATE_PRICE Stars to open 1 Cosmetic Crate
+--- (same Cosmetics.roll odds, never a duplicate). Yields. Returns (ok, item_id_or_reason).
+function Purchases.buy_star_crate(player: any): (boolean, string?)
+	local price = FairCrates.STAR_CRATE_PRICE
+	local known = settled_record(player)
+	if known ~= nil then
+		if known.stars + owed_stars(player.UserId) < price then
+			Purchases.stats.skipped += 1
+			return false, "not enough"
+		end
+		if Cosmetics.roll(known.owned, 0, 0) == nil then
+			Purchases.stats.skipped += 1
+			return false, "everything owned"
+		end
+	end
+	local rng = deps.rng or Random.new()
+	local got: string? = nil
+	local why = "not enough"
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			got = nil
+			local rec = clean(old, player.UserId)
+			stored = rec
+			if rec.stars < price then
+				why = "not enough"
+				return nil
+			end
+			local id = Cosmetics.roll(rec.owned, rng:NextNumber(), rng:NextNumber())
+			if id == nil then
+				why = "everything owned"
+				return nil
+			end
+			rec.stars -= price
+			rec.owned[id] = true
+			local it = Cosmetics.item(id)
+			if it ~= nil and table.find(Cosmetics.SLOTS, it.kind) ~= nil and rec.equipped[it.kind] == nil then
+				rec.equipped[it.kind] = id
+			end
+			got = id
+			return rec
+		end)
+	end)
+	if not ok then
+		return false, "store unavailable: " .. tostring(err)
+	end
+	if stored ~= nil then
+		remember(player, stored :: Record)
+	end
+	notify(player)
+	if got == nil then
+		return false, why
+	end
+	log(string.format("%d opened cosmetic crate %s for %d Stars", player.UserId, got, price))
+	return true, got
+end
+
+--- Award Crate Shard progress onto `rec` in-place. Preserves shards up to POINTS_PER_CRATE - 1
+--- even when WEEKLY_CAP is already reached so Day-7 / Quest shards are not silently discarded.
+--- Returns (merit_added: number, earned_crate: boolean).
+local function apply_merit_shards(rec: Record, add: number, cur_week: number): (number, boolean)
+	if add <= 0 then
+		return 0, false
+	end
+	if rec.merit_week ~= cur_week then
+		rec.merit_week = cur_week
+		rec.merit_week_crates = 0
+	end
+	if rec.merit_week_crates < FairCrates.WEEKLY_CAP then
+		rec.merit_pts += add
+		local earned = false
+		if rec.merit_pts >= FairCrates.POINTS_PER_CRATE then
+			rec.merit_pts -= FairCrates.POINTS_PER_CRATE
+			rec.merit_week_crates += 1
+			rec.credits.merit_crate = math.min((rec.credits.merit_crate or 0) + 1, Purchases.MAX_CREDITS)
+			earned = true
+		end
+		return add, earned
+	end
+	-- Weekly free crate cap reached: still bank shards up to 99 toward next week.
+	local cap_pts = FairCrates.POINTS_PER_CRATE - 1
+	local space = math.max(0, cap_pts - rec.merit_pts)
+	local banked = math.min(add, space)
+	rec.merit_pts += banked
+	return banked, false
+end
+
 --- Award Merit progress from a strong match performance toward a rare free Merit Crate (Data/FairCrates).
 --- Respects FairCrates.WEEKLY_CAP so free crates remain genuinely rare and earned (LoL Hextech model).
 --- Yields. Returns (earned_crate: boolean, current_pts: number, week_crates: number).
@@ -1508,6 +1604,16 @@ function Purchases.add_merit(player: any, points: number): (boolean, number, num
 		return false, 0, 0
 	end
 	local cur_week = FairCrates.week_id(now_s())
+	local known = settled_record(player)
+	if
+		known ~= nil
+		and known.merit_week == cur_week
+		and known.merit_week_crates >= FairCrates.WEEKLY_CAP
+		and known.merit_pts >= FairCrates.POINTS_PER_CRATE - 1
+	then
+		Purchases.stats.skipped += 1
+		return false, known.merit_pts, known.merit_week_crates
+	end
 	local earned_crate = false
 	local pts_after, week_after = 0, 0
 	local stored: Record? = nil
@@ -1516,24 +1622,13 @@ function Purchases.add_merit(player: any, points: number): (boolean, number, num
 			earned_crate = false
 			local rec = clean(old, player.UserId)
 			stored = rec
-			if rec.merit_week ~= cur_week then
-				rec.merit_week = cur_week
-				rec.merit_week_crates = 0
-			end
-			if rec.merit_week_crates >= FairCrates.WEEKLY_CAP then
-				pts_after = rec.merit_pts
-				week_after = rec.merit_week_crates
-				return nil
-			end
-			rec.merit_pts += add
-			if rec.merit_pts >= FairCrates.POINTS_PER_CRATE then
-				rec.merit_pts -= FairCrates.POINTS_PER_CRATE
-				rec.merit_week_crates += 1
-				rec.credits.merit_crate = math.min((rec.credits.merit_crate or 0) + 1, Purchases.MAX_CREDITS)
-				earned_crate = true
-			end
+			local added, earned = apply_merit_shards(rec, add, cur_week)
 			pts_after = rec.merit_pts
 			week_after = rec.merit_week_crates
+			if added <= 0 and not earned then
+				return nil
+			end
+			earned_crate = earned
 			return rec
 		end)
 	end)
@@ -1546,6 +1641,110 @@ function Purchases.add_merit(player: any, points: number): (boolean, number, num
 		notify(player)
 	end
 	return earned_crate, pts_after, week_after
+end
+
+--- Combine post-match Crate Shards + Daily Quest progress into ONE atomic UpdateAsync write
+--- (halves match-end DataStore writes and closes the Handoff teleport race window). Yields.
+function Purchases.record_match_extras(
+	player: any,
+	merit_pts: number,
+	deltas: { [string]: number }?
+): (boolean, number, boolean)
+	local add = math.max(0, math.floor(tonumber(merit_pts) or 0))
+	local day = DailyQuests.day_id(now_s())
+	local cur_week = FairCrates.week_id(now_s())
+	local active = DailyQuests.for_day(day)
+	local has_quest_delta = false
+	if type(deltas) == "table" then
+		for _, q in active do
+			if (tonumber(deltas[q.metric]) or 0) > 0 then
+				has_quest_delta = true
+				break
+			end
+		end
+	end
+	if add <= 0 and not has_quest_delta then
+		return false, 0, false
+	end
+	local known = settled_record(player)
+	if known ~= nil then
+		local need_merit = add > 0
+			and not (
+				known.merit_week == cur_week
+				and known.merit_week_crates >= FairCrates.WEEKLY_CAP
+				and known.merit_pts >= FairCrates.POINTS_PER_CRATE - 1
+			)
+		local need_quest = false
+		if has_quest_delta and type(deltas) == "table" then
+			if known.daily_day ~= day then
+				need_quest = true
+			else
+				for _, q in active do
+					if
+						(tonumber(deltas[q.metric]) or 0) > 0
+						and not known.daily_claimed[q.id]
+						and (known.daily_prog[q.metric] or 0) < q.goal
+					then
+						need_quest = true
+						break
+					end
+				end
+			end
+		end
+		if not need_merit and not need_quest then
+			Purchases.stats.skipped += 1
+			return false, known.merit_pts, false
+		end
+	end
+	local earned_crate = false
+	local pts_after = 0
+	local q_changed = false
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			earned_crate = false
+			q_changed = false
+			local rec = clean(old, player.UserId)
+			stored = rec
+			local any_change = false
+			if add > 0 then
+				local added, earned = apply_merit_shards(rec, add, cur_week)
+				if added > 0 or earned then
+					any_change = true
+					earned_crate = earned
+				end
+			end
+			pts_after = rec.merit_pts
+			if has_quest_delta and type(deltas) == "table" then
+				if rec.daily_day ~= day then
+					rec.daily_day = day
+					table.clear(rec.daily_prog)
+					table.clear(rec.daily_claimed)
+				end
+				for _, q in active do
+					local qadd = math.floor(tonumber(deltas[q.metric]) or 0)
+					if qadd > 0 and not rec.daily_claimed[q.id] then
+						local cur = rec.daily_prog[q.metric] or 0
+						if cur < q.goal then
+							rec.daily_prog[q.metric] = math.min(q.goal, cur + qadd)
+							q_changed = true
+							any_change = true
+						end
+					end
+				end
+			end
+			return if any_change then rec else nil
+		end)
+	end)
+	if not ok then
+		log("match extras write failed for " .. tostring(player.UserId) .. ": " .. tostring(err))
+		return false, 0, false
+	end
+	if stored ~= nil then
+		remember(player, stored :: Record)
+		notify(player)
+	end
+	return earned_crate, pts_after, q_changed
 end
 
 --- Open 1 earned free Merit Crate (Data/FairCrates): rolls Stars, an unowned flag/icon, or an
@@ -1578,7 +1777,7 @@ function Purchases.open_merit_crate(player: any): (boolean, any)
 			elseif roll.kind == "item" and type(roll.id) == "string" then
 				rec.owned[roll.id] = true
 				local it = Cosmetics.item(roll.id)
-				if it ~= nil and rec.equipped[it.kind] == nil then
+				if it ~= nil and table.find(Cosmetics.SLOTS, it.kind) ~= nil and rec.equipped[it.kind] == nil then
 					rec.equipped[it.kind] = roll.id
 				end
 			end
@@ -1640,6 +1839,25 @@ function Purchases.progress_quests(player: any, deltas: { [string]: number }): b
 	if not relevant then
 		return false
 	end
+	-- Fast-path guard: skip DataStore write if settled record already maxed/claimed every affected quest.
+	local known = settled_record(player)
+	if known ~= nil and known.daily_day == day then
+		local needed = false
+		for _, q in active do
+			if
+				(tonumber(deltas[q.metric]) or 0) > 0
+				and not known.daily_claimed[q.id]
+				and (known.daily_prog[q.metric] or 0) < q.goal
+			then
+				needed = true
+				break
+			end
+		end
+		if not needed then
+			Purchases.stats.skipped += 1
+			return false
+		end
+	end
 	local changed = false
 	local stored: Record? = nil
 	local ok, err = pcall(function()
@@ -1693,6 +1911,21 @@ function Purchases.claim_quest(player: any, quest_id: any): (boolean, any)
 	if target == nil then
 		return false, "expired"
 	end
+	local known = settled_record(player)
+	if known ~= nil then
+		if known.daily_day ~= day then
+			Purchases.stats.skipped += 1
+			return false, "not ready"
+		end
+		if known.daily_claimed[quest_id] then
+			Purchases.stats.skipped += 1
+			return false, "already claimed"
+		end
+		if (known.daily_prog[target.metric] or 0) < target.goal then
+			Purchases.stats.skipped += 1
+			return false, "not ready"
+		end
+	end
 	local cur_week = FairCrates.week_id(now_s())
 	local reward: any = nil
 	local why = "not ready"
@@ -1717,21 +1950,8 @@ function Purchases.claim_quest(player: any, quest_id: any): (boolean, any)
 			rec.daily_claimed[quest_id] = true
 			rec.stars = math.min(rec.stars + target.stars, Purchases.MAX_STARS)
 			rec.stars_earned = math.min(rec.stars_earned + target.stars, Purchases.MAX_STARS)
-			local earned_crate = false
-			if rec.merit_week ~= cur_week then
-				rec.merit_week = cur_week
-				rec.merit_week_crates = 0
-			end
-			if rec.merit_week_crates < FairCrates.WEEKLY_CAP then
-				rec.merit_pts += target.merit
-				if rec.merit_pts >= FairCrates.POINTS_PER_CRATE then
-					rec.merit_pts -= FairCrates.POINTS_PER_CRATE
-					rec.merit_week_crates += 1
-					rec.credits.merit_crate = math.min((rec.credits.merit_crate or 0) + 1, Purchases.MAX_CREDITS)
-					earned_crate = true
-				end
-			end
-			reward = { id = quest_id, stars = target.stars, merit = target.merit, earned_crate = earned_crate }
+			local merit_added, earned_crate = apply_merit_shards(rec, target.merit, cur_week)
+			reward = { id = quest_id, stars = target.stars, merit = merit_added, earned_crate = earned_crate }
 			return rec
 		end)
 	end)
@@ -1762,7 +1982,8 @@ end
 function Purchases.claim_streak(player: any): (boolean, any)
 	local today = DailyStreak.day_id(now_s())
 	local known = settled_record(player)
-	if known ~= nil and known.streak_last_day == today and today > 0 then
+	if known ~= nil and known.streak_last_day >= today and today > 0 then
+		Purchases.stats.skipped += 1
 		return false, "already claimed"
 	end
 	local cur_week = FairCrates.week_id(now_s())
@@ -1784,26 +2005,11 @@ function Purchases.claim_streak(player: any): (boolean, any)
 			rec.streak_last_day = today
 			rec.stars = math.min(rec.stars + rew.stars, Purchases.MAX_STARS)
 			rec.stars_earned = math.min(rec.stars_earned + rew.stars, Purchases.MAX_STARS)
-			local earned_crate = false
-			if rew.merit > 0 then
-				if rec.merit_week ~= cur_week then
-					rec.merit_week = cur_week
-					rec.merit_week_crates = 0
-				end
-				if rec.merit_week_crates < FairCrates.WEEKLY_CAP then
-					rec.merit_pts += rew.merit
-					if rec.merit_pts >= FairCrates.POINTS_PER_CRATE then
-						rec.merit_pts -= FairCrates.POINTS_PER_CRATE
-						rec.merit_week_crates += 1
-						rec.credits.merit_crate = math.min((rec.credits.merit_crate or 0) + 1, Purchases.MAX_CREDITS)
-						earned_crate = true
-					end
-				end
-			end
+			local merit_added, earned_crate = apply_merit_shards(rec, rew.merit, cur_week)
 			reward = {
 				day = st.next_day,
 				stars = rew.stars,
-				merit = rew.merit,
+				merit = merit_added,
 				earned_crate = earned_crate,
 			}
 			return rec

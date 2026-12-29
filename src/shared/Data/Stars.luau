@@ -73,6 +73,12 @@ export type Result = {
 	minutes: number,
 	shares: number,
 	kills: number,
+	conquests: number?,
+	peak_share: number?,
+	cities_built: number?,
+	ports_built: number?,
+	nukes_launched: number?,
+	nukes_intercepted: number?,
 	place: number,
 	field: number,
 	bounty_stars: number?,
@@ -161,19 +167,27 @@ function Stars.sanitize(report: any, real_minutes: number): Result
 	local field = math.floor(num(rep.field, 1, Stars.MAX_FIELD))
 	local minutes = num(rep.minutes, 0, math.min(Stars.MAX_MINUTES, math.max(real_minutes, 0)))
 	local allow_bounty = minutes >= Stars.BOUNTY_MIN_MINUTES
+	local kills = math.floor(num(rep.kills, 0, math.min(field, Stars.MAX_KILLS)))
+	local shares = num(rep.shares, 0, field)
 	return {
 		spawned = rep.spawned == true,
 		left = rep.left == true,
 		won = rep.won == true and rep.left ~= true,
 		minutes = minutes,
-		shares = num(rep.shares, 0, field),
-		kills = math.floor(num(rep.kills, 0, math.min(field, Stars.MAX_KILLS))),
+		shares = shares,
+		kills = kills,
+		conquests = kills,
+		peak_share = num(rep.peak_share, 0, math.min(1, shares / math.max(field, 1) + 0.01)),
+		cities_built = math.floor(num(rep.cities_built, 0, 20)),
+		ports_built = math.floor(num(rep.ports_built, 0, 20)),
+		nukes_launched = math.floor(num(rep.nukes_launched, 0, 20)),
+		nukes_intercepted = math.floor(num(rep.nukes_intercepted, 0, 20)),
 		place = math.floor(num(rep.place, 1, field)),
 		field = field,
 		bounty_stars = if allow_bounty then math.floor(num(rep.bounty_stars, 0, Stars.MAX_BOUNTY_STARS)) else 0,
-		bounty_merit = if allow_bounty then math.floor(num(rep.bounty_merit, 0, Stars.MAX_BOUNTY_MERIT)) else 0,
-		bounties_collected = if allow_bounty then math.floor(num(rep.bounties_collected, 0, 10)) else 0,
-		bounties_survived = if allow_bounty then math.floor(num(rep.bounties_survived, 0, 3)) else 0,
+		bounty_merit = if allow_bounty then math.floor(num(rep.bounty_merit, 0, 10)) else 0,
+		bounties_collected = if allow_bounty then math.floor(num(rep.bounties_collected, 0, 3)) else 0,
+		bounties_survived = if allow_bounty then math.floor(num(rep.bounties_survived, 0, 2)) else 0,
 	}
 end
 
@@ -235,6 +249,10 @@ function Tracker.watch(self: any, id: number)
 		start = sim.tick,
 		peak = sim.o_tiles[id] or 0,
 		kills = 0,
+		cities_built = 0,
+		ports_built = 0,
+		nukes_launched = 0,
+		nukes_intercepted = 0,
 		out_tick = nil,
 		place = nil,
 		bounty_stars = 0,
@@ -262,6 +280,10 @@ function Tracker.adopt(self: any, old: number, new: number)
 		peak = 0,
 		base = sim.o_tiles[new] or 0,
 		kills = 0,
+		cities_built = 0,
+		ports_built = 0,
+		nukes_launched = 0,
+		nukes_intercepted = 0,
 		out_tick = nil,
 		place = nil,
 		bounty_stars = 0,
@@ -309,6 +331,34 @@ function Tracker.step(self: any, events: { { any } }?)
 					ks.kills += 1
 				end
 			end
+		elseif e[1] == Ev.STRUCT_ADD then
+			local skind, sowner = e[3], e[4]
+			local seat = self.seats[sowner]
+			if seat ~= nil then
+				if skind == Defs.S_CITY then
+					seat.cities_built = (seat.cities_built or 0) + 1
+				elseif skind == Defs.S_PORT then
+					seat.ports_built = (seat.ports_built or 0) + 1
+				end
+			end
+		elseif e[1] == Ev.NUKE then
+			local nkind, nowner = e[3], e[4]
+			local seat = self.seats[nowner]
+			if
+				seat ~= nil
+				and (nkind == Defs.N_ATOM or nkind == Defs.N_HYDRO or nkind == Defs.N_MEGA or nkind == Defs.N_MIRV)
+			then
+				seat.nukes_launched = (seat.nukes_launched or 0) + 1
+			end
+		elseif e[1] == Ev.SAM_LAUNCH then
+			local sam_sid, will_hit = e[2], e[6]
+			if will_hit == true or will_hit == 1 then
+				local s = sim.structs and sim.structs[sam_sid]
+				local seat = if s ~= nil then self.seats[s.owner] else nil
+				if seat ~= nil then
+					seat.nukes_intercepted = (seat.nukes_intercepted or 0) + 1
+				end
+			end
 		elseif e[1] == Ev.BOUNTY then
 			local action = e[2]
 			local winners = e[8]
@@ -354,6 +404,12 @@ function Tracker.result(self: any, id: number, left: boolean?): Result
 			minutes = 0,
 			shares = 0,
 			kills = 0,
+			conquests = 0,
+			peak_share = 0,
+			cities_built = 0,
+			ports_built = 0,
+			nukes_launched = 0,
+			nukes_intercepted = 0,
 			place = 1,
 			field = 1,
 			bounty_stars = 0,
@@ -387,6 +443,12 @@ function Tracker.result(self: any, id: number, left: boolean?): Result
 		minutes = math.max(0, (seat.out_tick or sim.tick) - seat.start) / TICKS_PER_MINUTE,
 		shares = seat.peak / share,
 		kills = seat.kills,
+		conquests = seat.kills,
+		peak_share = math.clamp(seat.peak / math.max(land, 1), 0, 1),
+		cities_built = seat.cities_built or 0,
+		ports_built = seat.ports_built or 0,
+		nukes_launched = seat.nukes_launched or 0,
+		nukes_intercepted = seat.nukes_intercepted or 0,
 		place = math.min(place, field),
 		field = field,
 		bounty_stars = seat.bounty_stars or 0,

@@ -910,13 +910,16 @@ function ServerMain.start()
 			end
 			-- a solo match starts its clock here (its Stars can't outrun it: server/Rewards)
 			local kind, mode = ...
-			if kind == "match_start" then
+			if kind == "match_start" and not is_match_server then
 				Rewards.solo_started(player, mode)
 			elseif kind == "tutorial" and mode == #TutorialData.FUNNEL then
 				-- the tutorial's last step: its Stars, once per player
 				task.spawn(Purchases.tutorial_bonus, player, TutorialData.STARS)
 			end
 		elseif op == OP.SOLO_RESULT then
+			if is_match_server then
+				return
+			end
 			local c_used = credit_budget[player] or 0
 			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
 				return
@@ -1026,6 +1029,19 @@ function ServerMain.start()
 					pcall(Analytics.report, player, "crate_opened", res)
 				end
 			end)
+		elseif op == OP.BUY_STAR_CRATE then
+			local c_used = credit_budget[player] or 0
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.buy_star_crate(player)
+				send(player, OP.CRATE_RESULT, ok, res)
+				if ok then
+					pcall(Analytics.report, player, "star_crate_opened", res)
+				end
+			end)
 		elseif op == OP.OPEN_MERIT_CRATE then
 			local c_used = credit_budget[player] or 0
 			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
@@ -1049,9 +1065,6 @@ function ServerMain.start()
 			task.spawn(function()
 				local ok, res = Purchases.claim_quest(player, qid)
 				send(player, OP.QUEST_CLAIMED, ok, if ok then qid else tostring(res), if ok then res else nil)
-				if ok and type(res) == "table" and res.earned_crate then
-					send(player, OP.NOTICE, "¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.", 0)
-				end
 			end)
 		elseif op == OP.CLAIM_STREAK then
 			local c_used = credit_budget[player] or 0
@@ -1062,9 +1075,6 @@ function ServerMain.start()
 			task.spawn(function()
 				local ok, res = Purchases.claim_streak(player)
 				send(player, OP.STREAK_CLAIMED, ok, res)
-				if ok and type(res) == "table" and res.earned_crate then
-					send(player, OP.NOTICE, "¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.", 0)
-				end
 			end)
 		elseif op == OP.EQUIP then
 			local c_used = credit_budget[player] or 0
@@ -1485,6 +1495,7 @@ function ServerMain.start()
 		end,
 		-- Stars owed to players who left before their payout could be stored (Purchases.leave_owed)
 		owed_map = owed_map,
+		now = SharedClock.now,
 		-- (Studio: the starter pack is offered before its product exists; the prompt is a test)
 		studio = RunService:IsStudio(),
 	})
@@ -1507,25 +1518,17 @@ function ServerMain.start()
 		end,
 		on_merit = function(player: Player, result: any, mode: string)
 			local deltas = DailyQuests.extract_match_deltas(result)
-			if next(deltas) ~= nil then
-				task.spawn(Purchases.progress_quests, player, deltas)
-			end
 			local pts, reason = FairCrates.evaluate_match(result, mode)
-			if pts <= 0 then
+			if pts <= 0 and next(deltas) == nil then
 				return
 			end
-			local earned, cur_pts = Purchases.add_merit(player, pts)
+			local earned, cur_pts = Purchases.record_match_extras(player, pts, deltas)
 			if earned then
-				send(
-					player,
-					OP.NOTICE,
-					"¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.",
-					0
-				)
-			elseif reason ~= nil then
+				print(string.format("[FairCrates] %s unlocked a Free Crate!", tostring(player.UserId)))
+			elseif pts > 0 and reason ~= nil then
 				print(
 					string.format(
-						"[FairCrates] %s +%d Merit (%s -> %d/%d)",
+						"[FairCrates] %s +%d Shards (%s -> %d/%d)",
 						tostring(player.UserId),
 						pts,
 						reason,

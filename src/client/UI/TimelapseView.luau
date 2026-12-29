@@ -1,9 +1,11 @@
 --!nonstrict
 -- Match Map Timelapse Player & MVP Awards Modal (ROADMAP.md).
 --
--- Attached cleanly to GameOver: offers a sleek "▶ Timelapse & MVP" button whenever a match has
--- recorded frames. Opening it replays the full map evolution at 6–8 seconds on a pixel-crisp
--- 128 x 64 EditableImage with Play/Pause, 1x/2x speed toggle, progress bar, and MVP Award cards.
+-- Attached cleanly to GameOver: offers a sleek "▶ Timelapse & MVP" pill at top-right (clear of
+-- GameOver's bottom action buttons). Opening it replays the full map evolution at 6–8 seconds on
+-- a pixel-crisp 128 x 64 EditableImage with Play/Pause, 1x/2x speed, progress bar, and MVP cards.
+-- Uses sibling dim + Active card and UIScale responsive fitting so it works on all landscape phones
+-- and cleanly destroys its EditableImage when closed.
 local IS_ROBLOX = typeof(game) == "Instance"
 local AssetService = if IS_ROBLOX then game:GetService("AssetService") else nil :: any
 local RunService = if IS_ROBLOX then game:GetService("RunService") else nil :: any
@@ -17,6 +19,7 @@ TimelapseView.__index = TimelapseView
 local FONT_B = Font.fromId(12187365977, Enum.FontWeight.Bold)
 local FONT_M = Font.fromId(12187365977, Enum.FontWeight.Medium)
 local TW, TH = 128, 64
+local DESIGN_W, DESIGN_H = 520, 444
 
 function TimelapseView.new(ctx: any, parent_gui: Instance?)
 	local self = setmetatable({}, TimelapseView) :: any
@@ -35,19 +38,19 @@ function TimelapseView.new(ctx: any, parent_gui: Instance?)
 		return self
 	end
 
-	-- Non-intrusive launcher pill at bottom-right of GameOver
+	-- Non-intrusive launcher pill at top-right of GameOver (never collides with bottom Return button)
 	local btn = Instance.new("TextButton")
 	btn.Name = "TimelapseBtn"
-	btn.AnchorPoint = Vector2.new(1, 1)
-	btn.Position = UDim2.new(1, -18, 1, -18)
-	btn.Size = UDim2.fromOffset(172, 38)
+	btn.AnchorPoint = Vector2.new(1, 0)
+	btn.Position = UDim2.new(1, -18, 0, 18)
+	btn.Size = UDim2.fromOffset(172, 36)
 	btn.BackgroundColor3 = Color3.fromRGB(15, 23, 36)
 	btn.BackgroundTransparency = 0.08
 	btn.BorderSizePixel = 0
 	btn.FontFace = FONT_B
 	btn.TextSize = 13
 	btn.TextColor3 = Color3.fromRGB(56, 189, 248)
-	btn.Text = "▶ Timelapse & MVP"
+	btn.Text = Locale.t("timelapse_btn")
 	btn.Visible = false
 	btn.ZIndex = 75
 	local bc = Instance.new("UICorner")
@@ -61,18 +64,26 @@ function TimelapseView.new(ctx: any, parent_gui: Instance?)
 	btn.Parent = parent_gui
 	self._btn = btn
 
-	-- Modal overlay
+	-- Wrapper holds dim and card as SIBLINGS so interior card clicks never bubble to dim
+	local modal = Instance.new("Frame")
+	modal.Name = "TimelapseModal"
+	modal.BackgroundTransparency = 1
+	modal.Size = UDim2.fromScale(1, 1)
+	modal.Visible = false
+	modal.ZIndex = 80
+	modal.Parent = parent_gui
+	self._modal = modal
+
 	local dim = Instance.new("TextButton")
-	dim.Name = "TimelapseModal"
+	dim.Name = "Dim"
 	dim.Text = ""
 	dim.AutoButtonColor = false
 	dim.BackgroundColor3 = Color3.fromRGB(2, 6, 23)
 	dim.BackgroundTransparency = 0.25
 	dim.BorderSizePixel = 0
 	dim.Size = UDim2.fromScale(1, 1)
-	dim.Visible = false
 	dim.ZIndex = 80
-	dim.Parent = parent_gui
+	dim.Parent = modal
 	self._dim = dim
 
 	local card = Instance.new("Frame")
@@ -80,11 +91,16 @@ function TimelapseView.new(ctx: any, parent_gui: Instance?)
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.Size = UDim2.fromOffset(520, 0)
+	card.Size = UDim2.fromOffset(DESIGN_W, 0)
 	card.BackgroundColor3 = Color3.fromRGB(15, 23, 36)
 	card.BackgroundTransparency = 0.03
 	card.BorderSizePixel = 0
+	card.Active = true
 	card.ZIndex = 81
+	local cscale = Instance.new("UIScale")
+	cscale.Scale = 1
+	cscale.Parent = card
+	self._card_scale = cscale
 	local cc = Instance.new("UICorner")
 	cc.CornerRadius = UDim.new(0, 14)
 	cc.Parent = card
@@ -103,7 +119,8 @@ function TimelapseView.new(ctx: any, parent_gui: Instance?)
 	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = card
-	card.Parent = dim
+	card.Parent = modal
+	self._card = card
 
 	-- Header
 	local head = Instance.new("Frame")
@@ -265,45 +282,63 @@ function TimelapseView.new(ctx: any, parent_gui: Instance?)
 	return self
 end
 
+--- Fit button and modal cleanly into safe viewport area (prevents clipping on landscape phones).
+function TimelapseView.apply_layout(self: any)
+	local ctx = self.ctx
+	if ctx == nil then
+		return
+	end
+	local area = ctx:clear_rect()
+	if self._btn ~= nil then
+		local right_x = math.floor(area.Max.X - 12)
+		local top_y = math.floor(area.Min.Y + 12)
+		self._btn.Position = UDim2.fromOffset(right_x, top_y)
+	end
+	if self._card ~= nil and self._card_scale ~= nil then
+		local sc = math.min((area.Width - 20) / DESIGN_W, (area.Height - 16) / DESIGN_H, 1.0)
+		self._card_scale.Scale = math.max(0.55, sc)
+		local cx = math.floor(area.Min.X + area.Width * 0.5)
+		local cy = math.floor(area.Min.Y + area.Height * 0.5)
+		self._card.Position = UDim2.fromOffset(cx, cy)
+	end
+end
+
 function TimelapseView._ensure_image(self: any): boolean
 	if self._img ~= nil then
 		return true
 	end
-	if not IS_ROBLOX or AssetService == nil then
+	if AssetService == nil or self._screen == nil then
 		return false
 	end
 	local ok, img = pcall(function()
 		return AssetService:CreateEditableImage({ Size = Vector2.new(TW, TH) })
 	end)
-	if ok and img ~= nil then
-		self._img = img
-		if self._screen ~= nil then
-			self._screen.ImageContent = Content.fromObject(img)
-		end
-		return true
+	if not ok or img == nil then
+		return false
 	end
-	return false
+	self._img = img
+	pcall(function()
+		self._screen.ImageContent = Content.fromObject(img)
+	end)
+	return true
 end
 
---- Called when GameOver opens: reveals the button if the match recorder captured >= 2 frames.
-function TimelapseView.attach_from_world(self: any)
-	local rec = if self.ctx ~= nil then self.ctx:world_call("get_timelapse", {}) else nil
-	self._recorder = rec
-	local ready = rec ~= nil and type(rec.frame_count) == "function" and rec:frame_count() >= 2
-	if self._btn ~= nil then
-		self._btn.Visible = ready
+function TimelapseView._release_image(self: any)
+	if self._screen ~= nil then
+		pcall(function()
+			self._screen.ImageContent = Content.none
+		end)
 	end
-end
-
-function TimelapseView.hide_all(self: any)
-	self:close()
-	if self._btn ~= nil then
-		self._btn.Visible = false
+	if self._img ~= nil then
+		pcall(function()
+			(self._img :: EditableImage):Destroy()
+		end)
+		self._img = nil
 	end
 end
 
 function TimelapseView._rebuild_mvps(self: any)
-	if self._mvp_row == nil then
+	if self._mvp_row == nil or self._recorder == nil then
 		return
 	end
 	for _, ch in self._mvp_row:GetChildren() do
@@ -311,43 +346,96 @@ function TimelapseView._rebuild_mvps(self: any)
 			ch:Destroy()
 		end
 	end
-	local rec = self._recorder
-	local cards = if rec ~= nil and type(rec.compute_mvps) == "function" then rec:compute_mvps() else {}
-	local n = math.max(1, math.min(4, #cards))
-	for i = 1, math.min(4, #cards) do
-		local c = cards[i]
-		local chip = Instance.new("Frame")
-		chip.Size = UDim2.new(1 / n, -6, 1, 0)
-		chip.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
-		chip.BorderSizePixel = 0
-		chip.ZIndex = 83
+	local mvps = self._recorder:compute_mvps()
+	if #mvps == 0 then
+		return
+	end
+	local n = #mvps
+	local w = math.floor((488 - (n - 1) * 8) / n)
+	for idx, m in ipairs(mvps) do
+		local card = Instance.new("Frame")
+		card.Name = "Mvp_" .. tostring(idx)
+		card.Size = UDim2.fromOffset(w, 54)
+		card.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
+		card.BorderSizePixel = 0
+		card.LayoutOrder = idx
+		card.ZIndex = 83
 		local cc = Instance.new("UICorner")
 		cc.CornerRadius = UDim.new(0, 8)
-		cc.Parent = chip
+		cc.Parent = card
 		local cs = Instance.new("UIStroke")
-		cs.Thickness = 1.2
-		cs.Color = c.color
-		cs.Transparency = 0.25
-		cs.Parent = chip
-		chip.Parent = self._mvp_row
+		cs.Thickness = 1.1
+		cs.Color = Color3.fromRGB(250, 204, 21)
+		cs.Transparency = 0.5
+		cs.Parent = card
 
-		local function lbl(text: string, y: number, sz: number, col: Color3, bold: boolean)
-			local l = Instance.new("TextLabel")
-			l.BackgroundTransparency = 1
-			l.Position = UDim2.fromOffset(7, y)
-			l.Size = UDim2.new(1, -14, 0, sz + 3)
-			l.FontFace = if bold then FONT_B else FONT_M
-			l.TextSize = sz
-			l.TextXAlignment = Enum.TextXAlignment.Left
-			l.TextTruncate = Enum.TextTruncate.AtEnd
-			l.TextColor3 = col
-			l.Text = text
-			l.ZIndex = 84
-			l.Parent = chip
+		local l1 = Instance.new("TextLabel")
+		l1.BackgroundTransparency = 1
+		l1.Position = UDim2.fromOffset(6, 4)
+		l1.Size = UDim2.new(1, -12, 0, 14)
+		l1.FontFace = FONT_B
+		l1.TextSize = 10
+		l1.TextXAlignment = Enum.TextXAlignment.Left
+		l1.TextColor3 = Color3.fromRGB(250, 204, 21)
+		l1.TextTruncate = Enum.TextTruncate.AtEnd
+		l1.Text = Locale.t(m.title_key)
+		l1.ZIndex = 84
+		l1.Parent = card
+
+		local l2 = Instance.new("TextLabel")
+		l2.BackgroundTransparency = 1
+		l2.Position = UDim2.fromOffset(6, 19)
+		l2.Size = UDim2.new(1, -12, 0, 16)
+		l2.FontFace = FONT_B
+		l2.TextSize = 12
+		l2.TextXAlignment = Enum.TextXAlignment.Left
+		l2.TextColor3 = Color3.fromRGB(248, 250, 252)
+		l2.TextTruncate = Enum.TextTruncate.AtEnd
+		l2.Text = tostring(m.name)
+		l2.ZIndex = 84
+		l2.Parent = card
+
+		local l3 = Instance.new("TextLabel")
+		l3.BackgroundTransparency = 1
+		l3.Position = UDim2.fromOffset(6, 36)
+		l3.Size = UDim2.new(1, -12, 0, 14)
+		l3.FontFace = FONT_M
+		l3.TextSize = 10
+		l3.TextXAlignment = Enum.TextXAlignment.Left
+		l3.TextColor3 = Color3.fromRGB(148, 163, 184)
+		l3.Text = tostring(m.detail)
+		l3.ZIndex = 84
+		l3.Parent = card
+
+		card.Parent = self._mvp_row
+	end
+end
+
+--- Pull the live MapTimelapse recorder from WorldView (called when GameOver opens).
+function TimelapseView.attach_from_world(self: any)
+	local rec = if self.ctx ~= nil then self.ctx:world_call("get_timelapse", {}) else nil
+	self:set_recorder(rec)
+end
+
+--- Attach the match's MapTimelapse recorder and reveal the launcher pill if frames were recorded.
+function TimelapseView.set_recorder(self: any, recorder: any)
+	self._recorder = recorder
+	local ready = recorder ~= nil and type(recorder.frame_count) == "function" and recorder:frame_count() >= 2
+	if self._btn ~= nil then
+		self._btn.Visible = ready
+		if ready then
+			self:apply_layout()
 		end
-		lbl(c.title, 4, 10, Color3.fromRGB(148, 163, 184), true)
-		lbl(c.name, 19, 12, Color3.fromRGB(248, 250, 252), true)
-		lbl(c.value, 36, 12, c.color, true)
+	end
+	if not ready then
+		self:close()
+	end
+end
+
+function TimelapseView.hide_all(self: any)
+	self:close()
+	if self._btn ~= nil then
+		self._btn.Visible = false
 	end
 end
 
@@ -364,8 +452,9 @@ function TimelapseView.open(self: any)
 		self._play_btn.Text = Locale.t("timelapse_pause")
 	end
 	self:_rebuild_mvps()
-	if self._dim ~= nil then
-		self._dim.Visible = true
+	self:apply_layout()
+	if self._modal ~= nil then
+		self._modal.Visible = true
 	end
 	self:_ensure_image()
 	if RunService ~= nil and self._conn == nil then
@@ -377,13 +466,14 @@ end
 
 function TimelapseView.close(self: any)
 	self.is_open = false
-	if self._dim ~= nil then
-		self._dim.Visible = false
+	if self._modal ~= nil then
+		self._modal.Visible = false
 	end
 	if self._conn ~= nil then
 		self._conn:Disconnect()
 		self._conn = nil
 	end
+	self:_release_image()
 end
 
 function TimelapseView._step(self: any, dt: number)
@@ -421,8 +511,8 @@ function TimelapseView.destroy(self: any)
 	if self._btn ~= nil then
 		self._btn:Destroy()
 	end
-	if self._dim ~= nil then
-		self._dim:Destroy()
+	if self._modal ~= nil then
+		self._modal:Destroy()
 	end
 end
 

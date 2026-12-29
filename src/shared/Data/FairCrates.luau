@@ -16,32 +16,36 @@ local FairCrates = {}
 
 --- Merit points required to earn 1 free Merit Crate (~3 full victories or ~5 strong top runs).
 FairCrates.POINTS_PER_CRATE = 100
+--- Fair Play cosmetic Star sink: price in Stars to buy & open 1 Cosmetic Crate in the Locker.
+FairCrates.STAR_CRATE_PRICE = 15000
 --- Maximum free Merit Crates earnable per UTC week (LoL-style scarcity).
 FairCrates.WEEKLY_CAP = 2
 --- Minimum real play minutes required to earn Merit points (prevents AFK / quick-quit farming).
 FairCrates.MIN_PLAY_MIN = 4.0
 --- Maximum extra Merit points from Bounty topples / "Rey Intocable" survival per match.
 FairCrates.MAX_BOUNTY_MERIT = 30
+--- Tighter bounty shard cap in client-reported Solo matches (anti-AFK farming).
+FairCrates.MAX_SOLO_BOUNTY_MERIT = 10
 --- Maximum total Merit points earnable from a single match (base + bounty).
 FairCrates.MAX_MATCH_POINTS = 60
 --- Seconds in a UTC week.
 FairCrates.WEEK_S = 7 * 86400
 
 --- Published transparent odds for a free Merit Crate.
---- * 55%: Bonus Stars (1,500 – 4,000)
---- * 30%: Unowned Flag / Icon
---- * 15%: Unowned Cosmetic (Skin / Nuke FX / Conquest FX / Emote, weighted by rarity)
+--- * 30%: Bonus Stars Jackpot (3,500 – 12,000 ★, usable toward 15,000 ★ Cosmetic Crates)
+--- * 40%: Unowned Flag / Icon
+--- * 30%: Unowned Cosmetic (Skin / Nuke FX / Conquest FX / Emote, weighted by rarity)
 FairCrates.ODDS = {
-	stars = 0.55,
-	flag = 0.30,
-	cosmetic = 0.15,
+	stars = 0.30,
+	flag = 0.40,
+	cosmetic = 0.30,
 }
 
 FairCrates.STARS_TIERS = {
-	{ weight = 0.55, amount = 1500, rarity = "common" },
-	{ weight = 0.30, amount = 2500, rarity = "rare" },
-	{ weight = 0.12, amount = 3500, rarity = "epic" },
-	{ weight = 0.03, amount = 5000, rarity = "legendary" },
+	{ weight = 0.50, amount = 3500, rarity = "common" },
+	{ weight = 0.32, amount = 5000, rarity = "rare" },
+	{ weight = 0.14, amount = 7500, rarity = "epic" },
+	{ weight = 0.04, amount = 12000, rarity = "legendary" },
 }
 
 export type MeritReward = {
@@ -70,8 +74,12 @@ function FairCrates.evaluate_match(result: any, mode: string?): (number, string?
 		return 0, nil
 	end
 	local won = result.won == true
-	local conquests = math.max(0, math.floor(tonumber(result.conquests) or tonumber(result.eliminations) or 0))
-	local peak = math.clamp(tonumber(result.peak_share) or tonumber(result.peak_land) or 0, 0, 1)
+	local conquests =
+		math.max(0, math.floor(tonumber(result.conquests) or tonumber(result.kills) or tonumber(result.eliminations) or 0))
+	local shares_frac = if tonumber(result.shares) ~= nil and tonumber(result.field) ~= nil and result.field > 0
+		then (tonumber(result.shares) :: number) / (tonumber(result.field) :: number)
+		else 0
+	local peak = math.clamp(tonumber(result.peak_share) or tonumber(result.peak_land) or shares_frac, 0, 1)
 	local pts = 0
 	local reason: string? = nil
 
@@ -92,8 +100,10 @@ function FairCrates.evaluate_match(result: any, mode: string?): (number, string?
 		reason = "hard_fought"
 	end
 
-	-- Server-validated bounty topples and "Rey Intocable" survivals (capped safely).
-	local bounty_merit = math.clamp(math.floor(tonumber(result.bounty_merit) or 0), 0, FairCrates.MAX_BOUNTY_MERIT)
+	-- Server-validated bounty topples and "Rey Intocable" survivals (tighter cap in Solo).
+	local m = mode or "public"
+	local bcap = if m == "public" then FairCrates.MAX_BOUNTY_MERIT else FairCrates.MAX_SOLO_BOUNTY_MERIT
+	local bounty_merit = math.clamp(math.floor(tonumber(result.bounty_merit) or 0), 0, bcap)
 	if bounty_merit > 0 then
 		pts += bounty_merit
 		if reason == nil then
@@ -102,7 +112,6 @@ function FairCrates.evaluate_match(result: any, mode: string?): (number, string?
 	end
 
 	-- Solo matches earn Merit at half rate (capped tighter than public competitive lobbies).
-	local m = mode or "public"
 	if m ~= "public" and pts > 0 then
 		pts = math.max(1, math.floor(pts * 0.5))
 	end

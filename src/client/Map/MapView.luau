@@ -349,6 +349,7 @@ function MapView.bind_state(self: any, state: any)
 	self:_connect(state.snapshot_loaded, function()
 		surface:bind(state)
 		call(self.layers.glow, "on_snapshot")
+		call(self.layers.timelapse, "on_snapshot")
 		if self.view_rules then
 			self.view_rules.use(state.rules)
 		end
@@ -781,10 +782,16 @@ function MapView.get_timelapse(self: any): any
 	return self.layers.timelapse
 end
 
---- Only the local player's conquests show, at the conquered name's location.
+--- Local player's conquests show the +gold popup + cosmetic FX; other players' equipped
+--- Conquest FX ("Rayo Orbital", "Triunfo Dorado") also render visibly for everyone.
 function MapView._on_conquest(self: any, by: number, victim: number, gold: number)
 	local st = self._state
-	if st == nil or by ~= st.local_owner or by == 0 then
+	if st == nil or by == 0 then
+		return
+	end
+	local is_mine = by == st.local_owner
+	local has_fx = st.cosmetics ~= nil and st.cosmetics[by] ~= nil and st.cosmetics[by].conquest_fx ~= nil
+	if not is_mine and not has_fx then
 		return
 	end
 	local loc = call(self.layers.labels, "name_location", victim)
@@ -797,7 +804,7 @@ function MapView._on_conquest(self: any, by: number, victim: number, gold: numbe
 		local W = st.map.W or Defs.W
 		loc = { t % W + 0.5, t // W + 0.5 }
 	end
-	call(self.layers.fx, "conquest", loc[1], loc[2], gold, by)
+	call(self.layers.fx, "conquest", loc[1], loc[2], gold, by, is_mine)
 end
 
 function MapView._on_unit_removed(self: any, uid: number, reason: number)

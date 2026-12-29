@@ -23,7 +23,7 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	pings_header = { es = "PINGS TÁCTICOS (1-4)", en = "TACTICAL PINGS (1-4)" },
 	emotes_header = { es = "EMOTES RÁPIDOS", en = "QUICK EMOTES" },
 	pings_tap_map = { es = "Tocá mapa: %s", en = "Tap map: %s" },
-	close_esc = { es = "Cerrar [G / Esc]", en = "Close [G / Esc]" },
+	close_esc = { es = "Cerrar [G / X]", en = "Close [G / X]" },
 
 	-- Fair Play & Free Crates (Crate Shards / Fragmentos de Cofre)
 	fair_play_badge = { es = "JUEGO JUSTO · GRATIS PARA TODOS", en = "FAIR PLAY · FREE FOR ALL" },
@@ -42,9 +42,11 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	merit_won_stars = { es = "¡Cofre Gratis: +%d Stars!", en = "Free Crate: +%d Stars!" },
 	merit_won_item = { es = "¡Cofre Gratis: %s (%s)!", en = "Free Crate: %s (%s)!" },
 	locker_free_only_note = {
-		es = "Juntá 100 Fragmentos jugando para abrir Cofres Gratis",
-		en = "Collect 100 Shards by playing to open Free Crates",
+		es = "Juntá Stars o 100 Fragmentos jugando para abrir Cofres",
+		en = "Earn Stars or 100 Shards by playing to open Crates",
 	},
+	star_crate_btn = { es = "Cofre Cosmético · %s ★", en = "Cosmetic Crate · %s ★" },
+	merit_err_none = { es = "Todavía no tenés un Cofre Gratis listo.", en = "No Free Crate ready yet." },
 
 	-- Daily Quests
 	quests_btn = { es = "★ Misiones", en = "★ Quests" },
@@ -116,6 +118,7 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	},
 
 	-- Timelapse & MVP
+	timelapse_btn = { es = "▶ Timelapse y MVP", en = "▶ Timelapse & MVP" },
 	timelapse_title = { es = "TIMELAPSE DE LA PARTIDA", en = "MATCH TIMELAPSE" },
 	timelapse_play = { es = "▶ Play", en = "▶ Play" },
 	timelapse_pause = { es = "❚❚ Pausa", en = "❚❚ Pause" },
@@ -130,6 +133,7 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	tab_flags = { es = "Banderas", en = "Flags" },
 	tab_nuke_fx = { es = "Nuke FX", en = "Nuke FX" },
 	tab_conquest_fx = { es = "Conquista", en = "Conquest" },
+	tab_emotes = { es = "Emotes", en = "Emotes" },
 }
 
 local forced_lang: string? = nil
