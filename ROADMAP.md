@@ -64,9 +64,15 @@ Todas respetan el **mapa plano clásico intacto** y la regla **100% Juego Justo 
   - *David vs Goliat* (derrocar al #1 teniendo < 10% del mapa), *Cúpula de Hierro* (interceptar 8 nukes en 1 partida), *Intocable* (ganar sin perder ciudades), *Relámpago* (5 conquistas en < 3 min), *Final Boss* (ganar con Bounty Nivel 3 activo).
 - [ ] Recompensan títulos, íconos y emotes exclusivos de prestigio real persistidos en `Purchases.luau`.
 
-### 3. Rango de Comandante (Prestigio) + Racha de 7 Días de Log-in
-- [ ] Progresión de rango estético visible junto al nombre (Recluta → Capitán → Coronel → General → Mariscal → Emperador) basada en victorias/desempeño real.
-- [ ] Racha diaria de 7 días (`daily_streak` en `Purchases.luau`): Stars crecientes del Día 1 al 6 y **+50 Mérito o Cofre de Mérito Gratis** en el Día 7 (retención D7 sin Pay-to-Win).
+### 3. Racha de 7 Días de Log-in *(Completada en `main`)* + Rango de Comandante *(Post-lanzamiento)*
+- [x] **Racha diaria de 7 días** (`src/shared/Data/DailyStreak.luau`, `Protocol.OP` `52..54`, `Purchases.claim_streak`, `ServerMain`, `Session`, tira visual de 7 días dentro de `QuestsPanel.luau`, `tests/daily_streak.luau`): Stars crecientes del Día 1 al 6 (`500` → `2.000`) y **2.500 Stars + 50 Fragmentos de Cofre** el Día 7 (retención D7 sin Pay-to-Win, cero llamadas extra a DataStore).
+- [ ] Progresión de Rango de Comandante estético visible junto al nombre (Recluta → Emperador) basada en victorias reales.
+
+### 7. Blindaje de Producción, Robux y Guía de Merge *(Completada en `main`)*
+- [x] **`src/shared/Data/GameConfig.luau`** conectado a `Products.luau`, `Subscription.luau`, `AdminCheck.luau`, `ServerMain.luau`, `Purchases.luau`, `Locker.luau`, `CrateButton.luau`, `TitleScreen.luau`, `HelpOverlay.luau` y `UICtx.luau`.
+- [x] Neutralización automática de IDs de Developer Products y Subscription del repositorio original (`USE_UPSTREAM_IDS = false`) + bloqueo estricto de ofertas P2W (`starter_pack`, `takeover`, `reload2x`, unlocks de combate) bajo `GameConfig.FAIR_PLAY = true`.
+- [x] **`MERGE_GUIDE.md`**: guía paso a paso para fusionar con los cambios locales en casa y publicar en Roblox hoy mismo.
+- [x] **Auditoría estática de estabilización:** `51/51` archivos `.luau` con `0` errores, `54/54` opcodes únicos (`43..54` cableados cliente+servidor), `71/71` claves bilingües ES/EN validadas y `MapSurface.luau` 100% intacto.
 
 ### 4. Mutadores / Eventos Especiales de Lobby (Votables o Rotativos)
 - [ ] Modificadores opcionales por sala sin ensuciar el mapa base:
@@ -91,7 +97,9 @@ Todas respetan el **mapa plano clásico intacto** y la regla **100% Juego Justo 
    - Disparar **Artillery**, **Airstrike** (confirmar silueta de bombardero bimotor con alas, cola y doble estela) y **Railgun** (haz cian + anillos Mach + *trauma shake*).
    - Acercar zoom (`>= 5x`) sobre City, Factory, SAM, Defense Post y Silo para verificar micro-vida (y alejar para confirmar 0 ruido visual).
    - Terminar una partida (o forzar fin en Studio) para ver el **Timelapse del mapa + premios MVP** en `GameOver`.
-3. **Locker & Misiones Diarias:**
-   - Abrir **Locker** y revisar pestañas `Skins`, `Flags`, `Nuke FX`, `Conquista` + barra de **Cofre de Mérito Gratis**.
-   - Abrir **Misiones Diarias** y confirmar rotación de 3 misiones + botón de reclamo al completar una.
-4. **Antes de publicar a Producción:** revisar `src/shared/Data/GameConfig.luau` y `PUBLISH_CHECKLIST.md`.
+3. **Locker, Racha de 7 Días & Misiones Diarias:**
+   - Abrir **Locker** y revisar pestañas `Skins`, `Flags`, `Nuke FX`, `Conquista` + barra de **Cofre Gratis (Fragmentos de Cofre)**.
+   - Abrir **Misiones Diarias** (`★ Misiones`), reclamar **Día 1** de la Racha de 7 Días y confirmar rotación de 3 misiones + botón de reclamo.
+4. **Bounty & Anti-Snowball:**
+   - Correr `.bin/lune run tests/sim_bounty.luau` y `.bin/lune run tests/daily_streak.luau` (si tenés Lune) y validar el badge `◎` en mapa + chip en Leaderboard en Studio.
+5. **Antes de publicar a Producción:** revisar `src/shared/Data/GameConfig.luau`, `MERGE_GUIDE.md` y `PUBLISH_CHECKLIST.md`.
