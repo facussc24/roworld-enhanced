@@ -30,6 +30,7 @@ local function shared(name: string): any
 end
 local Cosmetics = shared("Cosmetics")
 local Products = shared("Products")
+local Locale = shared("Locale")
 local Prices = require("./Prices")
 local SkinPreviews: any = (function()
 	local ok, m = pcall(function()
@@ -43,7 +44,12 @@ end)()
 
 local Locker = W.class(W.Control)
 
-Locker.TABS = { { "Skins", "skin" }, { "Flags", "flag" }, { "Nuke FX", "nuke_fx" }, { "Conquista", "conquest_fx" } }
+Locker.TABS = {
+	{ Locale.t("tab_skins"), "skin" },
+	{ Locale.t("tab_flags"), "flag" },
+	{ Locale.t("tab_nuke_fx"), "nuke_fx" },
+	{ Locale.t("tab_conquest_fx"), "conquest_fx" },
+}
 Locker.SKIN_CARD = Vector2.new(116, 128)
 Locker.FLAG_CARD = Vector2.new(104, 96)
 Locker.GRID_SIZE = Vector2.new(560, 430)
@@ -360,6 +366,11 @@ function Locker.bind(self, s: any)
 			self:_on_result(ok, res)
 		end)
 	end
+	if s.merit_crate_result then
+		s.merit_crate_result:Connect(function(ok, res)
+			self:_on_merit_result(ok, res)
+		end)
+	end
 end
 
 -- ---------------------------------------------------------------------------------------------
@@ -449,6 +460,22 @@ function Locker._build_crate(self, parent: any)
 	self._note:set_autowrap(true)
 	self._note:set_min_size(Vector2.new(Locker.CRATE_W - 32, 0))
 	v:add_child(self._note)
+	-- Fair Play Free Merit Crate tracker (LoL Hextech-style earned crates, DESIGN_PRINCIPLES.md)
+	self._merit_title = UITheme.label(Locale.t("merit_title"), 11, 800, UITheme.CYAN, 2)
+	self._merit_title:set_alignment(W.ALIGN_CENTER)
+	v:add_child(self._merit_title)
+	self._merit_prog = UITheme.label("", 11, 600, UITheme.TEXT_2)
+	self._merit_prog:set_alignment(W.ALIGN_CENTER)
+	self._merit_prog:set_autowrap(true)
+	self._merit_prog:set_min_size(Vector2.new(Locker.CRATE_W - 32, 0))
+	v:add_child(self._merit_prog)
+	self._merit_btn = UITheme.button(Locale.t("merit_locked_btn"), "GlassButton", "", 36.0)
+	self._merit_btn:set_min_size(Vector2.new(Locker.CRATE_W - 32, 36))
+	self._merit_btn:set_font_size(12)
+	self._merit_btn.pressed:Connect(function()
+		self:_open_merit_pressed()
+	end)
+	v:add_child(self._merit_btn)
 end
 
 function Locker._inv(self): any
@@ -553,6 +580,63 @@ function Locker._refresh_crate(self)
 		)
 	else
 		self._note:set_text("Never a duplicate")
+	end
+	-- Refresh LoL-style Free Merit Crate progress & claim button
+	local merit = inv.merit
+	local m_pts = if type(merit) == "table" then (tonumber(merit.pts) or 0) else 0
+	local m_need = if type(merit) == "table" then (tonumber(merit.needed) or 100) else 100
+	local m_wk = if type(merit) == "table" then (tonumber(merit.week_crates) or 0) else 0
+	local m_cap = if type(merit) == "table" then (tonumber(merit.week_cap) or 2) else 2
+	local m_ready = if type(merit) == "table" then (tonumber(merit.crates) or 0) else 0
+	if self._merit_prog ~= nil then
+		self._merit_prog:set_text(Locale.t("merit_progress", m_pts, m_need, m_wk, m_cap))
+	end
+	if self._merit_btn ~= nil then
+		local can_open = m_ready > 0 and not busy
+		self._merit_btn:set_disabled(not can_open)
+		self._merit_btn:set_text(
+			if m_ready > 0 then Locale.t("merit_open_btn", m_ready) else Locale.t("merit_locked_btn")
+		)
+	end
+end
+
+function Locker._open_merit_pressed(self)
+	if self._pending ~= nil then
+		return
+	end
+	local s = self.ctx.session
+	if s == nil or type(s.open_merit_crate) ~= "function" then
+		return
+	end
+	self._pending = { phase = "merit", since = os.clock() }
+	self:_refresh_crate()
+	if not s:open_merit_crate() then
+		self._pending = nil
+		self:_refresh_crate()
+	end
+end
+
+function Locker._on_merit_result(self, ok: boolean, res: any)
+	if self._pending ~= nil and self._pending.phase == "merit" then
+		self._pending = nil
+	end
+	self:_refresh_crate()
+	self:_rebuild()
+	if not ok then
+		if type(res) == "string" and res ~= "" then
+			self:_toast(res)
+		end
+		return
+	end
+	if self.ctx ~= nil and type(self.ctx.sfx) == "function" then
+		self.ctx:sfx("unlock")
+	end
+	if type(res) == "table" then
+		if res.kind == "stars" then
+			self:_toast(Locale.t("merit_won_stars", tonumber(res.amount) or 0))
+		elseif res.kind == "item" then
+			self:_toast(Locale.t("merit_won_item", tostring(res.name or res.id or "Cosmetic"), string.upper(tostring(res.rarity or "RARE"))))
+		end
 	end
 end
 
