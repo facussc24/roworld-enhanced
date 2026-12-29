@@ -62,7 +62,7 @@ Arsenal.GROUPS = {
 }
 Arsenal.KIND_TAGS = { structure = "BUILDING", nuke = "NUKE", call = "ORDER", boost = "BOOST" }
 --- Under the title.
-Arsenal.SUBTITLE = "Unlock once, keep it forever. Earn Stars by playing matches."
+Arsenal.SUBTITLE = "Unlock once, keep it forever. Earn Stars by playing matches." -- (solo sin FAIR_PLAY)
 --- Logical px: the list's width, a row's height, the item's width and its preview's height (desktop);
 --- phones put the preview beside the words.
 Arsenal.LIST_W = 236
@@ -101,6 +101,19 @@ local BAR_LIP = Color3.fromRGB(55, 37, 43)
 --- the dark a preview's ground fades into
 local NIGHT = Color3.fromRGB(20, 13, 15)
 local ROBUX = "rbxasset://textures/ui/common/robux@3x.png"
+
+--- CAMBIO PROPIO: lo que no se muestra: lo que vende poder, y lo que es solo de Robux y todavia no tiene producto.
+local function not_offered(key: any): boolean
+	if Catalog.is_fair_disabled(key) then
+		return true
+	end
+	local it = Catalog.item(key)
+	if it == nil or it.stars ~= nil then
+		return false
+	end
+	local p = (shared("Products") :: any)[it.product]
+	return p == nil or (tonumber(p.id) or 0) <= 0
+end
 
 local function c3(hex: number): Color3
 	return Color3.fromRGB((hex // 65536) % 256, (hex // 256) % 256, hex % 256)
@@ -145,18 +158,18 @@ end
 --- The item the window opens on: `focus`, else the first the player's Stars can unlock, else the first
 --- they don't have, else the first.
 function Arsenal.pick(inv: any, focus: string?): string
-	if focus ~= nil and Catalog.item(focus) ~= nil and not Catalog.is_fair_disabled(focus) then
+	if focus ~= nil and Catalog.item(focus) ~= nil and not not_offered(focus) then
 		return focus
 	end
 	local unlocks = inv.unlocks or {}
 	local stars = inv.stars or 0
 	for _, it in Catalog.ITEMS do
-		if not Catalog.is_fair_disabled(it.key) and not unlocks[it.key] and it.stars ~= nil and stars >= it.stars then
+		if not not_offered(it.key) and not unlocks[it.key] and it.stars ~= nil and stars >= it.stars then
 			return it.key
 		end
 	end
 	for _, it in Catalog.ITEMS do
-		if not Catalog.is_fair_disabled(it.key) and not unlocks[it.key] then
+		if not not_offered(it.key) and not unlocks[it.key] then
 			return it.key
 		end
 	end
@@ -347,6 +360,13 @@ function Arsenal._build_list(self)
 	local rh = (if compact then Arsenal.ROW_H_PHONE else Arsenal.ROW_H) * u
 	local order = 0
 	for _, g in Arsenal.GROUPS do
+		local any = false
+		for _, it in Catalog.ITEMS do
+			any = any or (g[2][it.kind] and not not_offered(it.key))
+		end
+		if not any then
+			continue -- (CAMBIO PROPIO: un titulo sin nada abajo no se muestra)
+		end
 		order += 1
 		new("TextLabel", {
 			Name = "Group",
@@ -361,7 +381,7 @@ function Arsenal._build_list(self)
 			ZIndex = 41,
 		}, self._list)
 		for _, it in Catalog.ITEMS do
-			if g[2][it.kind] and not Catalog.is_fair_disabled(it.key) then
+			if g[2][it.kind] and not not_offered(it.key) then
 				order += 1
 				self._rows[it.key] = self:_row(it, order, rh, u)
 			end

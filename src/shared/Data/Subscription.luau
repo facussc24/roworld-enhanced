@@ -36,6 +36,9 @@ Subscription.SKINS = {
 --- The subscription's id in this experience ("" where there is none).
 --- Uses GameConfig.SUBSCRIPTION_ID first; neutralizes upstream Snick IDs when USE_UPSTREAM_IDS=false.
 function Subscription.id(): string
+	if GameConfig.FAIR_PLAY then
+		return "" -- (CAMBIO PROPIO: regala una caja al azar o estrellas por dia; ver DESIGN_PRINCIPLES.md)
+	end
 	if type(GameConfig.SUBSCRIPTION_ID) == "string" and GameConfig.SUBSCRIPTION_ID ~= "" then
 		return GameConfig.SUBSCRIPTION_ID
 	end

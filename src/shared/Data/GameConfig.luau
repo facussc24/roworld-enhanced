@@ -1,5 +1,5 @@
 --!strict
--- Centralized Experience Configuration (PUBLISH_CHECKLIST.md & MERGE_GUIDE.md).
+-- Centralized Experience Configuration (PUBLISH_CHECKLIST.md).
 --
 -- Edit THIS single file before publishing to Roblox Production so you never have to hunt for
 -- hardcoded upstream Universe IDs, Developer Product IDs, Subscription IDs, Admin UserIds, or
@@ -50,6 +50,11 @@ GameConfig.FAIR_BLOCKED_PRODUCTS = {
 	unlock_artillery = true,
 	unlock_airfield = true,
 	unlock_railgun = true,
+	-- CAMBIO PROPIO: tampoco cajas al azar, aunque alguien cargue su numero
+	crate = true,
+	crate_first = true,
+	crate3 = true,
+	crate10 = true,
 } :: { [string]: boolean }
 
 --- Los productos de Robux (Creator Dashboard -> Monetization -> Developer Products). ESTE es el unico
@@ -61,6 +66,7 @@ GameConfig.PRODUCT_IDS = {
 
 --- Optional Roblox Monthly Subscription ID ("EXP-..." from Creator Dashboard -> Subscriptions).
 --- Leave "" to keep the General subscription offer cleanly hidden with zero API calls.
+--- (Con FAIR_PLAY no se usa: da una caja o estrellas por entrar cada dia. Data/Subscription)
 GameConfig.SUBSCRIPTION_ID = ""
 
 --- True when product `key` is forbidden by Fair Play Zero-P2W policy.
