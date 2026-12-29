@@ -62,6 +62,7 @@ export type MapCamera = typeof(setmetatable(
 		_focus_from: Vector3,
 		_focus_to: Vector3,
 		_shake: number,
+		_shake_phase: number,
 		_shake_px: Vector2,
 		_vp: Vector2,
 		version: number,
@@ -98,6 +99,7 @@ function MapCamera.new(camera: Camera?, map: any?): MapCamera
 		_focus_from = Vector3.zero,
 		_focus_to = Vector3.zero,
 		_shake = 0.0,
+		_shake_phase = 0.0,
 		_shake_px = Vector2.zero,
 		_vp = Vector2.new(1600, 900),
 		--- the anchor (anchor()): its screen position, the vectors it was made from, and as a Vector2
@@ -536,9 +538,14 @@ function MapCamera.tick(self: MapCamera, dt: number)
 		changed = true
 	end
 	if self._shake > 0.01 then
-		local r = self._shake * 10.0
-		self._shake_px = Vector2.new((math.random() * 2 - 1) * r, (math.random() * 2 - 1) * r)
-		self._shake *= 0.02 ^ dt
+		-- Damped harmonic trauma shake (smooth, weighty feel instead of noisy uniform jitter)
+		self._shake_phase += dt
+		local p = self._shake_phase
+		local r = (self._shake * self._shake) * 13.0
+		local sx = (math.sin(p * 41.7) * 0.65 + math.sin(p * 19.3 + 1.4) * 0.35) * r
+		local sy = (math.cos(p * 37.1 + 0.7) * 0.65 + math.cos(p * 23.9) * 0.35) * r
+		self._shake_px = Vector2.new(sx, sy)
+		self._shake *= 0.035 ^ dt
 		changed = true
 	elseif self._shake_px ~= Vector2.zero then
 		self._shake = 0.0

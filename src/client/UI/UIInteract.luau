@@ -10,6 +10,8 @@
 local UICtx = require("./UICtx") :: any
 local UIRules = require("./UIRules") :: any
 local Defs = UICtx.core("Defs")
+local Ev = UICtx.core("Ev")
+local Locale = UICtx.data("Locale")
 
 local _T: any = nil
 local function T(): any
@@ -1275,6 +1277,18 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 				{ "Traitor", string.format("%ds left", math.ceil((o.traitor_until - s.tick) / Defs.TICK_RATE)), Th.RED }
 			)
 		end
+		local b = s.bounties and s.bounties[own]
+		if b ~= nil then
+			local is_tr = b.kind == Ev.BOUNTY_TRAITOR
+			local btitle = if is_tr
+				then Locale.t("bounty_traitor")
+				else Locale.t("bounty_lvl_" .. tostring(math.clamp(tonumber(b.level) or 1, 1, 3)))
+			table.insert(rows, {
+				Locale.t("bounty_row_label"),
+				string.format("◎ %s · %s", btitle, Th.fmt_num(b.pool_gold)),
+				if is_tr then Th.RED else Th.GOLD,
+			})
+		end
 		-- game admins only: whether this "player" is a real person
 		local bots = if ctx.session ~= nil then ctx.session.admin_bots else nil
 		if bots ~= nil and o.kind == Defs.KIND_HUMAN and own ~= ctx:me() then
@@ -1654,6 +1668,13 @@ function UIInteract._on_key(self: any, key: Enum.KeyCode, echo: boolean): boolea
 	local handled = true
 	if key == K.Escape or key == K.X then
 		handled = self:escape()
+	elseif
+		ui:screen() == "play"
+		and self.enabled
+		and ui.ping_wheel ~= nil
+		and ui.ping_wheel:handle_key(key)
+	then
+		handled = true
 	elseif key == K.H then
 		ui:toggle_help()
 	elseif key == K.Tab then
@@ -1713,6 +1734,20 @@ end
 --- Esc: close the top-most transient thing. Returns false when there was nothing to close.
 function UIInteract.escape(self: any): boolean
 	local ui = self.ui
+	if ui.quests_panel ~= nil and ui.quests_panel.is_open then
+		ui.quests_panel:set_open(false)
+		return true
+	end
+	if ui.ping_wheel ~= nil then
+		if ui.ping_wheel.armed_ping ~= nil then
+			ui.ping_wheel:cancel_arm()
+			return true
+		end
+		if ui.ping_wheel.open then
+			ui.ping_wheel:set_open(false)
+			return true
+		end
+	end
 	local radial = self.radial
 	if radial.is_open then
 		radial:close()

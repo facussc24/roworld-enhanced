@@ -36,6 +36,7 @@ local function shared(name: string): any
 end
 local Catalog = shared("Arsenal")
 local Products = shared("Products")
+local Locale = shared("Locale")
 local Prices = require("./Prices")
 local ArsenalDemo = require("./ArsenalDemo")
 local FrameClock = require("../Map/FrameClock")
@@ -144,18 +145,18 @@ end
 --- The item the window opens on: `focus`, else the first the player's Stars can unlock, else the first
 --- they don't have, else the first.
 function Arsenal.pick(inv: any, focus: string?): string
-	if focus ~= nil and Catalog.item(focus) ~= nil then
+	if focus ~= nil and Catalog.item(focus) ~= nil and not Catalog.is_fair_disabled(focus) then
 		return focus
 	end
 	local unlocks = inv.unlocks or {}
 	local stars = inv.stars or 0
 	for _, it in Catalog.ITEMS do
-		if not unlocks[it.key] and it.stars ~= nil and stars >= it.stars then
+		if not Catalog.is_fair_disabled(it.key) and not unlocks[it.key] and it.stars ~= nil and stars >= it.stars then
 			return it.key
 		end
 	end
 	for _, it in Catalog.ITEMS do
-		if not unlocks[it.key] then
+		if not Catalog.is_fair_disabled(it.key) and not unlocks[it.key] then
 			return it.key
 		end
 	end
@@ -218,7 +219,12 @@ function Arsenal.new(c: any)
 	tv.size_flags_vertical = W.SHRINK_CENTER
 	local title = UITheme.label("ARSENAL", 20, 800, UITheme.TEXT, 3)
 	tv:add_child(title)
-	self._sub = UITheme.label(Arsenal.SUBTITLE, 12, 500, UITheme.TEXT_2)
+	self._sub = UITheme.label(
+		if Catalog.FAIR_PLAY then Locale.t("fair_play_badge") else Arsenal.SUBTITLE,
+		12,
+		if Catalog.FAIR_PLAY then 700 else 500,
+		if Catalog.FAIR_PLAY then OWNED_GREEN else UITheme.TEXT_2
+	)
 	tv:add_child(self._sub)
 	head:add_child(tv)
 	local bal = GlassPanel.new(12.0, 6.0, 999, false, 0)
@@ -355,7 +361,7 @@ function Arsenal._build_list(self)
 			ZIndex = 41,
 		}, self._list)
 		for _, it in Catalog.ITEMS do
-			if g[2][it.kind] then
+			if g[2][it.kind] and not Catalog.is_fair_disabled(it.key) then
 				order += 1
 				self._rows[it.key] = self:_row(it, order, rh, u)
 			end
@@ -475,9 +481,9 @@ function Arsenal._refresh_list(self)
 		local on = self._sel == key
 		r.button.BackgroundColor3 = if on then ROW_ON else ROW
 		r.stroke.Transparency = if on then 0 else 1
-		if inv.unlocks[key] then
+		if inv.unlocks[key] or Catalog.is_fair_unlocked(key) then
 			r.icon.Visible = false
-			r.text.Text = "OWNED"
+			r.text.Text = if Catalog.is_fair_unlocked(key) then "FREE" else "OWNED"
 			r.text.TextColor3 = OWNED_GREEN
 		elseif it.stars ~= nil and stars >= it.stars then
 			r.icon.Visible = true
@@ -929,10 +935,11 @@ function Arsenal._build_cta(self)
 	local bh = if compact then 38 else 48
 	local sh = if compact then 30 else 36
 	local y = 0
-	if inv.unlocks[it.key] then
+	if inv.unlocks[it.key] or Catalog.is_fair_unlocked(it.key) then
 		local own = button(d.cta, "Owned", y, bh, u, OWNED_GREEN, OWNED_GREEN)
 		pic(own.row, UITheme.icon("check") or "", 18, OWNED_GREEN, u, 1)
-		words(own.row, "OWNED", if compact then 15 else 17, OWNED_GREEN, u, 2, bh)
+		local label_txt = if Catalog.is_fair_unlocked(it.key) then Locale.t("fair_play_unlocked") else "OWNED"
+		words(own.row, label_txt, if compact then 13 else 15, OWNED_GREEN, u, 2, bh)
 		own.button.Active = false
 		y += bh + 8
 		self:_line(

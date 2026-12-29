@@ -117,6 +117,20 @@ Protocol.OP = {
 	-- server/Purchases.starter_seen; the INVENTORY that follows carries `starter`)
 	GENERAL = 42, -- server → client: ({ on: boolean, given: { crate: boolean?, stars: number?, skin: string? }? })
 	-- RoWorld General (Data/Subscription; server/General): subscribed or not, and what it just gave
+	-- RoWorld Enhanced: Fair Play Merit Crates + Tactical Pings & Emotes
+	OPEN_MERIT_CRATE = 43, -- client → server: open 1 earned free Merit Crate (Data/FairCrates)
+	MERIT_CRATE_RESULT = 44, -- server → client: (ok: boolean, reward_or_reason: any)
+	SEND_PING = 45, -- client → server: (kind: "attack"|"defend"|"nuke_warn"|"truce", tile: number)
+	PING = 46, -- server → client: ({ kind, tile, owner, name, color_rgba })
+	SEND_EMOTE = 47, -- client → server: (emote_id: string)
+	EMOTE = 48, -- server → client: ({ emote_id, owner, name })
+	QUESTS = 49, -- server → client: ({ day, quests = { { id, metric, goal, progress, claimed, stars, merit } } })
+	CLAIM_QUEST = 50, -- client → server: (quest_id: string)
+	QUEST_CLAIMED = 51, -- server → client: (ok: boolean, quest_id_or_err: string, reward: any?)
+	STREAK = 52, -- server → client: ({ today, streak_day, last_claim_day, next_day, can_claim, claimed_today, reward })
+	CLAIM_STREAK = 53, -- client → server: claim today's 7-day login streak reward (Data/DailyStreak)
+	STREAK_CLAIMED = 54, -- server → client: (ok: boolean, reward_or_err: any)
+	BUY_STAR_CRATE = 55, -- client → server: buy & open 1 Cosmetic Crate with Stars (reply CRATE_RESULT)
 }
 
 Protocol.INTENT_TYPES = {

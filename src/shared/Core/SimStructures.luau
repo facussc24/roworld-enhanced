@@ -815,8 +815,15 @@ function SimStructures.install(C)
 		-- are destroyed. Tribes keep what they capture until they delete it (SimAI).
 		-- (the Arsenal's structures too: they work only for an owner with their unlock)
 		if nw == 0 or s.kind == S_DEFENSE or s.kind >= S_ARTILLERY then
+			local lv = s.level
 			self:destroy_struct(s)
 			if old > 0 and nw > 0 then
+				if
+					self._bounty_active_n ~= 0
+					and (self.bounty[old] ~= nil or (self.team_mode and self._bounty_team[self.o_team[old]] ~= nil))
+				then
+					self:_bounty_on_struct_hit(old, nw, lv)
+				end
 				self:msg(
 					old,
 					Defs.MSG_BAD,
@@ -824,6 +831,14 @@ function SimStructures.install(C)
 				)
 			end
 			return
+		end
+		if
+			old > 0
+			and nw > 0
+			and self._bounty_active_n ~= 0
+			and (self.bounty[old] ~= nil or (self.team_mode and self._bounty_team[self.o_team[old]] ~= nil))
+		then
+			self:_bounty_on_struct_hit(old, nw, s.level)
 		end
 		local bo = old * STRUCT_KINDS + s.kind
 		local bn = nw * STRUCT_KINDS + s.kind

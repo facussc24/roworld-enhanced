@@ -55,8 +55,13 @@ local TargetCard = require("./TargetCard")
 local UnitCard = require("./UnitCard")
 local PlaceConfirm = require("./PlaceConfirm")
 local Coach = require("./Coach")
+local PingWheel = require("./PingWheel")
+local QuestsPanel = require("./QuestsPanel")
 local Signal = UITheme.core("Signal")
 local Defs = UICtx.core("Defs")
+local Ev = UICtx.core("Ev")
+local NumberFormat = UICtx.core("NumberFormat")
+local Locale = UICtx.data("Locale")
 
 local UIRoot = {}
 UIRoot.__index = UIRoot
@@ -202,11 +207,24 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 				self:_on_notice((if it ~= nil then it.title else "Arsenal item") .. " unlocked!", 0)
 			end
 		end)
-		self:_sig(session, "inventory_changed", function()
+		self:_sig(session, "inventory_changed", function(inv: any)
 			self.bar:refresh_buttons()
 			-- (the result screen's offers: what was just unlocked is no longer one)
 			if self.over ~= nil then
 				self.over:refresh_offers()
+			end
+			if self.ping_wheel ~= nil then
+				self.ping_wheel:refresh_emotes()
+			end
+			-- Client-localized Free Crate unlocked toast (ES/EN) whenever crate count rises
+			local cur_fc = if type(inv) == "table" and type(inv.merit) == "table"
+				then (tonumber(inv.merit.crates) or 0)
+				else nil
+			if cur_fc ~= nil then
+				if self._seen_free_crates ~= nil and cur_fc > self._seen_free_crates then
+					self:_on_notice(Locale.t("merit_notice"), 0)
+				end
+				self._seen_free_crates = cur_fc
 			end
 		end)
 		self:_sig(session, "hop_result", function(going: boolean)
@@ -263,6 +281,47 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 		self:_sig(session, "notice", function(text, severity)
 			self:_on_notice(text, severity)
 		end)
+		self:_sig(session, "ping_received", function(data)
+			ctx:world_call("show_ping", { data })
+			ctx:sfx("order_ack", -4.0, 0.05)
+		end)
+		self:_sig(session, "emote_received", function(data)
+			ctx:world_call("show_emote", { data })
+		end)
+		self:_sig(session, "quests_changed", function()
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
+		end)
+		self:_sig(session, "quest_claimed", function(ok, _qid, reward)
+			if ok and type(reward) == "table" then
+				ctx:sfx("unlock")
+				self:_on_notice(Locale.t("quest_claimed_toast", reward.stars or 0, reward.merit or 0), 0)
+			end
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
+		end)
+		self:_sig(session, "streak_changed", function()
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
+		end)
+		self:_sig(session, "streak_claimed", function(ok, reward)
+			if ok and type(reward) == "table" then
+				ctx:sfx("unlock")
+				local day_n = tonumber(reward.day) or 1
+				local st_n = tonumber(reward.stars) or 0
+				local mt_n = tonumber(reward.merit) or 0
+				local msg = if mt_n > 0
+					then Locale.t("streak_claimed_full", day_n, st_n, mt_n)
+					else Locale.t("streak_claimed_stars", day_n, st_n)
+				self:_on_notice(msg, 0)
+			end
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
+		end)
 		self:_sig(session, "building_started", function(mode)
 			self:_on_building(mode)
 		end)
@@ -295,6 +354,9 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 			inter:on_hover(t)
 		end)
 		self:_sig(world, "tile_clicked", function(t)
+			if self.ping_wheel ~= nil and self.ping_wheel:consume_click(t) then
+				return
+			end
 			inter:on_click(t)
 		end)
 		self:_sig(world, "tile_context", function(t, pos)
@@ -853,6 +915,12 @@ function UIRoot._build(self)
 	hud:add_child(alert)
 	self.spectate_pill = self:_build_spectate_pill()
 	hud:add_child(self.spectate_pill)
+	self.ping_wheel = PingWheel.new(ctx, self.gui)
+	self.quests_panel = QuestsPanel.new(ctx, self.gui)
+	self.quests_panel.on_toggle = function()
+		self:_update_input_gate()
+		self:_update_pause()
+	end
 	root:add_child(hud)
 
 	local target_card = TargetCard.new(ctx)
@@ -1884,6 +1952,10 @@ function UIRoot._bind_state(self, s: any)
 	c("traitor_marked", function(_id, _until)
 		self.board:mark_dirty()
 	end)
+	c("bounty_changed", function(action, target, kind, level, pool_gold, _expires_tick, winners)
+		self.board:mark_dirty()
+		self:_on_bounty_changed(action, target, kind, level, pool_gold, winners)
+	end)
 	c("message", function(to, cat, text)
 		adv:on_message(to, cat, text)
 	end)
@@ -2012,6 +2084,67 @@ function UIRoot._on_notice(self, text: string, severity: number)
 	self.ctx:sfx(if severity == 2 then "deny" else "toast", -4.0)
 end
 
+function UIRoot._on_bounty_changed(
+	self,
+	action: number,
+	target: number,
+	kind: number,
+	level: number,
+	pool_gold: number,
+	winners: any
+)
+	local ctx = self.ctx
+	local s = ctx.state
+	if s == nil or not ctx:in_match() then
+		return
+	end
+	local tname = s:owner_name(target)
+	local gold_str = NumberFormat.render_number(tonumber(pool_gold) or 0)
+	local me = ctx:me()
+	if action == Ev.BOUNTY_SET then
+		if kind == Ev.BOUNTY_TRAITOR then
+			self.feed:toast(Defs.MSG_BAD, Locale.t("bounty_active_traitor", tname, gold_str), "betray")
+		else
+			local title = Locale.t("bounty_lvl_" .. tostring(math.clamp(tonumber(level) or 1, 1, 3)))
+			self.feed:toast(Defs.MSG_ALERT, Locale.t("bounty_active_leader", level, title, tname, gold_str), "target")
+			ctx:sfx("toast", -4.0)
+		end
+	elseif action == Ev.BOUNTY_CLAIMED then
+		local my_gold, my_stars = 0, 0
+		local top_id = 0
+		if type(winners) == "table" then
+			if #winners > 0 and type(winners[1]) == "table" then
+				top_id = tonumber(winners[1][1]) or 0
+			end
+			for _, w in ipairs(winners) do
+				if type(w) == "table" and w[1] == me and me ~= 0 then
+					my_gold = tonumber(w[2]) or 0
+					my_stars = tonumber(w[3]) or 0
+					break
+				end
+			end
+		end
+		if my_gold > 0 or my_stars > 0 then
+			self.feed:toast(
+				Defs.MSG_GOOD,
+				Locale.t("bounty_claimed_you", tname, NumberFormat.render_number(my_gold), my_stars),
+				"target"
+			)
+			ctx:sfx("confirm")
+		else
+			local top_name = if top_id > 0 then s:owner_name(top_id) else Locale.t("bounty_coalition")
+			self.feed:toast(Defs.MSG_INFO, Locale.t("bounty_claimed_other", tname, top_name, gold_str), "target")
+		end
+	elseif action == Ev.BOUNTY_SURVIVED then
+		if target == me and me ~= 0 then
+			self.feed:toast(Defs.MSG_GOOD, Locale.t("bounty_survived_you", gold_str), "crown")
+			ctx:sfx("confirm")
+		else
+			self.feed:toast(Defs.MSG_ALERT, Locale.t("bounty_survived_other", tname, gold_str), "crown")
+		end
+	end
+end
+
 function UIRoot._on_phase_changed(self, phase: number, ticks_left: number)
 	local ctx = self.ctx
 	self.top:on_phase(phase, ticks_left)
@@ -2138,6 +2271,12 @@ function UIRoot._apply_screen(self)
 	self.board:set_visible(in_game and scr ~= "spawn")
 	self.feed:set_visible(in_game and not self.over.is_open)
 	self.attacks:set_visible(scr == "play")
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:set_visible(scr == "play" and alive and not self.over.is_open)
+	end
+	if self.quests_panel ~= nil then
+		self.quests_panel:set_visible((scr == "title" or scr == "play") and not self.over.is_open)
+	end
 	self.coach:set_visible((scr == "play" or scr == "spawn") and not self.over.is_open)
 	self.interact.enabled = scr == "spawn" or scr == "play"
 	self:_layout()
@@ -2250,7 +2389,7 @@ end
 
 function UIRoot._update_input_gate(self)
 	local ctx = self.ctx
-	local modal = self.help.is_open
+	local other_modal = self.help.is_open
 		or self.pause.is_open
 		or self.over.is_open
 		or (self.next_match ~= nil and self.next_match.is_open)
@@ -2260,7 +2399,25 @@ function UIRoot._update_input_gate(self)
 		or (self.arsenal ~= nil and self.arsenal.is_open)
 		or (self.starter ~= nil and self.starter.is_open)
 		or (self.general ~= nil and self.general.is_open)
+	local quests_open = self.quests_panel ~= nil and self.quests_panel.is_open
+	local modal = other_modal or quests_open
 	ctx:set_world_input(not modal and not self.rotate_card.visible and not self.radial.is_open)
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:set_visible(
+			self._screen == "play" and ctx:alive_player() and not modal and not self.rotate_card.visible
+		)
+	end
+	if self.quests_panel ~= nil then
+		local show_q = (self._screen == "title" or self._screen == "play")
+			and not other_modal
+			and not self.rotate_card.visible
+		if self.quests_panel._btn ~= nil then
+			self.quests_panel._btn.Visible = show_q
+		end
+		if other_modal and quests_open then
+			self.quests_panel:set_open(false)
+		end
+	end
 	self.feed:set_visible(self.hud.visible and not self.over.is_open)
 	self.coach:set_visible(
 		self.hud.visible and (self._screen == "play" or self._screen == "spawn") and not self.over.is_open
@@ -2294,6 +2451,7 @@ function UIRoot._update_pause(self)
 	local want = (
 		self.help.is_open
 		or self.pause.is_open
+		or (self.quests_panel ~= nil and self.quests_panel.is_open)
 		or (self.takeover ~= nil and self.takeover:pending())
 		or (self.arsenal ~= nil and self.arsenal.is_open)
 	)
@@ -2368,6 +2526,12 @@ function UIRoot._layout(self)
 	self.top:apply_layout()
 	self.spawn:apply_layout()
 	self.bar:apply_layout()
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:apply_layout()
+	end
+	if self.quests_panel ~= nil then
+		self.quests_panel:apply_layout()
+	end
 	-- Leaderboard: top-right, dropping below the status pill / spawn banner when they would touch.
 	local board_top = 12.0 + ctx.insets.y
 	local board_w = if ctx.compact then 250.0 else 300.0
@@ -2574,6 +2738,7 @@ function UIRoot._process(self, delta: number)
 		self.help.is_open
 		or self.pause.is_open
 		or self.over.is_open
+		or (self.quests_panel ~= nil and self.quests_panel.is_open)
 		or self.rotate_card.visible
 		or self.radial.is_open
 	)
@@ -2698,6 +2863,15 @@ function UIRoot.destroy(self)
 	end
 	for _, c in ipairs(self._conns) do
 		c:Disconnect()
+	end
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:destroy()
+	end
+	if self.quests_panel ~= nil then
+		self.quests_panel:destroy()
+	end
+	if self.over ~= nil and self.over._timelapse ~= nil then
+		self.over._timelapse:destroy()
 	end
 	self.interact:destroy()
 	self.touch_router:destroy()

@@ -35,6 +35,7 @@ local SimWarships = require("./SimWarships")
 local SimNukes = require("./SimNukes")
 local SimArsenal = require("./SimArsenal")
 local SimZone = require("./SimZone")
+local SimBounty = require("./SimBounty")
 local SimAI = require("./SimAI")
 local Teams = require("./Teams")
 local WorldMap = require("./WorldMap")
@@ -60,6 +61,7 @@ SimNaval.install(Sim)
 SimWarships.install(Sim)
 SimNukes.install(Sim)
 SimArsenal.install(Sim)
+SimBounty.install(Sim)
 
 Sim.TICK_RATE = TICK_RATE
 --- Owners whose start lies within these many tiles (of the original 1024-wide grid; scaled by the
@@ -150,6 +152,7 @@ function Sim.new(p_map: any, config: { [string]: any }?): any
 	self:_init_warships()
 	self:_init_nukes()
 	self:_init_arsenal()
+	self:_init_bounty()
 	Coop.check()
 	if type(cfg.defense_posts_shoot) == "boolean" then
 		self.defense_posts_shoot = cfg.defense_posts_shoot
@@ -462,6 +465,7 @@ function Sim.step(self: any): { [string]: any }
 				SimUpgrades.tick(self)
 				SimCoalition.tick(self)
 				if tick % 10 == 0 then
+					self:_bounty_tick()
 					self:_check_victory()
 				end
 			end
@@ -517,6 +521,7 @@ function Sim._step_profiled(self: any)
 	SimUpgrades.tick(self)
 	SimCoalition.tick(self)
 	if self.tick % 10 == 0 then
+		self:_bounty_tick()
 		self:_check_victory()
 	end
 	self:_lap(9, t)
@@ -607,6 +612,7 @@ function Sim.snapshot(self: any): { [string]: any }
 				held = if self.zone.holder ~= 0 then self.zone.held[self.zone.holder] or 0 else 0,
 			}
 			else nil,
+		bounties = self:bounty_rows(),
 	}
 end
 
@@ -1697,6 +1703,7 @@ function Sim._eliminate(self: any, id: number, killer: number)
 	self.o_alive[id] = 0
 	self.o_troops[id] = 0.0
 	self:ev({ Ev.OWNER_OUT, id, killer })
+	self:_bounty_on_eliminated(id, killer)
 	self:end_attacks_of(id)
 	self:remove_units_of(id)
 	for _, a in self:allies_of(id) do
@@ -1827,6 +1834,7 @@ function Sim._check_victory(self: any)
 end
 
 function Sim._game_over(self: any, w: number, reason: number, team: number?)
+	self:_bounty_on_game_over(w, reason)
 	self.phase = Defs.PHASE_OVER
 	self.winner = w
 	self.over_reason = reason

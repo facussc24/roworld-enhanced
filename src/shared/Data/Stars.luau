@@ -48,8 +48,12 @@ Stars.SOLO_FLOOR_MIN = 1.0
 Stars.MAX_MINUTES = 240
 Stars.MAX_KILLS = 200
 Stars.MAX_FIELD = 1024
+--- Bounty reward caps & minimum real play time (matches FairCrates.MIN_PLAY_MIN).
+Stars.MAX_BOUNTY_STARS = 3000
+Stars.MAX_BOUNTY_MERIT = 40
+Stars.BOUNTY_MIN_MINUTES = 4.0
 
-Stars.LINES = { "played", "survived", "territory", "conquests", "placed", "victory" }
+Stars.LINES = { "played", "survived", "territory", "conquests", "placed", "victory", "bounty" }
 Stars.LABELS = {
 	played = "Match played",
 	survived = "Time survived",
@@ -57,6 +61,7 @@ Stars.LABELS = {
 	conquests = "Nations conquered",
 	placed = "Final place",
 	victory = "Victory",
+	bounty = "Bounties",
 	double = "2x Stars",
 	general = "General +50%",
 }
@@ -68,8 +73,18 @@ export type Result = {
 	minutes: number,
 	shares: number,
 	kills: number,
+	conquests: number?,
+	peak_share: number?,
+	cities_built: number?,
+	ports_built: number?,
+	nukes_launched: number?,
+	nukes_intercepted: number?,
 	place: number,
 	field: number,
+	bounty_stars: number?,
+	bounty_merit: number?,
+	bounties_collected: number?,
+	bounties_survived: number?,
 }
 
 local function quantum(x: number): number
@@ -115,6 +130,16 @@ function Stars.payout(r: Result, mode: string?, double: boolean?): { lines: { { 
 			add("victory", Stars.WIN_RATE * minutes)
 		end
 	end
+	local bstars = math.clamp(tonumber(r.bounty_stars) or 0, 0, Stars.MAX_BOUNTY_STARS)
+	if bstars > 0 and minutes >= Stars.BOUNTY_MIN_MINUTES then
+		-- Bounty Stars require >= 4 min of play and pay at 50% in Solo (BOUNTY_SYSTEM_SPEC §3.4).
+		local bmult = if (mode or "public") == "public" then 1.0 else 0.5
+		local ba = quantum(bstars * bmult)
+		if ba > 0 then
+			table.insert(lines, { "bounty", ba })
+			total += ba
+		end
+	end
 	if double and total > 0 then
 		table.insert(lines, { "double", total })
 		total *= 2
@@ -140,15 +165,29 @@ end
 function Stars.sanitize(report: any, real_minutes: number): Result
 	local rep = if type(report) == "table" then report else {}
 	local field = math.floor(num(rep.field, 1, Stars.MAX_FIELD))
+	local minutes = num(rep.minutes, 0, math.min(Stars.MAX_MINUTES, math.max(real_minutes, 0)))
+	local allow_bounty = minutes >= Stars.BOUNTY_MIN_MINUTES
+	local kills = math.floor(num(rep.kills, 0, math.min(field, Stars.MAX_KILLS)))
+	local shares = num(rep.shares, 0, field)
 	return {
 		spawned = rep.spawned == true,
 		left = rep.left == true,
 		won = rep.won == true and rep.left ~= true,
-		minutes = num(rep.minutes, 0, math.min(Stars.MAX_MINUTES, math.max(real_minutes, 0))),
-		shares = num(rep.shares, 0, field),
-		kills = math.floor(num(rep.kills, 0, math.min(field, Stars.MAX_KILLS))),
+		minutes = minutes,
+		shares = shares,
+		kills = kills,
+		conquests = kills,
+		peak_share = num(rep.peak_share, 0, math.min(1, shares / math.max(field, 1) + 0.01)),
+		cities_built = math.floor(num(rep.cities_built, 0, 20)),
+		ports_built = math.floor(num(rep.ports_built, 0, 20)),
+		nukes_launched = math.floor(num(rep.nukes_launched, 0, 20)),
+		nukes_intercepted = math.floor(num(rep.nukes_intercepted, 0, 20)),
 		place = math.floor(num(rep.place, 1, field)),
 		field = field,
+		bounty_stars = if allow_bounty then math.floor(num(rep.bounty_stars, 0, Stars.MAX_BOUNTY_STARS)) else 0,
+		bounty_merit = if allow_bounty then math.floor(num(rep.bounty_merit, 0, 10)) else 0,
+		bounties_collected = if allow_bounty then math.floor(num(rep.bounties_collected, 0, 3)) else 0,
+		bounties_survived = if allow_bounty then math.floor(num(rep.bounties_survived, 0, 2)) else 0,
 	}
 end
 
@@ -206,7 +245,21 @@ function Tracker.watch(self: any, id: number)
 		return
 	end
 	local sim = self.sim
-	self.seats[id] = { start = sim.tick, peak = sim.o_tiles[id] or 0, kills = 0, out_tick = nil, place = nil }
+	self.seats[id] = {
+		start = sim.tick,
+		peak = sim.o_tiles[id] or 0,
+		kills = 0,
+		cities_built = 0,
+		ports_built = 0,
+		nukes_launched = 0,
+		nukes_intercepted = 0,
+		out_tick = nil,
+		place = nil,
+		bounty_stars = 0,
+		bounty_merit = 0,
+		bounties_collected = 0,
+		bounties_survived = 0,
+	}
 	if self._counted and sim.o_spawned[id] ~= 1 then
 		-- a late joiner makes the field one bigger once it lands (see step)
 		self.seats[id].late = true
@@ -222,8 +275,22 @@ end
 function Tracker.adopt(self: any, old: number, new: number)
 	self.seats[old] = nil
 	local sim = self.sim
-	self.seats[new] =
-		{ start = sim.tick, peak = 0, base = sim.o_tiles[new] or 0, kills = 0, out_tick = nil, place = nil }
+	self.seats[new] = {
+		start = sim.tick,
+		peak = 0,
+		base = sim.o_tiles[new] or 0,
+		kills = 0,
+		cities_built = 0,
+		ports_built = 0,
+		nukes_launched = 0,
+		nukes_intercepted = 0,
+		out_tick = nil,
+		place = nil,
+		bounty_stars = 0,
+		bounty_merit = 0,
+		bounties_collected = 0,
+		bounties_survived = 0,
+	}
 end
 
 --- After every Sim step, with the step's events.
@@ -264,6 +331,57 @@ function Tracker.step(self: any, events: { { any } }?)
 					ks.kills += 1
 				end
 			end
+		elseif e[1] == Ev.STRUCT_ADD then
+			local skind, sowner = e[3], e[4]
+			local seat = self.seats[sowner]
+			if seat ~= nil then
+				if skind == Defs.S_CITY then
+					seat.cities_built = (seat.cities_built or 0) + 1
+				elseif skind == Defs.S_PORT then
+					seat.ports_built = (seat.ports_built or 0) + 1
+				end
+			end
+		elseif e[1] == Ev.NUKE then
+			local nkind, nowner = e[3], e[4]
+			local seat = self.seats[nowner]
+			if
+				seat ~= nil
+				and (nkind == Defs.N_ATOM or nkind == Defs.N_HYDRO or nkind == Defs.N_MEGA or nkind == Defs.N_MIRV)
+			then
+				seat.nukes_launched = (seat.nukes_launched or 0) + 1
+			end
+		elseif e[1] == Ev.SAM_LAUNCH then
+			local sam_sid, will_hit = e[2], e[6]
+			if will_hit == true or will_hit == 1 then
+				local s = sim.structs and sim.structs[sam_sid]
+				local seat = if s ~= nil then self.seats[s.owner] else nil
+				if seat ~= nil then
+					seat.nukes_intercepted = (seat.nukes_intercepted or 0) + 1
+				end
+			end
+		elseif e[1] == Ev.BOUNTY then
+			local action = e[2]
+			local winners = e[8]
+			if (action == Ev.BOUNTY_CLAIMED or action == Ev.BOUNTY_SURVIVED) and type(winners) == "table" then
+				for _, w in winners do
+					if type(w) ~= "table" then
+						continue
+					end
+					local wid = w[1]
+					local seat = self.seats[wid]
+					if seat ~= nil then
+						local ws = math.max(0, math.floor(tonumber(w[3]) or 0))
+						local wm = math.max(0, math.floor(tonumber(w[4]) or 0))
+						seat.bounty_stars = math.min(Stars.MAX_BOUNTY_STARS, (seat.bounty_stars or 0) + ws)
+						seat.bounty_merit = math.min(Stars.MAX_BOUNTY_MERIT, (seat.bounty_merit or 0) + wm)
+						if action == Ev.BOUNTY_CLAIMED then
+							seat.bounties_collected = (seat.bounties_collected or 0) + 1
+						else
+							seat.bounties_survived = (seat.bounties_survived or 0) + 1
+						end
+					end
+				end
+			end
 		end
 	end
 end
@@ -286,8 +404,18 @@ function Tracker.result(self: any, id: number, left: boolean?): Result
 			minutes = 0,
 			shares = 0,
 			kills = 0,
+			conquests = 0,
+			peak_share = 0,
+			cities_built = 0,
+			ports_built = 0,
+			nukes_launched = 0,
+			nukes_intercepted = 0,
 			place = 1,
 			field = 1,
+			bounty_stars = 0,
+			bounty_merit = 0,
+			bounties_collected = 0,
+			bounties_survived = 0,
 		}
 	end
 	local field = math.max(self.field, 1)
@@ -315,8 +443,18 @@ function Tracker.result(self: any, id: number, left: boolean?): Result
 		minutes = math.max(0, (seat.out_tick or sim.tick) - seat.start) / TICKS_PER_MINUTE,
 		shares = seat.peak / share,
 		kills = seat.kills,
+		conquests = seat.kills,
+		peak_share = math.clamp(seat.peak / math.max(land, 1), 0, 1),
+		cities_built = seat.cities_built or 0,
+		ports_built = seat.ports_built or 0,
+		nukes_launched = seat.nukes_launched or 0,
+		nukes_intercepted = seat.nukes_intercepted or 0,
 		place = math.min(place, field),
 		field = field,
+		bounty_stars = seat.bounty_stars or 0,
+		bounty_merit = seat.bounty_merit or 0,
+		bounties_collected = seat.bounties_collected or 0,
+		bounties_survived = seat.bounties_survived or 0,
 	}
 end
 

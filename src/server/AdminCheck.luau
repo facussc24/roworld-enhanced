@@ -22,6 +22,11 @@
 --       cache_set = function(key, value, ttl_s),   -- may error
 --     }
 --   check:is_admin(player) -> boolean   yields; errors while the answer can't be known
+local IS_ROBLOX = typeof(game) == "Instance"
+local GameConfig: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameConfig)
+	else require("../shared/Data/GameConfig")
+
 local AdminCheck = {}
 AdminCheck.__index = AdminCheck
 
@@ -57,6 +62,9 @@ function AdminCheck.is_admin(self: any, player: any): boolean
 		return true
 	end
 	local uid = tonumber(player.UserId) or 0
+	if uid > 0 and GameConfig.is_admin(uid) then
+		return true
+	end
 	if not d.group then
 		return uid == d.creator_id
 	end

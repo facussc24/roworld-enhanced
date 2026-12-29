@@ -297,6 +297,10 @@ HelpOverlay.SECTIONS = {
 --- (2026-10-25: the AGPL licence and its notices and the copyright notice; the flags, map icons, sprites
 --- and effects are RoWorld's own or public domain since that day, and the World map since 2026-10-26).
 --- NOTICE.md and LICENSE in the source have the full text.
+local _GameConfig: any = if typeof(game) == "Instance"
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameConfig)
+	else (require :: any)("../../shared/Data/GameConfig")
+
 HelpOverlay.LEGAL = {
 	"Conquistia is a modified version of RoWorld (© 2026 Snick Co.), itself a modified version of OpenFront. © OpenFront and Contributors. Modified again in December 2026 by the Conquistia team.",
 	"Conquistia is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, with the additional terms in its LICENSE file. It comes with ABSOLUTELY NO WARRANTY. The licence comes with Conquistia's source code.",
@@ -306,8 +310,8 @@ HelpOverlay.LEGAL = {
 --- Where the source lives, under the credits: plain text with the GitHub mark, since Roblox games
 --- can't link off-platform (2026-10-25: "Source <github logo> <repo>" at the bottom; the public repo is
 --- lukechatton/roworld, lukechatton/rofront is private).
--- CAMBIO PROPIO: antes de publicar, poner aca el repositorio publico con ESTA version (AGPL, seccion 13).
-HelpOverlay.SOURCE_REPO = "lukechatton/roworld"
+-- (el repositorio con ESTA version, Data/GameConfig: AGPL, seccion 13)
+HelpOverlay.SOURCE_REPO = _GameConfig.SOURCE_REPO
 --- The card that pops up over the repo name when it's pressed (2026-10-25), and how long it stays.
 HelpOverlay.SOURCE_TIP = {
 	title = "Source code",

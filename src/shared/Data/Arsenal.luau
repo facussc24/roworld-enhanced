@@ -16,8 +16,27 @@ local IS_ROBLOX = typeof(game) == "Instance"
 local Defs: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Core.Defs)
 	else require("../Core/Defs")
+local GameConfig: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameConfig)
+	else require("./GameConfig")
 
 local Arsenal = {}
+
+--- Fair Play mode (Data/GameConfig.FAIR_PLAY): 100% Zero Pay-to-Win.
+--- Every player has equal in-match access to all combat tools (Mega Nuke, Scattershot,
+--- Reinforcements, Artillery, Airfield/Airstrike, Railgun), and paid combat advantages
+--- like Rapid Reload (reload2x) are disabled.
+Arsenal.FAIR_PLAY = GameConfig.FAIR_PLAY
+
+--- Gameplay tools granted equally to every player under Fair Play (never paywalled).
+Arsenal.FAIR_KEYS = {
+	mega = true,
+	scatter = true,
+	reinforce = true,
+	artillery = true,
+	airfield = true,
+	railgun = true,
+}
 
 export type Item = {
 	key: string,
@@ -173,6 +192,7 @@ Arsenal.ITEMS = {
 		product = "unlock_reload2x",
 		bit = Defs.UNLOCK.reload2x,
 		opens = {},
+		fair_disabled = true,
 		color = { 0xE85BB0, 0x7A1A5A },
 	},
 } :: { Item }
@@ -197,8 +217,27 @@ function Arsenal.item_for(kind: string): Item?
 	return BY_KIND[kind]
 end
 
+--- True when `key` is automatically available to every player under Fair Play (Zero P2W).
+function Arsenal.is_fair_unlocked(key: any): boolean
+	return Arsenal.FAIR_PLAY and type(key) == "string" and Arsenal.FAIR_KEYS[key] == true
+end
+
+--- True when `key` is a paid combat advantage disabled under Fair Play.
+function Arsenal.is_fair_disabled(key: any): boolean
+	if not Arsenal.FAIR_PLAY then
+		return false
+	end
+	local it = Arsenal.item(key)
+	return it ~= nil and (it :: any).fair_disabled == true
+end
+
 --- The Defs.UNLOCK mask of a set of unlock keys ({ [key] = true } or a list of keys).
+--- Under Fair Play (DESIGN_PRINCIPLES.md), every player receives Defs.UNLOCK_FAIR_ALL (equal access
+--- to all combat tools, zero paid combat reload advantage).
 function Arsenal.mask(unlocks: any): number
+	if Arsenal.FAIR_PLAY then
+		return Defs.UNLOCK_FAIR_ALL
+	end
 	local m = 0
 	if type(unlocks) ~= "table" then
 		return m
@@ -215,7 +254,12 @@ end
 --- The cheapest item (in Stars) the player doesn't own yet: what the Stars they earn go towards.
 function Arsenal.next_goal(owned: { [string]: boolean }): Item?
 	for _, it in Arsenal.ITEMS do
-		if it.stars ~= nil and not owned[it.key] then
+		if
+			it.stars ~= nil
+			and not owned[it.key]
+			and not Arsenal.is_fair_unlocked(it.key)
+			and not Arsenal.is_fair_disabled(it.key)
+		then
 			return it
 		end
 	end

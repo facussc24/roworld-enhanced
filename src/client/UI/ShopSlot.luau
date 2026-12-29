@@ -222,12 +222,22 @@ function ShopSlot.set_block(self, w: number, h: number)
 	self:_place()
 end
 
---- The Arsenal items the player has yet to get, in shop order.
+--- The Arsenal items the player has yet to get, in shop order (skipping disabled & zero-ID items).
 function ShopSlot.locked(self): { any }
 	local out = {}
 	local s = self.ctx.session
 	local has = s ~= nil and type(s.has_unlock) == "function"
+	local prods = UICtx.data("Products")
 	for _, it in Catalog.ITEMS do
+		if Catalog.is_fair_disabled(it.key) then
+			continue
+		end
+		if it.stars == nil then
+			local p = prods and prods[it.product]
+			if type(p) ~= "table" or (tonumber(p.id) or 0) <= 0 then
+				continue
+			end
+		end
 		if not (has and s:has_unlock(it.key)) then
 			table.insert(out, it)
 		end

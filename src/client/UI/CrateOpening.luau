@@ -1046,7 +1046,13 @@ function CrateOpening._reveal(self, gen: number)
 	self._rarity_scale.Scale = 1.6
 	tween(self._rarity_scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	self._name.Text = if it then it.name else "?"
-	self._kind.Text = if it and it.kind == "flag" then "FLAG · SHOWN BY YOUR NAME" else "TERRITORY SKIN"
+	self._kind.Text = if it == nil
+		then "COSMETIC"
+		elseif it.kind == "flag" then "FLAG · SHOWN BY YOUR NAME"
+		elseif it.kind == "nuke_fx" then "NUKE FX · CUSTOM EXPLOSION"
+		elseif it.kind == "conquest_fx" then "CONQUEST FX · VICTORY EFFECT"
+		elseif it.kind == "emote" then "EMOTE · USE IN PING WHEEL"
+		else "TERRITORY SKIN"
 	for i, l in { self._rarity, self._name, self._kind } do
 		local p = l.Position
 		l.Position = p + UDim2.fromOffset(0, S * 0.03)
@@ -1100,7 +1106,9 @@ end
 function CrateOpening.refresh_buttons(self)
 	local info = if self.info_of then self.info_of() else (self._info or {})
 	local it = Cosmetics.item(self._item)
-	local wearing = it ~= nil and info.wearing ~= nil and info.wearing(it.kind) == it.id
+	local equippable = it ~= nil and table.find(Cosmetics.SLOTS, it.kind) ~= nil
+	local wearing = equippable and info.wearing ~= nil and info.wearing(it.kind) == it.id
+	self._wear_b:set_visible(equippable)
 	self._wear_b:set_disabled(wearing)
 	self._wear_b:set_text(if wearing then "WEARING" else "WEAR IT")
 	self._again_b:set_visible(info.can_more == true)

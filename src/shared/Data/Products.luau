@@ -81,4 +81,30 @@ if Staging.here() then
 	end
 end
 
+--- Apply GameConfig.luau production hardening & Fair Play Zero-P2W guard:
+---   * When USE_UPSTREAM_IDS is false (default for your own Roblox experience), neutralize all
+---     upstream Snick Developer Product IDs to 0 so unconfigured buttons hide cleanly instead of
+---     triggering broken MarketplaceService prompts, then apply your own GameConfig.PRODUCT_IDS.
+---   * When FAIR_PLAY is true, P2W products (starter_pack, takeover, reload2x, combat unlocks)
+---     stay strictly disabled (id = 0, fair_disabled = true).
+local GameConfig: any = if typeof(game) == "Instance"
+	then require((script :: any).Parent.GameConfig)
+	else (require :: any)("./GameConfig")
+for k, p in PRODUCTS do
+	if not GameConfig.USE_UPSTREAM_IDS then
+		p.id = 0
+		p.staging = 0
+	end
+	if GameConfig.is_fair_blocked_product(k) then
+		p.id = 0
+		p.staging = 0
+		p.fair_disabled = true
+	else
+		local custom_id = GameConfig.product_id(k)
+		if custom_id ~= nil then
+			p.id = custom_id
+		end
+	end
+end
+
 return PRODUCTS

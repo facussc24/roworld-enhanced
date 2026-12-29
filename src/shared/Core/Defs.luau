@@ -109,6 +109,9 @@ Defs.UNLOCK = {
 	reload2x = 64,
 }
 Defs.UNLOCK_ALL = 127
+--- Fair Play bitmask (DESIGN_PRINCIPLES.md): every combat tool unlocked equally for all players,
+--- excluding paid combat speed boosts (reload2x).
+Defs.UNLOCK_FAIR_ALL = 63
 --- The unlock a structure kind (Defs.S_*) / a munition (Defs.N_*) needs: 0 = none.
 Defs.STRUCT_UNLOCK = { [0] = 0, 0, 0, 0, 0, 0, 8, 16, 32 }
 Defs.NUKE_UNLOCK = { [0] = 0, 0, 0, 0, 1, 2, 8, 16, 32 }

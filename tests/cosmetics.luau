@@ -37,7 +37,7 @@ for _, it in Cosmetics.all() do
 		if it.tone == nil and it.accent == nil then
 			rare_ok = false
 		end
-	else
+	elseif it.kind == "flag" then
 		flags += 1
 		if not (it.w > 0 and it.h > 0 and Cosmetics.flag_image(it) ~= nil) then
 			rare_ok = false

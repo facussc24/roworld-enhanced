@@ -52,6 +52,9 @@ local Purchases = require(script.Parent.Purchases) :: any
 local Rewards = require(script.Parent.Rewards) :: any
 local General = require(script.Parent.General) :: any
 local Subscription = require(Shared.Data.Subscription) :: any
+local FairCrates = require(Shared.Data.FairCrates) :: any
+local DailyQuests = require(Shared.Data.DailyQuests) :: any
+local GameConfig = require(Shared.Data.GameConfig) :: any
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -62,9 +65,8 @@ local ServerMain = {}
 ServerMain.server = nil :: any
 --- Messages a client may send per second before the rest is ignored (intents have their own 30/s).
 ServerMain.MAX_MESSAGES_PER_SEC = 90
---- The production experience (Rofront; build/publish.json). Other experiences running this code
---- (Rofront Staging) stay off the services production shares.
-ServerMain.PROD_UNIVERSE = -1 -- CAMBIO PROPIO (2026-12-28): era la de RoWorld
+--- The production experience (configured in Data/GameConfig.UNIVERSE_ID; 0 = MemoryStore only).
+ServerMain.PROD_UNIVERSE = if GameConfig.UNIVERSE_ID > 0 then GameConfig.UNIVERSE_ID else -1 -- (un lugar sin subir tiene GameId 0)
 --- Team games and parties in production (docs/teams-and-parties.md; always on in Staging and Studio).
 ServerMain.TEAM_GAMES_LIVE = true
 --- SETTING messages per second per client (clients throttle each section to 2/s).
@@ -264,7 +266,12 @@ function ServerMain.start()
 	if RunService:IsStudio() then
 		local u = workspace:GetAttribute("AF_LOBBY_URL")
 		lobby_url = if type(u) == "string" and u ~= "" then u else nil
-	elseif LobbyHttp.ENABLED and game.GameId == ServerMain.PROD_UNIVERSE then
+	elseif
+		GameConfig.USE_EXTERNAL_LOBBY_SERVICE
+		and LobbyHttp.ENABLED
+		and ServerMain.PROD_UNIVERSE > 0
+		and game.GameId == ServerMain.PROD_UNIVERSE
+	then
 		-- (only the production experience: the service is one shared lobby list, and another
 		-- experience, like Rofront Staging, must not show up in it; MemoryStore is its own per experience)
 		lobby_url = LobbyHttp.BASE_URL
@@ -520,6 +527,14 @@ function ServerMain.start()
 		-- what a player wears in a match (Data/Cosmetics; the match server sends it to everyone)
 		cosmetics_of = function(peer: any): any
 			return if typeof(peer) == "Instance" then Purchases.equipped(peer) else nil
+		end,
+		owns_cosmetic = function(peer: any, id: string): boolean
+			return if typeof(peer) == "Instance" then Purchases.owns(peer, id) else false
+		end,
+		on_ping = function(peer: any, _kind: string)
+			if typeof(peer) == "Instance" then
+				task.spawn(Purchases.progress_quests, peer, { pings = 1 })
+			end
 		end,
 		-- the Arsenal a player has unlocked (Data/Arsenal), and their Stars for a public match
 		unlocks_of = function(peer: any): number
@@ -795,6 +810,8 @@ function ServerMain.start()
 			end)
 			send(player, OP.CREDITS, Purchases.credits(player))
 			send(player, OP.INVENTORY, inventory_of(player))
+			send(player, OP.QUESTS, Purchases.quests_view(player))
+			send(player, OP.STREAK, Purchases.streak_view(player))
 			if Subscription.id() ~= "" then
 				send(player, OP.GENERAL, General.state(player))
 			end
@@ -900,13 +917,16 @@ function ServerMain.start()
 			end
 			-- a solo match starts its clock here (its Stars can't outrun it: server/Rewards)
 			local kind, mode = ...
-			if kind == "match_start" then
+			if kind == "match_start" and not is_match_server then
 				Rewards.solo_started(player, mode)
 			elseif kind == "tutorial" and mode == #TutorialData.FUNNEL then
 				-- the tutorial's last step: its Stars, once per player
 				task.spawn(Purchases.tutorial_bonus, player, TutorialData.STARS)
 			end
 		elseif op == OP.SOLO_RESULT then
+			if is_match_server then
+				return
+			end
 			local c_used = credit_budget[player] or 0
 			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
 				return
@@ -1015,6 +1035,53 @@ function ServerMain.start()
 				if ok then
 					pcall(Analytics.report, player, "crate_opened", res)
 				end
+			end)
+		elseif op == OP.BUY_STAR_CRATE then
+			local c_used = credit_budget[player] or 0
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.buy_star_crate(player)
+				send(player, OP.CRATE_RESULT, ok, res)
+				if ok then
+					pcall(Analytics.report, player, "star_crate_opened", res)
+				end
+			end)
+		elseif op == OP.OPEN_MERIT_CRATE then
+			local c_used = credit_budget[player] or 0
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.open_merit_crate(player)
+				send(player, OP.MERIT_CRATE_RESULT, ok, res)
+				if ok then
+					pcall(Analytics.report, player, "merit_crate_opened", if type(res) == "table" then (res.id or res.kind) else "ok")
+				end
+			end)
+		elseif op == OP.CLAIM_QUEST then
+			local c_used = credit_budget[player] or 0
+			local qid = ...
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC or type(qid) ~= "string" or #qid > 32 then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.claim_quest(player, qid)
+				send(player, OP.QUEST_CLAIMED, ok, if ok then qid else tostring(res), if ok then res else nil)
+			end)
+		elseif op == OP.CLAIM_STREAK then
+			local c_used = credit_budget[player] or 0
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.claim_streak(player)
+				send(player, OP.STREAK_CLAIMED, ok, res)
 			end)
 		elseif op == OP.EQUIP then
 			local c_used = credit_budget[player] or 0
@@ -1393,6 +1460,12 @@ function ServerMain.start()
 		inventory = function(player: Player, _inv: any)
 			send(player, OP.INVENTORY, inventory_of(player))
 		end,
+		quests = function(player: Player, qview: any)
+			send(player, OP.QUESTS, qview)
+		end,
+		streak = function(player: Player, sview: any)
+			send(player, OP.STREAK, sview)
+		end,
 		bought = function(player: Player, kind: string, count: number?, spent: number?)
 			if kind == "starter" then
 				pcall(Analytics.report, player, "starter", "bought")
@@ -1429,6 +1502,7 @@ function ServerMain.start()
 		end,
 		-- Stars owed to players who left before their payout could be stored (Purchases.leave_owed)
 		owed_map = owed_map,
+		now = SharedClock.now,
 		-- (Studio: the starter pack is offered before its product exists; the prompt is a test)
 		studio = RunService:IsStudio(),
 	})
@@ -1448,6 +1522,28 @@ function ServerMain.start()
 		send = function(player: Player, payload: any)
 			send(player, OP.STARS, payload)
 			pcall(Analytics.report, player, "stars_paid", payload.total)
+		end,
+		on_merit = function(player: Player, result: any, mode: string)
+			local deltas = DailyQuests.extract_match_deltas(result)
+			local pts, reason = FairCrates.evaluate_match(result, mode)
+			if pts <= 0 and next(deltas) == nil then
+				return
+			end
+			local earned, cur_pts = Purchases.record_match_extras(player, pts, deltas)
+			if earned then
+				print(string.format("[FairCrates] %s unlocked a Free Crate!", tostring(player.UserId)))
+			elseif pts > 0 and reason ~= nil then
+				print(
+					string.format(
+						"[FairCrates] %s +%d Shards (%s -> %d/%d)",
+						tostring(player.UserId),
+						pts,
+						reason,
+						cur_pts,
+						FairCrates.POINTS_PER_CRATE
+					)
+				)
+			end
 		end,
 		log = print,
 	})

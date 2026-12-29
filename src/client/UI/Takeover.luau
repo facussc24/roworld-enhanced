@@ -97,6 +97,10 @@ end
 
 --- The nation the player could take over now (0: no offer).
 function Takeover.target(self): number
+	local gc = UICtx.data("GameConfig")
+	if gc ~= nil and type(gc.is_fair_blocked_product) == "function" and gc.is_fair_blocked_product(Takeover.KIND) then
+		return 0
+	end
 	local ctx = self.ctx
 	local m = ctx:mode()
 	if (m ~= UICtx.MODE_SOLO and m ~= UICtx.MODE_MULTI) or not ctx:in_match() or ctx.state == nil then

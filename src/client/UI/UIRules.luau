@@ -287,7 +287,14 @@ function UIRules.result_offers(award: any, inv: any, catalog: any, stars: number
 				else string.format("%s  %s / %s", string.upper(goal.title), UICtx.commas(balance), UICtx.commas(goal.stars)),
 		}
 	end
-	if not unlocks.stars2x and catalog.item("stars2x") ~= nil then
+	local prods = UICtx.data("Products")
+	local x2_prod = prods and prods.unlock_stars2x
+	if
+		not unlocks.stars2x
+		and catalog.item("stars2x") ~= nil
+		and type(x2_prod) == "table"
+		and (tonumber(x2_prod.id) or 0) > 0
+	then
 		-- (a payout already doubled never gets here: its owner has the booster)
 		out.x2 = { text = string.format("WITH 2X STARS: +%s", UICtx.commas(math.floor(award.total) * 2)) }
 	end

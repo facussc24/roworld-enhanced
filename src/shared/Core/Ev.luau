@@ -50,10 +50,27 @@ Ev.ZONE = 35 -- holder (0: nadie), ticks sostenidos  (la zona central, Core/SimZ
 Ev.REGION = 36 -- region (Data/Regions), nacion que la domina (0: nadie)  (Core/SimRegions)
 Ev.SPECIAL = 37 -- nacion, tipo (Data/Specials.ORDER), sid (0: ya no tiene)
 
---- Number of event ids (ids are 0..COUNT-1).
 Ev.UPGRADE = 38 -- nacion, mejora (Data/Upgrades.LIST)  (Core/SimUpgrades)
 Ev.OFFER = 39 -- nacion, ronda, y las tres mejoras para elegir (solo a esa persona)
 Ev.COALITION = 40 -- nacion contra la que es la coalicion (0: ya no hay)  (Core/SimCoalition)
-Ev.COUNT = 41
+Ev.BOUNTY = 41 -- action, target, kind, level, pool_gold, expires_tick, winners
+--   action: Ev.BOUNTY_SET (0), Ev.BOUNTY_CLEAR (1), Ev.BOUNTY_CLAIMED (2), Ev.BOUNTY_SURVIVED (3)
+--   target: owner_id of the bounty target
+--   kind: Ev.BOUNTY_LEADER (0 = hegemony), Ev.BOUNTY_TRAITOR (1 = traitor mini-bounty)
+--   level: 1..3 for hegemony (Threat / Tyrant / Target Emperor), 1 for traitor, 0 on clear
+--   pool_gold: integer gold (pool on SET, total payout on CLAIMED, bonus on SURVIVED, 0 on CLEAR)
+--   expires_tick: 0 for hegemony, absolute tick for traitor 90s mini-bounty
+--   winners: 1-based array of { owner_id, gold, stars, merit } tuples ({} when none)
+
+--- Number of event ids (ids are 0..COUNT-1).
+Ev.COUNT = 42
+
+-- Ev.BOUNTY sub-codes (shared by SimBounty, GameState, Stars, and client UI).
+Ev.BOUNTY_SET = 0
+Ev.BOUNTY_CLEAR = 1
+Ev.BOUNTY_CLAIMED = 2
+Ev.BOUNTY_SURVIVED = 3
+Ev.BOUNTY_LEADER = 0
+Ev.BOUNTY_TRAITOR = 1
 
 return Ev

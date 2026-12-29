@@ -23,6 +23,7 @@ local PartyPanel = require("./PartyPanel")
 local ModeCards = require("./ModeCards") -- CAMBIO PROPIO (V2)
 local RankCard = require("./RankCard")
 local Paint = require("./Paint")
+local GameConfig = UICtx.data("GameConfig")
 local Signal = UITheme.core("Signal")
 
 local TitleScreen = W.class(W.Control)
@@ -497,7 +498,7 @@ function TitleScreen._build_head(self)
 	self:add_child(self._glow)
 	self:move_child(self._glow, 3)
 
-	local word = GradientText.new("CONQUISTIA", 120, 900)
+	local word = GradientText.new(GameConfig.TITLE_WORDMARK or "ROWORLD", 120, 900)
 	word.spacing = 14
 	word.shadow = { color = Color3.new(0.06, 0.02, 0.03), alpha = 0.55, offset_y = 6, outline = 14 }
 	word:set_colors(Color3.new(1, 0.98, 0.92), Color3.new(0.4, 0.9, 0.81))

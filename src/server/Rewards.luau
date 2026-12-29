@@ -97,7 +97,11 @@ function Rewards.pay(player: any, result: any, mode: string?): number
 	local m = mode or "public"
 	local p = Stars.payout(result, m, false)
 	local lines, total = with_double(player, p.lines, p.total)
-	return deliver(player, lines, total, m)
+	local paid = deliver(player, lines, total, m)
+	if deps.on_merit then
+		pcall(deps.on_merit, player, result, m)
+	end
+	return paid
 end
 
 function Rewards.solo_started(player: any, mode: any)
@@ -142,7 +146,14 @@ function Rewards.solo_result(player: any, report: any): number
 	if total > 0 then
 		solo_paid[player] = t
 	end
-	return deliver(player, lines, total, m.mode)
+	local paid = deliver(player, lines, total, m.mode)
+	if deps.on_merit and r.spawned and real >= 4.0 then
+		-- Pass validated server-measured elapsed minutes so solo Merit cannot be speed-farmed.
+		local safe = table.clone(r)
+		safe.minutes = math.min(tonumber(r.minutes) or real, real)
+		pcall(deps.on_merit, player, safe, m.mode)
+	end
+	return paid
 end
 
 function Rewards.release(player: any)

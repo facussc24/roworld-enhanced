@@ -36,6 +36,7 @@ local Protocol = if Net then require(Net.Protocol) else require("../shared/Net/P
 local Coop = if Net then require(Net.Coop) else require("../shared/Net/Coop")
 local Cosmetics: any = if Net then require(Net.Parent.Data.Cosmetics) else require("../shared/Data/Cosmetics")
 local Stars: any = if Net then require(Net.Parent.Data.Stars) else require("../shared/Data/Stars")
+local Emotes: any = if Net then require(Net.Parent.Data.Emotes) else require("../shared/Data/Emotes")
 
 
 local MatchServer = {}
@@ -92,6 +93,9 @@ MatchServer.NOTICE_WARNING = 1
 MatchServer.NOTICE_ERROR = 2
 MatchServer.MAX_INTENTS_PER_SEC = 30
 MatchServer.JOIN_COOLDOWN_MSEC = 2000
+--- Tactical ping & emote anti-spam cooldowns per player (ms).
+MatchServer.PING_COOLDOWN_MSEC = 2500
+MatchServer.EMOTE_COOLDOWN_MSEC = 3500
 --- A peer may ask for a fresh snapshot (RESYNC, after its mirror failed a delta) this often.
 MatchServer.RESYNC_COOLDOWN_MSEC = 10000
 --- A failing Sim step / encode ends the match after this many failures in a row, or this many in one
@@ -166,6 +170,8 @@ function MatchServer.new(deps: { [string]: any })
 	--- (a quick "Leave queue" → "Queue" would otherwise strand the client on its queue card).
 	self._pending_join = {} :: { [any]: { uid: string, name: string, key: string? } }
 	self._last_resync_msec = {} :: { [any]: number }
+	self._last_ping_msec = {} :: { [any]: number }
+	self._last_emote_msec = {} :: { [any]: number }
 	self._step_failures_row = 0
 	self._step_failures = 0
 	self._step_errors_seen = {} :: { [string]: boolean }
@@ -532,6 +538,125 @@ function MatchServer.on_client(self: any, peer: any, who: { uid: string, name: s
 		self:resync(peer)
 	elseif op == OP.VOTE_START then
 		self:vote_start(peer)
+	elseif op == OP.SEND_PING then
+		local kind, tile = ...
+		self:handle_ping(peer, kind, tile)
+	elseif op == OP.SEND_EMOTE then
+		local emote_id = ...
+		self:handle_emote(peer, emote_id)
+	end
+end
+
+--- True when `receiver_owner` should see a team/ally-scoped tactical ping from `sender_owner`.
+local function can_see_team_ping(sim: any, sender_owner: number, receiver_owner: number): boolean
+	if receiver_owner == sender_owner then
+		return true
+	end
+	if sim.o_team ~= nil then
+		local ts, tr = sim.o_team[sender_owner] or 0, sim.o_team[receiver_owner] or 0
+		if ts ~= 0 and ts == tr then
+			return true
+		end
+	end
+	if type(sim.allied) == "function" and sim:allied(sender_owner, receiver_owner) then
+		return true
+	end
+	return false
+end
+
+--- Validate, rate-limit, scope, and relay a player's tactical map ping (OP.SEND_PING -> OP.PING).
+function MatchServer.handle_ping(self: any, peer: any, kind: any, tile: any)
+	local sim = self._mp_sim
+	local part = self._participants[peer]
+	if
+		sim == nil
+		or part == nil
+		or part.spectator
+		or part.owner == 0
+		or (self._stage ~= STAGE_SPAWN and self._stage ~= STAGE_PLAYING)
+		or (sim.o_alive ~= nil and sim.o_alive[part.owner] ~= 1)
+	then
+		return
+	end
+	local def = Emotes.ping(kind)
+	if def == nil or type(tile) ~= "number" or tile ~= tile then
+		return
+	end
+	local t = math.floor(tile)
+	local total = (sim.W or 0) * (sim.H or 0)
+	if t < 0 or t >= total then
+		return
+	end
+	local now = self:_now()
+	local last = self._last_ping_msec[peer]
+	if last ~= nil and now - last < MatchServer.PING_COOLDOWN_MSEC then
+		return
+	end
+	self._last_ping_msec[peer] = now
+	part.active_msec = now
+	local payload = {
+		kind = def.kind,
+		tile = t,
+		owner = part.owner,
+		name = part.name,
+	}
+	for _, other in self._order do
+		local opart = self._participants[other]
+		if opart ~= nil then
+			local visible = def.scope == "all"
+				or opart.spectator
+				or (opart.owner ~= 0 and can_see_team_ping(sim, part.owner, opart.owner))
+			if visible then
+				self:_send(other, OP.PING, payload)
+			end
+		end
+	end
+	if type(self.deps.on_ping) == "function" then
+		pcall(self.deps.on_ping, peer, def.kind)
+	end
+end
+
+--- Validate, rate-limit, and broadcast a nation emote bubble (OP.SEND_EMOTE -> OP.EMOTE).
+function MatchServer.handle_emote(self: any, peer: any, emote_id: any)
+	local sim = self._mp_sim
+	local part = self._participants[peer]
+	if
+		sim == nil
+		or part == nil
+		or part.spectator
+		or part.owner == 0
+		or (self._stage ~= STAGE_SPAWN and self._stage ~= STAGE_PLAYING)
+		or (sim.o_alive ~= nil and sim.o_alive[part.owner] ~= 1)
+	then
+		return
+	end
+	local def = Emotes.emote(emote_id)
+	if def == nil then
+		return
+	end
+	if not def.free then
+		if type(self.deps.owns_cosmetic) ~= "function" then
+			return
+		end
+		local ok, owns = pcall(self.deps.owns_cosmetic, peer, def.id)
+		if not (ok and owns == true) then
+			return
+		end
+	end
+	local now = self:_now()
+	local last = self._last_emote_msec[peer]
+	if last ~= nil and now - last < MatchServer.EMOTE_COOLDOWN_MSEC then
+		return
+	end
+	self._last_emote_msec[peer] = now
+	part.active_msec = now
+	local payload = {
+		emote_id = def.id,
+		owner = part.owner,
+		name = part.name,
+	}
+	for _, other in self._order do
+		self:_send(other, OP.EMOTE, payload)
 	end
 end
 
@@ -541,6 +666,8 @@ function MatchServer.peer_disconnected(self: any, peer: any)
 	self:_drop_participant(peer)
 	self._last_join_msec[peer] = nil
 	self._last_resync_msec[peer] = nil
+	self._last_ping_msec[peer] = nil
+	self._last_emote_msec[peer] = nil
 	self:_check_votes()
 end
 
@@ -892,7 +1019,7 @@ function MatchServer._dress_bots(self: any, ids: any)
 	for _, it in Cosmetics.all() do
 		if it.kind == "flag" then
 			table.insert(flags, it.id)
-		elseif it.rarity == "common" or it.rarity == "rare" then
+		elseif it.kind == "skin" and (it.rarity == "common" or it.rarity == "rare") then
 			table.insert(skins, it.id)
 		end
 	end
@@ -926,9 +1053,18 @@ function MatchServer.cosmetics_map(self: any): { [number]: any }
 			end
 			local uid = tonumber(part.uid)
 			local face = if uid ~= nil and uid > 0 then uid else nil
-			local skin, flag = if c ~= nil then c.skin else nil, if c ~= nil then c.flag else nil
-			if skin ~= nil or flag ~= nil or face ~= nil then
-				map[part.owner] = { skin = skin, flag = flag, face = face }
+			local skin = if c ~= nil then c.skin else nil
+			local flag = if c ~= nil then c.flag else nil
+			local nuke_fx = if c ~= nil then c.nuke_fx else nil
+			local conquest_fx = if c ~= nil then c.conquest_fx else nil
+			if skin ~= nil or flag ~= nil or nuke_fx ~= nil or conquest_fx ~= nil or face ~= nil then
+				map[part.owner] = {
+					skin = skin,
+					flag = flag,
+					nuke_fx = nuke_fx,
+					conquest_fx = conquest_fx,
+					face = face,
+				}
 			end
 		end
 	end

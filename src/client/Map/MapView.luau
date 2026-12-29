@@ -234,6 +234,8 @@ function MapView.new(): MapView
 			{ "fx", "FxLayer", moving },
 			{ "labels", "NameLayer", labels },
 			{ "fronts", "FrontLayer", labels },
+			{ "pings", "PingLayer", labels },
+			{ "timelapse", "MapTimelapse", overlay },
 		}
 	do
 		local mod = optional(script.Parent, spec[2] :: string)
@@ -351,6 +353,7 @@ function MapView.bind_state(self: any, state: any)
 	self:_connect(state.snapshot_loaded, function()
 		surface:bind(state)
 		call(self.layers.glow, "on_snapshot")
+		call(self.layers.timelapse, "on_snapshot")
 		if self.view_rules then
 			self.view_rules.use(state.rules)
 		end
@@ -402,8 +405,19 @@ function MapView.bind_state(self: any, state: any)
 	self:_connect(state.road_removed, function(rid)
 		call(self.layers.roads, "mark_road_dirty", rid)
 	end)
-	self:_connect(state.nuke_detonated, function(uid, kind, tile, radius, _owner)
-		self:_on_nuke_detonated(uid, kind, tile, radius)
+	self:_connect(state.nuke_launched, function(uid)
+		local n = state.nukes[uid]
+		if n == nil then
+			return
+		end
+		if n.kind == Defs.N_SLUG then
+			call(self.layers.fx, "railgun_shot", n.from_tile, n.to_tile)
+		elseif n.kind == Defs.N_SHELL then
+			call(self.layers.fx, "artillery_muzzle", n.from_tile)
+		end
+	end)
+	self:_connect(state.nuke_detonated, function(uid, kind, tile, radius, owner)
+		self:_on_nuke_detonated(uid, kind, tile, radius, owner)
 	end)
 	self:_connect(state.unit_removed, function(uid, reason)
 		self:_on_unit_removed(uid, reason)
@@ -723,7 +737,7 @@ function MapView._on_tile_hovered(self: any, tile: number)
 	call(self.layers.ranges, "set_hover_tile", tile, 14.0 / self.rig.scale)
 end
 
-function MapView._on_nuke_detonated(self: any, uid: number, kind: number, tile: number, radius: number)
+function MapView._on_nuke_detonated(self: any, uid: number, kind: number, tile: number, radius: number, owner: number?)
 	local fx = self.layers.fx
 	if fx == nil then
 		return
@@ -746,7 +760,7 @@ function MapView._on_nuke_detonated(self: any, uid: number, kind: number, tile: 
 		call(fx, "burst", "sam", tile % W + 0.5, tile // W + 0.5)
 		return
 	end
-	call(fx, "nuke", kind, tile, radius)
+	call(fx, "nuke", kind, tile, radius, owner)
 end
 
 --- Game admins: which "players" are bot players (owner id → true); nil hides the HUMAN badges.
@@ -762,10 +776,31 @@ function MapView.set_borders(self: any, tracker: any)
 	call(self.layers.fronts, "set_borders", tracker)
 end
 
---- Only the local player's conquests show, at the conquered name's location.
+--- Display a relayed tactical ping ({ kind, tile, owner, name }) on the map.
+function MapView.show_ping(self: any, data: any)
+	call(self.layers.pings, "show_ping", data)
+end
+
+--- Display a relayed nation emote bubble ({ emote_id, owner, name }) on the map.
+function MapView.show_emote(self: any, data: any)
+	call(self.layers.pings, "show_emote", data)
+end
+
+--- Return the active match MapTimelapse recorder (for GameOver Timelapse & MVP cards).
+function MapView.get_timelapse(self: any): any
+	return self.layers.timelapse
+end
+
+--- Local player's conquests show the +gold popup + cosmetic FX; other players' equipped
+--- Conquest FX ("Rayo Orbital", "Triunfo Dorado") also render visibly for everyone.
 function MapView._on_conquest(self: any, by: number, victim: number, gold: number)
 	local st = self._state
-	if st == nil or by ~= st.local_owner or by == 0 then
+	if st == nil or by == 0 then
+		return
+	end
+	local is_mine = by == st.local_owner
+	local has_fx = st.cosmetics ~= nil and st.cosmetics[by] ~= nil and st.cosmetics[by].conquest_fx ~= nil
+	if not is_mine and not has_fx then
 		return
 	end
 	local loc = call(self.layers.labels, "name_location", victim)
@@ -778,7 +813,7 @@ function MapView._on_conquest(self: any, by: number, victim: number, gold: numbe
 		local W = st.map.W or Defs.W
 		loc = { t % W + 0.5, t // W + 0.5 }
 	end
-	call(self.layers.fx, "conquest", loc[1], loc[2], gold)
+	call(self.layers.fx, "conquest", loc[1], loc[2], gold, by, is_mine)
 end
 
 function MapView._on_unit_removed(self: any, uid: number, reason: number)

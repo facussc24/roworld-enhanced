@@ -18,6 +18,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Core = RS:WaitForChild("Airfront"):WaitForChild("Core")
 local Defs = require(Core:WaitForChild("Defs")) :: any
+local Ev = require(Core:WaitForChild("Ev")) :: any
 local Rules = require(Core:WaitForChild("Rules")) :: any
 local NumberFormat = require(Core:WaitForChild("NumberFormat")) :: any
 local Sprites = require(RS:WaitForChild("Airfront"):WaitForChild("Assets"):WaitForChild("MapSprites")) :: any
@@ -69,6 +70,9 @@ type Plate = {
 	scaler: UIScale,
 	name: TextLabel,
 	troops: TextLabel,
+	bounty: TextLabel,
+	bounty_stroke: UIStroke,
+	bounty_key: number,
 	flag: ImageLabel,
 	flag_id: string,
 	name_stroke: UIStroke,
@@ -485,6 +489,11 @@ function NameLayer._plate(self: any, id: number): Plate
 	flag.Parent = line
 	local name, ns = new_text(line, "Name", 21)
 	name.LayoutOrder = 1
+	-- Bounty target badge (pooled per plate; golden ◎ for hegemony, crimson ◎! for traitor).
+	local bounty, bys = new_text(line, "Bounty", 21)
+	bounty.LayoutOrder = 2
+	bounty.Visible = false
+	bys.Color = Color3.new(0, 0, 0)
 	local troops, ts = new_text(f, "Troops", 21)
 	troops.LayoutOrder = 2
 	f.Parent = self.root
@@ -493,6 +502,9 @@ function NameLayer._plate(self: any, id: number): Plate
 		scaler = scaler,
 		name = name,
 		troops = troops,
+		bounty = bounty,
+		bounty_stroke = bys,
+		bounty_key = -1,
 		flag = flag,
 		flag_id = "",
 		face = face,
@@ -648,6 +660,27 @@ function NameLayer.tick(self: any, dt: number)
 			p.badge.Visible = human
 			p.px = -1 -- resize the badge with the plate
 		end
+		local b = st.bounties and st.bounties[id]
+		local bkey = if b ~= nil then (b.kind * 16 + b.level) else -1
+		if bkey ~= p.bounty_key then
+			p.bounty_key = bkey
+			if b ~= nil then
+				if b.kind == Ev.BOUNTY_TRAITOR then
+					p.bounty.Text = "◎!"
+					p.bounty.TextColor3 = Color3.fromRGB(255, 84, 100)
+					p.bounty_stroke.Color = Color3.fromRGB(56, 8, 12)
+				else
+					p.bounty.Text = if b.level >= 3 then "◎III" elseif b.level == 2 then "◎II" else "◎"
+					p.bounty.TextColor3 = Color3.fromRGB(255, 214, 102)
+					p.bounty_stroke.Color = Color3.fromRGB(48, 28, 0)
+				end
+				p.bounty.Visible = true
+			else
+				p.bounty.Visible = false
+			end
+			p.px = -1
+			p.size_dirty = 3
+		end
 		local troops = o.troops or 0
 		if p.troop_n ~= troops then
 			p.troop_n = troops
@@ -686,6 +719,11 @@ function NameLayer.tick(self: any, dt: number)
 				local bsz = math.max(ts * 0.42, 9 / sc)
 				p.badge.TextSize = bsz
 				p.badge_stroke.Thickness = math.max(1, bsz * 0.12)
+			end
+			if p.bounty.Visible then
+				local btsz = math.max(ts * 0.86, 10 / sc)
+				p.bounty.TextSize = btsz
+				p.bounty_stroke.Thickness = math.max(1, stroke * 0.9)
 			end
 		end
 		-- (wx, wy) is the name line's centre: the plate hangs from the top of the name line
