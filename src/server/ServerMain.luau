@@ -1044,7 +1044,7 @@ function ServerMain.start()
 				local ok, res = Purchases.claim_quest(player, qid)
 				send(player, OP.QUEST_CLAIMED, ok, if ok then qid else tostring(res), if ok then res else nil)
 				if ok and type(res) == "table" and res.earned_crate then
-					send(player, OP.NOTICE, "¡Cofre de Mérito ganado! Abrilo gratis en el Locker.", 0)
+					send(player, OP.NOTICE, "¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.", 0)
 				end
 			end)
 		elseif op == OP.EQUIP then
@@ -1497,7 +1497,7 @@ function ServerMain.start()
 				send(
 					player,
 					OP.NOTICE,
-					"¡Cofre de Mérito ganado! Abrilo en el Locker (premio gratuito por buen desempeño).",
+					"¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.",
 					0
 				)
 			elseif reason ~= nil then

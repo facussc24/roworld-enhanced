@@ -20,6 +20,10 @@ FairCrates.POINTS_PER_CRATE = 100
 FairCrates.WEEKLY_CAP = 2
 --- Minimum real play minutes required to earn Merit points (prevents AFK / quick-quit farming).
 FairCrates.MIN_PLAY_MIN = 4.0
+--- Maximum extra Merit points from Bounty topples / "Rey Intocable" survival per match.
+FairCrates.MAX_BOUNTY_MERIT = 30
+--- Maximum total Merit points earnable from a single match (base + bounty).
+FairCrates.MAX_MATCH_POINTS = 60
 --- Seconds in a UTC week.
 FairCrates.WEEK_S = 7 * 86400
 
@@ -88,13 +92,22 @@ function FairCrates.evaluate_match(result: any, mode: string?): (number, string?
 		reason = "hard_fought"
 	end
 
+	-- Server-validated bounty topples and "Rey Intocable" survivals (capped safely).
+	local bounty_merit = math.clamp(math.floor(tonumber(result.bounty_merit) or 0), 0, FairCrates.MAX_BOUNTY_MERIT)
+	if bounty_merit > 0 then
+		pts += bounty_merit
+		if reason == nil then
+			reason = "bounty"
+		end
+	end
+
 	-- Solo matches earn Merit at half rate (capped tighter than public competitive lobbies).
 	local m = mode or "public"
 	if m ~= "public" and pts > 0 then
 		pts = math.max(1, math.floor(pts * 0.5))
 	end
 
-	return math.clamp(pts, 0, 45), reason
+	return math.clamp(pts, 0, FairCrates.MAX_MATCH_POINTS), reason
 end
 
 local function pick_stars(r: number): MeritReward

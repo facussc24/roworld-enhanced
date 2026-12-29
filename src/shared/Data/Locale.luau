@@ -25,28 +25,35 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	pings_tap_map = { es = "Tocá mapa: %s", en = "Tap map: %s" },
 	close_esc = { es = "Cerrar [G / Esc]", en = "Close [G / Esc]" },
 
-	-- Fair Play & Merit Crates
+	-- Fair Play & Free Crates (Crate Shards / Fragmentos de Cofre)
 	fair_play_badge = { es = "JUEGO JUSTO · GRATIS PARA TODOS", en = "FAIR PLAY · FREE FOR ALL" },
 	fair_play_unlocked = { es = "Gratis (Juego Justo)", en = "Free (Fair Play)" },
-	merit_title = { es = "COFRE DE MÉRITO GRATIS", en = "FREE MERIT CRATE" },
-	merit_progress = { es = "Mérito: %d / %d  ·  Semana: %d / %d", en = "Merit: %d / %d  ·  Week: %d / %d" },
-	merit_open_btn = { es = "Abrir Cofre Gratis (%d)", en = "Open Free Crate (%d)" },
-	merit_locked_btn = { es = "Ganá partidas para subir Mérito", en = "Win matches to earn Merit" },
-	merit_notice = {
-		es = "¡Cofre de Mérito ganado! Abrilo gratis en el Locker.",
-		en = "Free Merit Crate earned! Open it in the Locker.",
+	merit_title = { es = "COFRE GRATIS (FRAGMENTOS)", en = "FREE CRATE (SHARDS)" },
+	merit_progress = {
+		es = "Fragmentos de Cofre: %d / %d  ·  Semana: %d / %d",
+		en = "Crate Shards: %d / %d  ·  Week: %d / %d",
 	},
-	merit_won_stars = { es = "¡Cofre de Mérito: +%d Stars!", en = "Merit Crate: +%d Stars!" },
-	merit_won_item = { es = "¡Cofre de Mérito: %s (%s)!", en = "Merit Crate: %s (%s)!" },
+	merit_open_btn = { es = "Abrir Cofre Gratis (%d)", en = "Open Free Crate (%d)" },
+	merit_locked_btn = { es = "Juntá 100 Fragmentos jugando", en = "Earn 100 Shards by playing" },
+	merit_notice = {
+		es = "¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.",
+		en = "Free Crate unlocked! (100/100 Shards) Open it in the Locker.",
+	},
+	merit_won_stars = { es = "¡Cofre Gratis: +%d Stars!", en = "Free Crate: +%d Stars!" },
+	merit_won_item = { es = "¡Cofre Gratis: %s (%s)!", en = "Free Crate: %s (%s)!" },
 
 	-- Daily Quests
 	quests_btn = { es = "★ Misiones", en = "★ Quests" },
 	quests_btn_ready = { es = "★ Misiones (%d!)", en = "★ Quests (%d!)" },
 	quests_title = { es = "MISIONES DIARIAS", en = "DAILY QUESTS" },
-	quests_sub = { es = "Reinician cada día (00:00 UTC) · Dan Stars y Mérito", en = "Resets daily (00:00 UTC) · Earns Stars & Merit" },
+	quests_sub = {
+		es = "Reinician cada día (00:00 UTC) · Dan Stars y Fragmentos de Cofre",
+		en = "Resets daily (00:00 UTC) · Earns Stars & Crate Shards",
+	},
 	quests_claim = { es = "Reclamar", en = "Claim" },
 	quests_claimed = { es = "Reclamada", en = "Claimed" },
-	quests_reward = { es = "+%d Stars · +%d Mérito", en = "+%d Stars · +%d Merit" },
+	quests_reward = { es = "+%d Stars · +%d Fragmentos", en = "+%d Stars · +%d Shards" },
+	quest_claimed_toast = { es = "+%d Stars · +%d Fragmentos de Cofre!", en = "+%d Stars · +%d Crate Shards!" },
 	quest_conquests = { es = "Conquistá %d naciones", en = "Conquer %d nations" },
 	quest_cities = { es = "Construí %d ciudades", en = "Build %d cities" },
 	quest_ports = { es = "Construí %d puertos", en = "Build %d ports" },
@@ -54,6 +61,41 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	quest_survive = { es = "Sobreviví %d min en partida", en = "Survive %d min in a match" },
 	quest_wins = { es = "Ganá %d partida", en = "Win %d match" },
 	quest_nukes = { es = "Interceptá o lanzá %d nukes", en = "Intercept or launch %d nukes" },
+	quest_bounties = { es = "Cobrá o sobreviví %d Bounty", en = "Claim or survive %d Bounty" },
+
+	-- Bounty System (Anti-Snowball)
+	bounty_lvl_1 = { es = "Amenaza", en = "Threat" },
+	bounty_lvl_2 = { es = "Tirano", en = "Tyrant" },
+	bounty_lvl_3 = { es = "Emperador Objetivo", en = "Target Emperor" },
+	bounty_traitor = { es = "Traidor", en = "Traitor" },
+	bounty_chip = { es = "◎ BOUNTY", en = "◎ BOUNTY" },
+	bounty_traitor_chip = { es = "◎ TRAIDOR", en = "◎ TRAITOR" },
+	bounty_row_label = { es = "Bounty", en = "Bounty" },
+	bounty_coalition = { es = "Coalición", en = "Coalition" },
+	bounty_active_leader = {
+		es = "¡RECOMPENSA ACTIVA! Nv.%d (%s) sobre %s · %s Oro",
+		en = "BOUNTY ACTIVE! Lv.%d (%s) on %s · %s Gold",
+	},
+	bounty_active_traitor = {
+		es = "¡RECOMPENSA ACTIVA! Traidor %s (90s) · %s Oro",
+		en = "BOUNTY ACTIVE! Traitor %s (90s) · %s Gold",
+	},
+	bounty_claimed_you = {
+		es = "¡RECOMPENSA COBRADA! Derrocaste a %s (+%s Oro · +%d Stars)",
+		en = "BOUNTY CLAIMED! Toppled %s (+%s Gold · +%d Stars)",
+	},
+	bounty_claimed_other = {
+		es = "¡RECOMPENSA COBRADA! %s fue derrocado por %s (%s Oro)",
+		en = "BOUNTY CLAIMED! %s toppled by %s (%s Gold)",
+	},
+	bounty_survived_you = {
+		es = "¡REY INTOCABLE! Sobreviviste la cacería (+%s Oro · +600 Stars)",
+		en = "UNTOUCHABLE KING! Survived the hunt (+%s Gold · +600 Stars)",
+	},
+	bounty_survived_other = {
+		es = "¡REY INTOCABLE! %s sobrevivió la cacería (+%s Oro)",
+		en = "UNTOUCHABLE KING! %s survived the hunt (+%s Gold)",
+	},
 
 	-- Timelapse & MVP
 	timelapse_title = { es = "TIMELAPSE DE LA PARTIDA", en = "MATCH TIMELAPSE" },

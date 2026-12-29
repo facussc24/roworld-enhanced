@@ -51,12 +51,13 @@ Este documento registra **qué ya está hecho** y **qué se está implementando*
 
 Todas respetan el **mapa plano clásico intacto** y la regla **100% Juego Justo (Cero Pay-to-Win)**:
 
-### 1. Sistema de Recompensa sobre el Líder (*Bounty*) y Anti-Snowball Natural *(Prioridad Alta)*
-- [ ] **Especificación completa lista en [`docs/BOUNTY_SYSTEM_SPEC.md`](./docs/BOUNTY_SYSTEM_SPEC.md)**.
-- [ ] **Bounty de Hegemonía (25% / 38% / 50%) + Mini-Bounty de Traidor (90 s):** pago por desgaste en vivo (40% oro) + gran pago de derrocamiento repartido proporcionalmente entre los Top 3 contribuidores (sin *kill-steal*).
-- [ ] **Premio *"Rey Intocable"* para el líder perseguido:** si aguanta 120 s con Bounty activo o gana la partida, cobra oro, Stars, Mérito y progreso de logro.
-- [ ] **Anti-abuso:** *high-water mark* contra farmeo de frontera y exclusión de aliados/party/equipo.
-- [ ] **Archivos objetivo:** `src/shared/Core/SimBounty.luau`, `Ev.luau`, `GameState.luau`, `NameLayer.luau`, `Leaderboard.luau`, `EventFeed.luau`, `Stars.luau`, `Locale.luau`.
+### 1. Sistema de Recompensa sobre el Líder (*Bounty*) y Anti-Snowball Natural *(Completada en `main`)*
+- [x] **Especificación completa en [`docs/BOUNTY_SYSTEM_SPEC.md`](./docs/BOUNTY_SYSTEM_SPEC.md)**.
+- [x] **Bounty de Hegemonía (25% / 38% / 50%) + Mini-Bounty de Traidor (90 s):** pago por desgaste en vivo (40% oro) + gran pago de derrocamiento (60% oro + Stars + Fragmentos de Cofre) repartido proporcionalmente entre los Top 3 contribuidores (>= 15% daño, sin *kill-steal*).
+- [x] **Premio *"Rey Intocable"* para el líder perseguido:** si aguanta 120 s seguidos con Bounty activo o gana la partida, cobra +20% oro, +600 Stars y +15 Fragmentos de Cofre (una vez por tier).
+- [x] **Anti-abuso:** *high-water mark* contra farmeo de frontera, exclusión de aliados/equipo, tope de oro por partida (`4M`), mínimo 4 min reales y 50% en Solo.
+- [x] **Archivos implementados:** `src/shared/Core/SimBounty.luau`, `Ev.luau`, `Sim.luau`, `SimState.luau`, `SimStructures.luau`, `SimNukes.luau`, `SimArsenal.luau`, `GameState.luau`, `Stars.luau`, `FairCrates.luau`, `DailyQuests.luau`, `Locale.luau`, `NameLayer.luau`, `Leaderboard.luau`, `UICtx.luau`, `UIRoot.luau`, `UIInteract.luau`, `tests/sim_bounty.luau`.
+- [x] **Claridad de UX:** textos visibles al jugador renombrados de *"Mérito"* a **Fragmentos de Cofre** (`Crate Shards` en inglés) manteniendo compatibilidad total con los datos guardados.
 
 ### 2. Logros Difíciles (*Achievements*) con Cosméticos Exclusivos NO Comprables
 - [ ] Catálogo `src/shared/Data/Achievements.luau` con logros de habilidad pura (imposibles de comprar con Robux):

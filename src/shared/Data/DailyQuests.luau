@@ -30,6 +30,7 @@ DailyQuests.POOL = {
 	{ id = "dq_survive", metric = "minutes", locale_key = "quest_survive", goal = 8, stars = 1500, merit = 15 },
 	{ id = "dq_wins", metric = "wins", locale_key = "quest_wins", goal = 1, stars = 2500, merit = 25 },
 	{ id = "dq_nukes", metric = "nukes", locale_key = "quest_nukes", goal = 2, stars = 1500, merit = 15 },
+	{ id = "dq_bounties", metric = "bounties", locale_key = "quest_bounties", goal = 1, stars = 1800, merit = 18 },
 } :: { QuestDef }
 
 local BY_ID: { [string]: QuestDef } = {}
@@ -100,6 +101,13 @@ function DailyQuests.extract_match_deltas(result: any): { [string]: number }
 	local nukes = math.max(0, math.floor(tonumber(result.nukes_launched) or 0) + math.floor(tonumber(result.nukes_intercepted) or 0))
 	if nukes > 0 then
 		d.nukes = math.min(nukes, 10)
+	end
+	local bounties = math.max(
+		0,
+		math.floor(tonumber(result.bounties_collected) or 0) + math.floor(tonumber(result.bounties_survived) or 0)
+	)
+	if bounties > 0 then
+		d.bounties = math.min(bounties, 5)
 	end
 	return d
 end

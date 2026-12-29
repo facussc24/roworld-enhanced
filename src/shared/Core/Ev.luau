@@ -45,7 +45,24 @@ Ev.REINFORCE = 33 -- id, troops, ready_tick  (Reinforcements arrived; the next c
 Ev.BONUS = 34 -- owner, tile, gold  (gold `owner` earned at `tile`, a train's
 --   stop at a station. Only for a person, and sent to that person alone)
 
+Ev.BOUNTY = 35 -- action, target, kind, level, pool_gold, expires_tick, winners
+--   action: Ev.BOUNTY_SET (0), Ev.BOUNTY_CLEAR (1), Ev.BOUNTY_CLAIMED (2), Ev.BOUNTY_SURVIVED (3)
+--   target: owner_id of the bounty target
+--   kind: Ev.BOUNTY_LEADER (0 = hegemony), Ev.BOUNTY_TRAITOR (1 = traitor mini-bounty)
+--   level: 1..3 for hegemony (Threat / Tyrant / Target Emperor), 1 for traitor, 0 on clear
+--   pool_gold: integer gold (pool on SET, total payout on CLAIMED, bonus on SURVIVED, 0 on CLEAR)
+--   expires_tick: 0 for hegemony, absolute tick for traitor 90s mini-bounty
+--   winners: 1-based array of { owner_id, gold, stars, merit } tuples ({} when none)
+
 --- Number of event ids (ids are 0..COUNT-1).
-Ev.COUNT = 35
+Ev.COUNT = 36
+
+-- Ev.BOUNTY sub-codes (shared by SimBounty, GameState, Stars, and client UI).
+Ev.BOUNTY_SET = 0
+Ev.BOUNTY_CLEAR = 1
+Ev.BOUNTY_CLAIMED = 2
+Ev.BOUNTY_SURVIVED = 3
+Ev.BOUNTY_LEADER = 0
+Ev.BOUNTY_TRAITOR = 1
 
 return Ev

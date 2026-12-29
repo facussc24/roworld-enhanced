@@ -68,6 +68,7 @@ local SIGNALS = {
 	"alliance_changed", -- (a, b, formed, traitor, expired)
 	"alliance_extension", -- (a, b, expires_at, asked) a renewal was asked for or granted (Ev.ALLY_EXT)
 	"traitor_marked", -- (id, until_tick)
+	"bounty_changed", -- (action, target, kind, level, pool_gold, expires_tick, winners) Ev.BOUNTY
 	"message", -- (to, category, text)
 	"phase_changed", -- (phase, ticks_left)
 	"game_over", -- (winner, reason)
@@ -167,6 +168,15 @@ export type AttackInfo = {
 	anchor_tile: number,
 	retreating: boolean,
 }
+export type BountyInfo = {
+	target: number,
+	kind: number,
+	level: number,
+	pool_gold: number,
+	paid_gold: number,
+	started_tick: number,
+	expires_tick: number,
+}
 
 function GameState.new(world: any?)
 	local self: any = setmetatable({}, GameState)
@@ -220,6 +230,8 @@ function GameState.new(world: any?)
 	--- owner id -> the tick its next Reinforcements call is ready (Ev.REINFORCE; absent: now)
 	self.reinforce_ready = {} :: { [number]: number }
 	self.attacks = {} :: { [number]: AttackInfo }
+	--- Active bounties keyed by target owner id (Ev.BOUNTY / snap.bounties).
+	self.bounties = {} :: { [number]: BountyInfo }
 	--- key = min(a,b) * 1024 + max(a,b)
 	self.alliances = {} :: { [number]: boolean }
 	--- key as alliances → tick at which the alliance expires (Rules.ALLIANCE_TICKS after it was
@@ -497,6 +509,10 @@ end
 function GameState.is_traitor(self: GameState, id: number): boolean
 	local o = self.owners[id]
 	return o ~= nil and o.traitor_until > self.tick
+end
+
+function GameState.get_bounty(self: GameState, id: number): BountyInfo?
+	return self.bounties[id]
 end
 
 --- Switches the mirror to another map (clears the grids; a snapshot must follow).
@@ -859,6 +875,7 @@ function GameState.load_snapshot(self: GameState, snap: { [string]: any })
 	clear(self.shells)
 	clear(self.sam_missiles)
 	clear(self.attacks)
+	clear(self.bounties)
 	clear(self.alliances)
 	clear(self._ally_seq)
 	clear(self.alliance_expires)
@@ -951,6 +968,18 @@ function GameState.load_snapshot(self: GameState, snap: { [string]: any })
 	end
 	for _, row in snap.requests or {} do
 		self.requests[row[1] * 1024 + row[2]] = row[3] or self.tick
+	end
+	for _, row in snap.bounties or {} do
+		local target = row[1]
+		self.bounties[target] = {
+			target = target,
+			kind = row[2],
+			level = row[3],
+			pool_gold = row[4],
+			paid_gold = row[5] or 0,
+			started_tick = row[6] or self.tick,
+			expires_tick = row[7] or 0,
+		}
 	end
 	self.loaded = true
 	self.snapshot_loaded:Fire()
@@ -1351,6 +1380,31 @@ HANDLERS[Ev.TRAITOR] = function(self, e)
 		o.traitor_until = e[3]
 	end
 	self.traitor_marked:Fire(e[2], e[3])
+end
+
+HANDLERS[Ev.BOUNTY] = function(self, e)
+	local action = e[2]
+	local target = e[3]
+	local kind = e[4]
+	local level = e[5]
+	local pool_gold = e[6]
+	local expires_tick = e[7]
+	local winners = e[8]
+	if action == Ev.BOUNTY_SET then
+		local prev = self.bounties[target]
+		self.bounties[target] = {
+			target = target,
+			kind = kind,
+			level = level,
+			pool_gold = pool_gold,
+			paid_gold = if prev ~= nil then prev.paid_gold else 0,
+			started_tick = if prev ~= nil and prev.kind == kind then prev.started_tick else self.tick,
+			expires_tick = expires_tick,
+		}
+	elseif action == Ev.BOUNTY_CLEAR or action == Ev.BOUNTY_CLAIMED then
+		self.bounties[target] = nil
+	end
+	self.bounty_changed:Fire(action, target, kind, level, pool_gold, expires_tick, winners)
 end
 
 HANDLERS[Ev.MSG] = function(self, e)
