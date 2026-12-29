@@ -187,6 +187,8 @@ type BurstGui = {
 	img_t: number,
 }
 type Bonus = { u: number, v: number, t0: number, text: string }
+type BeamFx = { u0: number, v0: number, u1: number, v1: number, t0: number, dur: number, col: Color3 }
+type BeamGui = { glow: Frame, core: Frame, vis: boolean }
 type BonusGui = {
 	label: TextLabel,
 	stroke: UIStroke,
@@ -225,6 +227,9 @@ function FxLayer.new(parent: Instance, view: any)
 	self._warheads_counted = -1.0
 	self._bonus = {} :: { Bonus }
 	self._bonus_gui = {} :: { BonusGui }
+	--- Railgun electromagnetic beams (pooled linear laser layers)
+	self._beams = {} :: { BeamFx }
+	self._beam_gui = {} :: { BeamGui }
 	-- Fetch the atlas now: a cold download outlasts the 2.5 s conquest popup.
 	task.spawn(function()
 		pcall(function()
@@ -242,6 +247,7 @@ function FxLayer.bind(self: any, state: any)
 	table.clear(self._debris)
 	table.clear(self._warheads_landed)
 	table.clear(self._bonus)
+	table.clear(self._beams)
 end
 
 function FxLayer.unbind(self: any)
@@ -252,6 +258,12 @@ function FxLayer.unbind(self: any)
 	table.clear(self._debris)
 	table.clear(self._warheads_landed)
 	table.clear(self._bonus)
+	table.clear(self._beams)
+	for _, g in self._beam_gui do
+		g.vis = false
+		g.glow.Visible = false
+		g.core.Visible = false
+	end
 	for _, g in self._frames do
 		g.vis = false
 		g.frame.Visible = false
@@ -375,16 +387,39 @@ function FxLayer.nuke(self: any, kind: number, tile: number, radius: number)
 			r = outer
 		end
 	end
-	-- a strike (a shell, an air strike, a slug; Data/Arsenal) is a small burst: no flash, no shake
-	-- for a shell, a nudge for the others
+	-- a strike (a shell, an air strike, a slug; Data/Arsenal)
 	if Rules.NUKE_FLAT ~= nil and Rules.NUKE_FLAT[kind] then
-		local col = if kind == Defs.N_SLUG then Color3.new(0.75, 0.6, 1) else Color3.new(1, 0.72, 0.35)
-		add(self, tile, 0, math.max(r, 2.5) * 1.15, if kind == Defs.N_SHELL then 0.45 else 0.8, col, false)
+		local st_flat = self._state
+		local W_flat = if st_flat ~= nil then st_flat.map.W or Defs.W else Defs.W
+		local k_flat = tonumber(st_flat and st_flat.map and st_flat.map.k_lin) or Rules.K_LIN
+		if kind == Defs.N_SLUG then
+			-- Railgun impact: dual electric-cyan shockwave rings
+			local cyan = Color3.fromRGB(56, 189, 248)
+			local ice = Color3.fromRGB(224, 242, 254)
+			add(self, tile, 0, math.max(r, 3.0) * 1.45, 0.75, cyan, true)
+			add(self, tile, 0, math.max(r, 2.2) * 0.95, 0.55, ice, false)
+		elseif kind == Defs.N_AIRSTRIKE then
+			-- Airstrike carpet burst: 3 crisp staggered fiery impact rings across the target zone
+			local amber = Color3.fromRGB(249, 115, 22)
+			local flash = Color3.fromRGB(254, 240, 138)
+			local u0, v0 = tile % W_flat + 0.5, tile // W_flat + 0.5
+			local step = math.max(1.5, 4.5 / k_flat)
+			for i = -1, 1 do
+				local ou = math.clamp(math.floor(u0 + i * step), 0, W_flat - 1)
+				local ov = math.clamp(math.floor(v0 + i * step * 0.45), 0, (if st_flat then st_flat.map.H or Defs.H else Defs.H) - 1)
+				local bt = ov * W_flat + ou
+				add(self, bt, 0, math.max(r, 2.6) * 0.95, 0.65 + (i + 1) * 0.1, if i == 0 then flash else amber, i == 0)
+			end
+			self:burst("building", u0, v0)
+		else
+			-- Artillery shell impact: crisp amber-gold burst
+			add(self, tile, 0, math.max(r, 2.5) * 1.2, 0.48, Color3.fromRGB(251, 146, 60), false)
+		end
 		if kind ~= Defs.N_SHELL then
 			local cam = self.view.rig
 			local x, y = cam:tile_to_screen(tile)
-			if cam:on_screen(x, y, 200) then
-				cam:add_shake(0.25)
+			if cam:on_screen(x, y, 220) then
+				cam:add_shake(if kind == Defs.N_SLUG then 0.38 else 0.28)
 			end
 		end
 		return
@@ -437,6 +472,48 @@ function FxLayer.pop(self: any, tile: number, col: Color3?)
 	local st = self._state
 	local k = tonumber(st and st.map and st.map.k_lin) or Rules.K_LIN
 	add(self, tile, 0, FxLayer.POP_RADIUS / k * 0.25, FxLayer.POP_S, col or Color3.new(1, 0.6, 0.25), false)
+end
+
+--- Exclusive Artillery muzzle flash when a battery fires from `from_tile`.
+function FxLayer.artillery_muzzle(self: any, from_tile: number)
+	local st = self._state
+	if st == nil or from_tile < 0 then
+		return
+	end
+	local k = tonumber(st.map and st.map.k_lin) or Rules.K_LIN
+	add(self, from_tile, 0, 7 / k, 0.24, Color3.fromRGB(255, 224, 130), true)
+end
+
+--- Exclusive Railgun electromagnetic shot: instant cyan-white beam + Mach rings along flight path.
+function FxLayer.railgun_shot(self: any, from_tile: number, to_tile: number)
+	local st = self._state
+	if st == nil or from_tile < 0 or to_tile < 0 then
+		return
+	end
+	local W = st.map.W or Defs.W
+	local H = st.map.H or Defs.H
+	local k = tonumber(st.map and st.map.k_lin) or Rules.K_LIN
+	local u0, v0 = from_tile % W + 0.5, from_tile // W + 0.5
+	local u1, v1 = to_tile % W + 0.5, to_tile // W + 0.5
+	local cyan = Color3.fromRGB(56, 189, 248)
+	table.insert(self._beams, {
+		u0 = u0,
+		v0 = v0,
+		u1 = u1,
+		v1 = v1,
+		t0 = FrameClock.now(),
+		dur = 0.7,
+		col = cyan,
+	})
+	-- Muzzle charge discharge at the firing Railgun
+	add(self, from_tile, 0, 11 / k, 0.32, Color3.fromRGB(186, 230, 253), true)
+	-- 3 Mach shockwave rings spaced along the beam
+	for idx = 1, 3 do
+		local f = idx * 0.25
+		local mu = math.clamp(math.floor(u0 + (u1 - u0) * f), 0, W - 1)
+		local mv = math.clamp(math.floor(v0 + (v1 - v0) * f), 0, H - 1)
+		add(self, mv * W + mu, 0, 9 / k, 0.42 + idx * 0.05, Color3.fromRGB(125, 211, 252), false)
+	end
 end
 
 --- An explosion sprite (BURSTS) at map position (u, v) (tile + 0.5 is the tile's centre).
@@ -1006,6 +1083,80 @@ function FxLayer.tick(self: any, _dt: number)
 		end
 	end
 	pops_step(self, cam, now)
+	-- Railgun linear beams
+	local beams = self._beams
+	local keep_b = 0
+	local used_b = 0
+	for i = 1, #beams do
+		local b = beams[i]
+		local p = (now - b.t0) / b.dur
+		if p >= 1 then
+			continue
+		end
+		keep_b += 1
+		beams[keep_b] = b
+		local x0, y0 = cam:map_to_screen(b.u0, b.v0)
+		local x1, y1 = cam:map_to_screen(b.u1, b.v1)
+		local dx, dy = x1 - x0, y1 - y0
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len < 1 then
+			continue
+		end
+		used_b += 1
+		local g = self._beam_gui[used_b]
+		if g == nil then
+			local glow = Instance.new("Frame")
+			glow.Name = "RailgunGlow"
+			glow.AnchorPoint = Vector2.new(0.5, 0.5)
+			glow.BorderSizePixel = 0
+			glow.ZIndex = FxLayer.Z + 1
+			local gc = Instance.new("UICorner")
+			gc.CornerRadius = UDim.new(0.5, 0)
+			gc.Parent = glow
+			glow.Parent = self.root
+
+			local core = Instance.new("Frame")
+			core.Name = "RailgunCore"
+			core.AnchorPoint = Vector2.new(0.5, 0.5)
+			core.BackgroundColor3 = Color3.new(1, 1, 1)
+			core.BorderSizePixel = 0
+			core.ZIndex = FxLayer.Z + 2
+			local cc = Instance.new("UICorner")
+			cc.CornerRadius = UDim.new(0.5, 0)
+			cc.Parent = core
+			core.Parent = self.root
+
+			g = { glow = glow, core = core, vis = true }
+			self._beam_gui[used_b] = g
+		end
+		if not g.vis then
+			g.vis = true
+			g.glow.Visible = true
+			g.core.Visible = true
+		end
+		local fade = (1 - p) * (1 - p)
+		local mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+		local deg = math.deg(math.atan2(dy, dx))
+		g.glow.Position = UDim2.fromOffset(math.round(mx), math.round(my))
+		g.glow.Size = UDim2.fromOffset(math.round(len), math.max(3, math.round(12 * fade)))
+		g.glow.Rotation = deg
+		g.glow.BackgroundColor3 = b.col
+		g.glow.BackgroundTransparency = math.clamp(1 - fade * 0.72, 0, 1)
+
+		g.core.Position = UDim2.fromOffset(math.round(mx), math.round(my))
+		g.core.Size = UDim2.fromOffset(math.round(len), math.max(1, math.round(3.5 * fade)))
+		g.core.Rotation = deg
+		g.core.BackgroundTransparency = math.clamp(1 - fade, 0, 1)
+	end
+	truncate(beams, keep_b)
+	for j = used_b + 1, #self._beam_gui do
+		local g = self._beam_gui[j]
+		if g.vis then
+			g.vis = false
+			g.glow.Visible = false
+			g.core.Visible = false
+		end
+	end
 	bursts_step(self, cam, now, self._bursts, self._burst_gui, FxLayer.Z + 1)
 	-- (the debris over the fireball, pushed after it)
 	bursts_step(self, cam, now, self._debris, self._debris_gui, FxLayer.Z + 2)

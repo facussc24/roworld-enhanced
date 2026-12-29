@@ -399,8 +399,19 @@ function MapView.bind_state(self: any, state: any)
 	self:_connect(state.road_removed, function(rid)
 		call(self.layers.roads, "mark_road_dirty", rid)
 	end)
-	self:_connect(state.nuke_detonated, function(uid, kind, tile, radius, _owner)
-		self:_on_nuke_detonated(uid, kind, tile, radius)
+	self:_connect(state.nuke_launched, function(uid)
+		local n = state.nukes[uid]
+		if n == nil then
+			return
+		end
+		if n.kind == Defs.N_SLUG then
+			call(self.layers.fx, "railgun_shot", n.from_tile, n.to_tile)
+		elseif n.kind == Defs.N_SHELL then
+			call(self.layers.fx, "artillery_muzzle", n.from_tile)
+		end
+	end)
+	self:_connect(state.nuke_detonated, function(uid, kind, tile, radius, owner)
+		self:_on_nuke_detonated(uid, kind, tile, radius, owner)
 	end)
 	self:_connect(state.unit_removed, function(uid, reason)
 		self:_on_unit_removed(uid, reason)

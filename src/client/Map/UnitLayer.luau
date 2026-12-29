@@ -156,6 +156,9 @@ function UnitLayer.new(parent: Instance, view: any)
 	--- ship is on it this frame (map tiles)
 	self._wakes = {} :: { [number]: { path: { number }, route: any, x: number, y: number } }
 	self._rings = {} :: { [number]: Frame }
+	--- Pooled recognizable Twin-Engine Bomber composites for N_AIRSTRIKE (replaces generic arrow/missile)
+	self._bombers = {} :: { { root: Frame, shadow: Frame, body: Frame, vis: boolean } }
+	self._bombers_used = 0
 	self._selected = -1
 	self._sel_ring = self:_ring(root, "Selected", UnitLayer.Z + 3)
 	--- uid -> screen pos this frame, of the units a press can pick (warships, transports)
@@ -191,6 +194,12 @@ function UnitLayer.unbind(self: any)
 		b.shown = false
 		b.f.Visible = false
 	end
+	for _, bm in self._bombers do
+		bm.vis = false
+		bm.root.Visible = false
+		bm.shadow.Visible = false
+	end
+	self._bombers_used = 0
 	table.clear(self._wakes)
 	self._sel_ring.Visible = false
 	table.clear(self._screen)
@@ -474,6 +483,7 @@ function UnitLayer.tick(self: any, _dt: number)
 	table.clear(seen)
 	self._dots_used = 0
 	self._bars_used = 0
+	self._bombers_used = 0
 	table.clear(self._screen)
 	local cars_shown = cam.scale / k * UnitLayer.DEVICE_RATIO >= UnitLayer.CARS_MIN_ZOOM
 	local drawn = 0
@@ -573,8 +583,110 @@ function UnitLayer.tick(self: any, _dt: number)
 		local npx = px * (NUKE_SCALE[n.kind] or 1)
 		if NUKE_PLAIN[n.kind] then
 			local sx0, sy0 = cam:map_to_screen(UnitLayer.nuke_uv(st, n, t))
+			-- Artillery shell: subtle pale smoke trail right behind the shell
+			if n.kind == Defs.N_SHELL and t > 0.05 then
+				local bx, by = cam:map_to_screen(UnitLayer.nuke_uv(st, n, math.max(0, t - 0.14)))
+				if cam:on_screen(sx0, sy0, npx * 2) or cam:on_screen(bx, by, npx * 2) then
+					self:_bar(bx, by, sx0, sy0, math.max(1.5, cam.scale * 0.45), Color3.fromRGB(235, 240, 245))
+				end
+			end
 			if cam:on_screen(sx0, sy0, npx) then
 				self:_sprite(uid * 16 + KEY_NUKE, col, n.owner, sx0, sy0, npx, seen)
+			end
+			continue
+		end
+		-- Redesigned Airstrike Bomber (DESIGN_PRINCIPLES.md): clearly recognizable top-down twin-engine
+		-- bomber with distinct fuselage, swept wings, wing engine pods, tail stabilizer, offset ground
+		-- shadow, and twin wingtip contrails (replaces the confusing small dark triangular arrow).
+		if n.kind == Defs.N_AIRSTRIKE then
+			local x, y = cam:map_to_screen(UnitLayer.nuke_uv(st, n, t))
+			local prev_u, prev_v = UnitLayer.nuke_uv(st, n, math.max(0, t - 0.06))
+			local px_prev, py_prev = cam:map_to_screen(prev_u, prev_v)
+			local head_dx, head_dy = x - px_prev, y - py_prev
+			local ang = if head_dx * head_dx + head_dy * head_dy > 1e-4 then math.atan2(head_dy, head_dx) else 0
+			local bsz = math.clamp(npx * 1.65, 22, 46)
+			-- Twin subtle white wingtip contrails
+			if t > 0.04 then
+				local perp_x, perp_y = -math.sin(ang) * (bsz * 0.34), math.cos(ang) * (bsz * 0.34)
+				local tail_u, tail_v = UnitLayer.nuke_uv(st, n, math.max(0, t - 0.24))
+				local tx_c, ty_c = cam:map_to_screen(tail_u, tail_v)
+				local cw = math.max(1.2, bsz * 0.05)
+				local contrail_col = Color3.fromRGB(241, 245, 249)
+				if cam:on_screen(x, y, bsz * 2) or cam:on_screen(tx_c, ty_c, bsz * 2) then
+					self:_bar(tx_c + perp_x, ty_c + perp_y, x + perp_x, y + perp_y, cw, contrail_col)
+					self:_bar(tx_c - perp_x, ty_c - perp_y, x - perp_x, y - perp_y, cw, contrail_col)
+				end
+			end
+			if cam:on_screen(x, y, bsz * 1.5) then
+				self._bombers_used += 1
+				local bm = self._bombers[self._bombers_used]
+				if bm == nil then
+					local function build_plane(name: string, fill: Color3, outline: Color3?, trans: number, z: number): Frame
+						local holder = Instance.new("Frame")
+						holder.Name = name
+						holder.AnchorPoint = Vector2.new(0.5, 0.5)
+						holder.BackgroundTransparency = 1
+						holder.ZIndex = z
+						local function part(pname: string, sx_s: number, sy_s: number, px_s: number, py_s: number, rad: number?)
+							local f = Instance.new("Frame")
+							f.Name = pname
+							f.AnchorPoint = Vector2.new(0.5, 0.5)
+							f.Position = UDim2.fromScale(px_s, py_s)
+							f.Size = UDim2.fromScale(sx_s, sy_s)
+							f.BackgroundColor3 = fill
+							f.BackgroundTransparency = trans
+							f.BorderSizePixel = 0
+							f.ZIndex = z
+							if rad ~= nil then
+								local rc = Instance.new("UICorner")
+								rc.CornerRadius = UDim.new(rad, 0)
+								rc.Parent = f
+							end
+							if outline ~= nil then
+								local st_o = Instance.new("UIStroke")
+								st_o.Color = outline
+								st_o.Thickness = 1.2
+								st_o.Transparency = trans
+								st_o.Parent = f
+							end
+							f.Parent = holder
+						end
+						-- Main broad wings (perpendicular to flight axis X)
+						part("Wings", 0.24, 0.96, 0.52, 0.50, 0.25)
+						-- Twin wing engine nacelles
+						part("EngL", 0.22, 0.11, 0.58, 0.27, 0.4)
+						part("EngR", 0.22, 0.11, 0.58, 0.73, 0.4)
+						-- Distinct horizontal tail stabilizer at the rear
+						part("Tail", 0.14, 0.44, 0.14, 0.50, 0.25)
+						-- Fuselage along flight axis (+X nose)
+						part("Fuselage", 0.88, 0.18, 0.50, 0.50, 0.45)
+						holder.Parent = self.root
+						return holder
+					end
+					local shadow = build_plane("BomberShadow", Color3.fromRGB(15, 23, 42), nil, 0.68, UnitLayer.Z)
+					local body = build_plane(
+						"BomberPlane",
+						Color3.fromRGB(226, 232, 240),
+						Color3.fromRGB(15, 23, 42),
+						0,
+						UnitLayer.Z + 2
+					)
+					bm = { root = body, shadow = shadow, body = body, vis = true }
+					self._bombers[self._bombers_used] = bm
+				end
+				if not bm.vis then
+					bm.vis = true
+					bm.root.Visible = true
+					bm.shadow.Visible = true
+				end
+				local deg = math.deg(ang)
+				local size_udim = UDim2.fromOffset(math.round(bsz), math.round(bsz))
+				bm.shadow.Position = UDim2.fromOffset(math.round(x + bsz * 0.26), math.round(y + bsz * 0.34))
+				bm.shadow.Size = size_udim
+				bm.shadow.Rotation = deg
+				bm.root.Position = UDim2.fromOffset(math.round(x), math.round(y))
+				bm.root.Size = size_udim
+				bm.root.Rotation = deg
 			end
 			continue
 		end
@@ -706,6 +818,14 @@ function UnitLayer.tick(self: any, _dt: number)
 		elseif b.shown then
 			b.shown = false
 			b.f.Visible = false
+		end
+	end
+	for i = self._bombers_used + 1, #self._bombers do
+		local bm = self._bombers[i]
+		if bm.vis then
+			bm.vis = false
+			bm.root.Visible = false
+			bm.shadow.Visible = false
 		end
 	end
 	-- selection ring
