@@ -230,6 +230,7 @@ function MapView.new(): MapView
 			{ "fx", "FxLayer", moving },
 			{ "labels", "NameLayer", labels },
 			{ "fronts", "FrontLayer", labels },
+			{ "pings", "PingLayer", labels },
 		}
 	do
 		local mod = optional(script.Parent, spec[2] :: string)
@@ -751,6 +752,16 @@ end
 --- The UI's BorderTracker (the local player's border tiles) for the front troop labels.
 function MapView.set_borders(self: any, tracker: any)
 	call(self.layers.fronts, "set_borders", tracker)
+end
+
+--- Display a relayed tactical ping ({ kind, tile, owner, name }) on the map.
+function MapView.show_ping(self: any, data: any)
+	call(self.layers.pings, "show_ping", data)
+end
+
+--- Display a relayed nation emote bubble ({ emote_id, owner, name }) on the map.
+function MapView.show_emote(self: any, data: any)
+	call(self.layers.pings, "show_emote", data)
 end
 
 --- Only the local player's conquests show, at the conquered name's location.

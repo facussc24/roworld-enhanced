@@ -675,6 +675,12 @@ function Purchases.stars(player: any): number
 	return (if i ~= nil then i.stars else 0) + owed_stars(player.UserId)
 end
 
+--- True when the player owns cosmetic item `id` (as last read or written).
+function Purchases.owns(player: any, id: string): boolean
+	local i = inv[player]
+	return i ~= nil and i.owned[id] == true
+end
+
 --- What the player shows in a match: { skin = id?, flag = id? } (nil when nothing is equipped).
 function Purchases.equipped(player: any): any
 	local i = inv[player]

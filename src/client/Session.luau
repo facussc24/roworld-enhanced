@@ -36,6 +36,7 @@ local Signal = if Shared then require(Shared.Core.Signal) else require("../share
 local MapFetch: any = if Shared then require(Shared.Net.MapFetch) else nil
 local Stars: any = if Shared then require(Shared.Data.Stars) else require("../shared/Data/Stars")
 local Arsenal: any = if Shared then require(Shared.Data.Arsenal) else require("../shared/Data/Arsenal")
+local Emotes: any = if Shared then require(Shared.Data.Emotes) else require("../shared/Data/Emotes")
 
 local Session = {}
 Session.__index = Session
@@ -231,6 +232,8 @@ function Session.new(env: { [string]: any }?)
 	self.credits_changed = Signal.new() -- (credits)
 	self.credit_result = Signal.new() -- (kind, ok, reason?) the answer to use_credit
 	self.merit_crate_result = Signal.new() -- (ok, reward_or_reason) free Fair Play Merit Crate answer
+	self.ping_received = Signal.new() -- ({ kind, tile, owner, name }) tactical map ping
+	self.emote_received = Signal.new() -- ({ emote_id, owner, name }) nation emote bubble
 	--- (owner_id) solo: the player took over the nation that eliminated them
 	self.took_over = Signal.new()
 	--- Cosmetics (Data/Cosmetics) from the server: owned (set), equipped { skin?, flag? },
@@ -625,6 +628,59 @@ function Session.open_merit_crate(self: any): boolean
 		return false
 	end
 	net.send(OP.OPEN_MERIT_CRATE)
+	return true
+end
+
+--- Send a tactical map ping ("attack" | "defend" | "nuke_warn" | "truce") on `tile`.
+--- Works in Multiplayer (relayed to team/allies) and locally in Solo for practice/testing.
+function Session.send_ping(self: any, kind: string, tile: number): boolean
+	if Emotes.ping(kind) == nil or type(tile) ~= "number" or tile < 0 then
+		return false
+	end
+	local st = self.state
+	if st == nil or (st.local_owner or 0) == 0 then
+		return false
+	end
+	local t = math.floor(tile)
+	if self.mode == MODE_MULTI then
+		local net = self.env.net
+		if net == nil or not net.connected or type(net.send) ~= "function" then
+			return false
+		end
+		net.send(OP.SEND_PING, kind, t)
+		return true
+	end
+	self:_emit("ping_received", {
+		kind = kind,
+		tile = t,
+		owner = st.local_owner,
+		name = self:local_display_name(),
+	})
+	return true
+end
+
+--- Broadcast an animated emote speech bubble over the local player's nation.
+function Session.send_emote(self: any, emote_id: string): boolean
+	if Emotes.emote(emote_id) == nil then
+		return false
+	end
+	local st = self.state
+	if st == nil or (st.local_owner or 0) == 0 then
+		return false
+	end
+	if self.mode == MODE_MULTI then
+		local net = self.env.net
+		if net == nil or not net.connected or type(net.send) ~= "function" then
+			return false
+		end
+		net.send(OP.SEND_EMOTE, emote_id)
+		return true
+	end
+	self:_emit("emote_received", {
+		emote_id = emote_id,
+		owner = st.local_owner,
+		name = self:local_display_name(),
+	})
 	return true
 end
 
@@ -1533,6 +1589,16 @@ function Session._on_net(self: any, op: number, ...: any)
 	elseif op == OP.MERIT_CRATE_RESULT then
 		local ok, res = ...
 		self:_emit("merit_crate_result", ok == true, res)
+	elseif op == OP.PING then
+		local data = ...
+		if type(data) == "table" and Emotes.ping(data.kind) ~= nil and type(data.tile) == "number" then
+			self:_emit("ping_received", data)
+		end
+	elseif op == OP.EMOTE then
+		local data = ...
+		if type(data) == "table" and Emotes.emote(data.emote_id) ~= nil and type(data.owner) == "number" then
+			self:_emit("emote_received", data)
+		end
 	elseif op == OP.STARS then
 		local p = ...
 		if type(p) == "table" and type(p.total) == "number" then

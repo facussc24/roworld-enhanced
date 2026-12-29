@@ -520,6 +520,9 @@ function ServerMain.start()
 		cosmetics_of = function(peer: any): any
 			return if typeof(peer) == "Instance" then Purchases.equipped(peer) else nil
 		end,
+		owns_cosmetic = function(peer: any, id: string): boolean
+			return if typeof(peer) == "Instance" then Purchases.owns(peer, id) else false
+		end,
 		-- the Arsenal a player has unlocked (Data/Arsenal), and their Stars for a public match
 		unlocks_of = function(peer: any): number
 			return if typeof(peer) == "Instance" then Purchases.unlock_mask(peer) else 0
