@@ -2550,6 +2550,9 @@ local function slow_poll(self)
 		self:_update_pause()
 	end
 	self:_poll_layout()
+	if self.ping_wheel ~= nil then
+		self.ping_wheel:set_covered(self.ctx.compact == true and self.target_card.is_open == true)
+	end
 	self:_update_music()
 end
 

@@ -60,20 +60,24 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 	toggle.Name = "Toggle"
 	toggle.AnchorPoint = Vector2.new(0, 0.5)
 	toggle.Position = UDim2.new(0, 0, 0.5, 0)
-	toggle.Size = UDim2.fromOffset(96, 32)
+	local touch = ctx ~= nil and (ctx.touch == true or ctx.touch_device == true)
+	self._touch = touch
+	toggle.Size = if touch then UDim2.fromOffset(92, 42) else UDim2.fromOffset(96, 32) -- (del tamaño de un dedo)
 	toggle.BackgroundColor3 = Color3.fromRGB(15, 23, 36)
 	toggle.BackgroundTransparency = 0.12
 	toggle.BorderSizePixel = 0
 	toggle.FontFace = FONT_B
 	toggle.TextSize = 12
 	toggle.TextColor3 = Color3.fromRGB(248, 250, 252)
-	toggle.Text = Locale.t("pings_btn")
+	self._label = if touch then "◎ Pings" else Locale.t("pings_btn")
+	toggle.Text = self._label
 	toggle.AutoButtonColor = true
 	toggle.ZIndex = 21
 	local tc = Instance.new("UICorner")
 	tc.CornerRadius = UDim.new(0, 9)
 	tc.Parent = toggle
 	local ts = Instance.new("UIStroke")
+	ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	ts.Thickness = 1.4
 	ts.Color = Color3.fromRGB(56, 189, 248)
 	ts.Transparency = 0.35
@@ -111,6 +115,7 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 	dpad.Parent = drawer
 	local dlist = Instance.new("UIListLayout")
 	dlist.Padding = UDim.new(0, 5)
+	dlist.SortOrder = Enum.SortOrder.LayoutOrder
 	dlist.Parent = drawer
 	drawer.Parent = root
 	self._drawer = drawer
@@ -128,23 +133,26 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 		l.Parent = drawer
 	end
 
-	header(Locale.t("pings_header"))
+	if not touch then -- (en el celular el lugar es para los botones)
+		header(Locale.t("pings_header"))
+	end
 	for _, p in Emotes.PINGS do
 		local btn = Instance.new("TextButton")
 		btn.Name = "Ping_" .. p.kind
-		btn.Size = UDim2.new(1, 0, 0, 26)
+		btn.Size = UDim2.new(1, 0, 0, if touch then 34 else 26)
 		btn.BackgroundColor3 = Color3.fromRGB(30, 41, 59)
 		btn.BorderSizePixel = 0
 		btn.FontFace = FONT_B
 		btn.TextSize = 12
 		btn.TextXAlignment = Enum.TextXAlignment.Left
 		btn.TextColor3 = Color3.fromRGB(248, 250, 252)
-		btn.Text = string.format("  %s  %s [%d]", p.glyph, Emotes.ping_short(p.kind), p.hotkey)
+		btn.Text = string.format("  %s  %s", p.glyph, Emotes.ping_short(p.kind)) .. (if touch then "" else string.format("  [%d]", p.hotkey))
 		btn.ZIndex = 23
 		local bc = Instance.new("UICorner")
 		bc.CornerRadius = UDim.new(0, 6)
 		bc.Parent = btn
 		local bs = Instance.new("UIStroke")
+		bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		bs.Thickness = 1.2
 		bs.Color = Emotes.color3(p.color)
 		bs.Transparency = 0.25
@@ -155,7 +163,9 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 		end)
 	end
 
-	header(Locale.t("emotes_header"))
+	if not touch then
+		header(Locale.t("emotes_header"))
+	end
 	local erow = Instance.new("Frame")
 	erow.Name = "EmoteGrid"
 	erow.BackgroundTransparency = 1
@@ -163,7 +173,7 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 	erow.Size = UDim2.new(1, 0, 0, 30)
 	erow.ZIndex = 23
 	local egrid = Instance.new("UIGridLayout")
-	egrid.CellSize = UDim2.fromOffset(35, 28)
+	egrid.CellSize = UDim2.fromOffset(35, if touch then 34 else 28)
 	egrid.CellPadding = UDim2.fromOffset(4, 4)
 	egrid.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	egrid.SortOrder = Enum.SortOrder.LayoutOrder
@@ -173,18 +183,24 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 
 	local close = Instance.new("TextButton")
 	close.Name = "Close"
-	close.Size = UDim2.new(1, 0, 0, 22)
+	close.Size = UDim2.new(1, 0, 0, if touch then 32 else 22)
 	close.BackgroundColor3 = Color3.fromRGB(51, 65, 85)
 	close.BorderSizePixel = 0
 	close.FontFace = FONT_M
 	close.TextSize = 11
 	close.TextColor3 = Color3.fromRGB(203, 213, 225)
-	close.Text = Locale.t("close_esc")
+	close.Text = if touch then "Close" else Locale.t("close_esc")
 	close.ZIndex = 23
 	local cc = Instance.new("UICorner")
 	cc.CornerRadius = UDim.new(0, 6)
 	cc.Parent = close
 	close.Parent = drawer
+	-- (en el orden en que se crearon: titulo, avisos, titulo, gestos, cerrar)
+	for i, ch in drawer:GetChildren() do
+		if ch:IsA("GuiObject") then
+			ch.LayoutOrder = i
+		end
+	end
 	close.MouseButton1Click:Connect(function()
 		self:set_open(false)
 	end)
@@ -251,9 +267,14 @@ function PingWheel.apply_layout(self: any)
 	local area = ctx:clear_rect()
 	local left_x = math.floor(math.max(12, area.Min.X + 10))
 	local mid_y = math.floor(area.Min.Y + area.Height * 0.44)
+	-- (abierto, el panel entero queda adentro de la pantalla)
+	if self.open and self._drawer ~= nil then
+		local h = self._drawer.AbsoluteSize.Y / 2 + 4
+		mid_y = math.floor(math.max(math.min(mid_y, area.Max.Y - h), area.Min.Y + h))
+	end
 	self.gui.Position = UDim2.fromOffset(left_x, mid_y)
 	if self._scale ~= nil then
-		local k = if area.Height < 420 then math.clamp(area.Height / 420, 0.72, 1.0) else 1.0
+		local k = if area.Height < 420 and not self._touch then math.clamp(area.Height / 420, 0.72, 1.0) else 1.0
 		self._scale.Scale = k
 	end
 end
@@ -282,10 +303,21 @@ function PingWheel.handle_key(self: any, key: Enum.KeyCode): boolean
 	return false
 end
 
+--- En el celular la tarjeta de ataque puede caer encima: mientras esta abierta, el boton no se ve.
+function PingWheel.set_covered(self: any, covered: boolean)
+	if covered == (self._covered == true) then
+		return
+	end
+	self._covered = covered
+	if self.gui ~= nil then
+		self.gui.Visible = self.visible and not covered
+	end
+end
+
 function PingWheel.set_visible(self: any, on: boolean)
 	self.visible = on
 	if self.gui ~= nil then
-		self.gui.Visible = on
+		self.gui.Visible = on and self._covered ~= true
 	end
 	if on then
 		self:apply_layout()
@@ -307,6 +339,13 @@ function PingWheel.set_open(self: any, on: boolean)
 	if self._toggle ~= nil then
 		self._toggle.Visible = not on
 	end
+	if on then
+		task.defer(function() -- (el alto del panel se sabe recien al dibujarlo)
+			if self.gui ~= nil and self.open then
+				self:apply_layout()
+			end
+		end)
+	end
 end
 
 function PingWheel.arm_ping(self: any, kind: string)
@@ -325,7 +364,7 @@ end
 function PingWheel.cancel_arm(self: any)
 	self.armed_ping = nil
 	if self._toggle ~= nil then
-		self._toggle.Text = Locale.t("pings_btn")
+		self._toggle.Text = self._label
 		self._toggle_stroke.Color = Color3.fromRGB(56, 189, 248)
 	end
 end

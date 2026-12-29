@@ -70,6 +70,7 @@ do
 		end },
 		my = c.my,
 		sent_log = {},
+		world_call = function() end, -- (CAMBIO PROPIO: el ataque dirigido marca el lugar en el mapa)
 		session = { send_intent = function(_, it)
 			table.insert(sent, it)
 		end },

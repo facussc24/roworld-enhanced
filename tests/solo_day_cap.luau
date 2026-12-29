@@ -21,8 +21,10 @@ local store = {
 }
 local reloj = 86400 * 20000
 Purchases.reset()
-Purchases.configure({ datastore = store, now = function() return reloj end })
+local adentro -- (el jugador conectado)
+Purchases.configure({ datastore = store, now = function() return reloj end, players = { GetPlayerByUserId = function(_, id) return if id == 77 then adentro else nil end } })
 local p = { UserId = 77 }
+adentro = p
 Purchases.load(p)
 local CAP = Purchases.SOLO_DAY_CAP
 Purchases.add_stars(p, CAP - 500, true)
@@ -33,6 +35,7 @@ Purchases.add_stars(p, 1000)
 expect(Purchases.stars(p) == CAP + 1000, "una partida publica paga igual con el tope lleno")
 Purchases.release(p)
 local q = { UserId = 77 }
+adentro = q
 Purchases.load(q)
 expect(Purchases.solo_left(q) == 0, "salir y volver a entrar no lo reinicia")
 -- el camino entero: resultado en solitario del telefono

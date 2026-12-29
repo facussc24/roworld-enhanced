@@ -89,7 +89,7 @@ function P.correr(arbol, nombres)
 			P.actual = arbol .. "/" .. n
 			task.wait()
 			local hecho, r = false, nil
-			local co = task.spawn(function() r = una(arbol, n) hecho = true end)
+			local co = task.defer(function() r = una(arbol, n) hecho = true end) -- (defer: si Studio la corta por tiempo, la cola sigue)
 			local t0 = os.clock()
 			while not hecho and os.clock() - t0 < 90 do task.wait(0.05) end
 			if not hecho then pcall(task.cancel, co) r = { ok = false, e = "mas de 90 s", bien = 0, fallas = {}, seg = 90 } end

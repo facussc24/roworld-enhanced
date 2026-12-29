@@ -10,13 +10,14 @@ let n = 0; const cuenta = {};
 const item = (clase, nombre, props, hijos) => { cuenta[clase] = (cuenta[clase] || 0) + 1;
   return `<Item class="${clase}" referent="RBX${n++}"><Properties><string name="Name">${esc(nombre)}</string>${props}</Properties>${hijos}</Item>\n`; };
 const fuente = (p) => `<ProtectedString name="Source">${cdata(fs.readFileSync(p, "utf8"))}</ProtectedString>`;
+const publicar = process.argv.includes("publicar");
 const TIPOS = [[".server.luau", "Script"], [".client.luau", "LocalScript"], [".luau", "ModuleScript"]];
 
 // Una carpeta con init.luau (o .server / .client) es ese programa, con el resto adentro.
 function desdeRuta(p, nombre) {
   if (fs.statSync(p).isDirectory()) {
     const init = TIPOS.find(([fin]) => fs.existsSync(path.join(p, "init" + fin)));
-    const hijos = fs.readdirSync(p).sort().filter((e) => !(init && e === "init" + init[0])).map((e) => desdeRuta(path.join(p, e))).join("");
+    const hijos = fs.readdirSync(p).sort().filter((e) => !(init && e === "init" + init[0]) && !(publicar && e === "Dev")).map((e) => desdeRuta(path.join(p, e))).join("");
     nombre = nombre || path.basename(p);
     return init ? item(init[1], nombre, fuente(path.join(p, "init" + init[0])), hijos) : item("Folder", nombre, "", hijos);
   }
@@ -38,7 +39,7 @@ function nodo(nombre, d) {
     Object.entries(d).filter(([k]) => !k.startsWith("$")).map(([k, v]) => nodo(k, v)).join(""));
 }
 // Con "publicar" al final sigue release.project.json: sin las herramientas de prueba (client/Dev, server/Dev).
-const proyecto = process.argv.includes("publicar") ? "release.project.json" : "default.project.json";
+const proyecto = publicar ? "release.project.json" : "default.project.json";
 const arbol = JSON.parse(fs.readFileSync(path.join(base, proyecto), "utf8")).tree;
 // Con "pruebas" al final van tambien las simulaciones: require(game.ServerStorage.Pruebas.partidas)
 const pruebas = !process.argv.includes("pruebas") ? "" : item("ServerStorage", "ServerStorage", "", item("Folder", "Pruebas", "",
