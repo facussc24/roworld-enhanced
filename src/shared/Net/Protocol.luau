@@ -117,6 +117,13 @@ Protocol.OP = {
 	-- server/Purchases.starter_seen; the INVENTORY that follows carries `starter`)
 	GENERAL = 42, -- server → client: ({ on: boolean, given: { crate: boolean?, stars: number?, skin: string? }? })
 	-- RoWorld General (Data/Subscription; server/General): subscribed or not, and what it just gave
+	-- RoWorld Enhanced: Fair Play Merit Crates + Tactical Pings & Emotes
+	OPEN_MERIT_CRATE = 43, -- client → server: open 1 earned free Merit Crate (Data/FairCrates)
+	MERIT_CRATE_RESULT = 44, -- server → client: (ok: boolean, reward_or_reason: any)
+	SEND_PING = 45, -- client → server: (kind: "attack"|"defend"|"nuke_warn"|"truce", tile: number)
+	PING = 46, -- server → client: ({ kind, tile, owner, name, color_rgba })
+	SEND_EMOTE = 47, -- client → server: (emote_id: string)
+	EMOTE = 48, -- server → client: ({ emote_id, owner, name })
 }
 
 Protocol.INTENT_TYPES = {

@@ -66,6 +66,9 @@ local Shop: any = if IS_ROBLOX
 local Subscription: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Subscription)
 	else require("../shared/Data/Subscription")
+local FairCrates: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.FairCrates)
+	else require("../shared/Data/FairCrates")
 
 local Purchases = {}
 
@@ -98,6 +101,10 @@ type Record = {
 	general_day: number?,
 	--- the ids of the last PAYOUTS_KEPT Stars payouts stored (a payout tried again is stored once)
 	payouts: { string },
+	--- Fair Play Merit Crates (Data/FairCrates): progress points toward next rare free crate
+	merit_pts: number,
+	merit_week: number,
+	merit_week_crates: number,
 }
 
 --- Reading a player's record when they join: GetAsync attempts and the waits between them. Roblox
@@ -315,6 +322,9 @@ local function clean(v: any, user_id: number?): Record
 		paid = false,
 		gifts = {},
 		payouts = {},
+		merit_pts = 0,
+		merit_week = 0,
+		merit_week_crates = 0,
 	}
 	if type(v) ~= "table" then
 		v = {}
@@ -370,6 +380,9 @@ local function clean(v: any, user_id: number?): Record
 		end
 	end
 	rec.crates_bought = math.max(0, math.floor(tonumber(v.crates_bought) or 0))
+	rec.merit_pts = math.clamp(math.floor(tonumber(v.merit_pts) or 0), 0, FairCrates.POINTS_PER_CRATE - 1)
+	rec.merit_week = math.max(0, math.floor(tonumber(v.merit_week) or 0))
+	rec.merit_week_crates = math.clamp(math.floor(tonumber(v.merit_week_crates) or 0), 0, FairCrates.WEEKLY_CAP)
 	if type(v.payouts) == "table" then
 		for _, id in v.payouts do
 			if type(id) == "string" and #id <= 24 then
@@ -458,6 +471,9 @@ local function remember(player: any, rec: Record)
 		unlocks = rec.unlocks,
 		paid = rec.paid,
 		starter = rec.starter,
+		merit_pts = rec.merit_pts,
+		merit_week = rec.merit_week,
+		merit_week_crates = rec.merit_week_crates,
 	}
 end
 
@@ -538,12 +554,25 @@ function Purchases.inventory(player: any): any
 		table.sort(owned)
 	end
 	local unlocks = {}
+	local unlock_set: { [string]: boolean } = {}
 	if i ~= nil then
 		for k in i.unlocks do
-			table.insert(unlocks, k)
+			if not Arsenal.is_fair_disabled(k) then
+				unlock_set[k] = true
+			end
 		end
-		table.sort(unlocks)
 	end
+	if Arsenal.FAIR_PLAY then
+		for k in Arsenal.FAIR_KEYS do
+			unlock_set[k] = true
+		end
+	end
+	for k in unlock_set do
+		table.insert(unlocks, k)
+	end
+	table.sort(unlocks)
+	local cur_week = FairCrates.week_id(now_s())
+	local week_crates = if i ~= nil and i.merit_week == cur_week then (i.merit_week_crates or 0) else 0
 	return {
 		owned = owned,
 		equipped = if i ~= nil then table.clone(i.equipped) else {},
@@ -552,6 +581,13 @@ function Purchases.inventory(player: any): any
 		stars = (if i ~= nil then i.stars else 0) + owed_stars(player.UserId),
 		unlocks = unlocks,
 		starter = Purchases.starter_state(player),
+		merit = {
+			pts = if i ~= nil then (i.merit_pts or 0) else 0,
+			needed = FairCrates.POINTS_PER_CRATE,
+			week_crates = week_crates,
+			week_cap = FairCrates.WEEKLY_CAP,
+			crates = if cache[player] ~= nil then (cache[player].merit_crate or 0) else 0,
+		},
 	}
 end
 
@@ -611,13 +647,24 @@ function Purchases.starter_seen(player: any): boolean
 end
 
 --- True when the player has Arsenal item `key` (as last read or written).
+--- Under Fair Play (DESIGN_PRINCIPLES.md), all combat tools are unlocked equally for everyone and
+--- paid combat boosts (reload2x) are disabled.
 function Purchases.has_unlock(player: any, key: string): boolean
+	if Arsenal.is_fair_disabled(key) then
+		return false
+	end
+	if Arsenal.is_fair_unlocked(key) then
+		return true
+	end
 	local i = inv[player]
 	return i ~= nil and i.unlocks[key] == true
 end
 
 --- The player's Arsenal as the Sim's bit mask (Defs.UNLOCK; Sim.set_unlocks).
 function Purchases.unlock_mask(player: any): number
+	if Arsenal.FAIR_PLAY then
+		return Arsenal.mask(nil)
+	end
 	local i = inv[player]
 	return if i ~= nil then Arsenal.mask(i.unlocks) else 0
 end
@@ -1388,6 +1435,106 @@ function Purchases.buy_unlock(player: any, item_key: any): (boolean, string?)
 	end
 	log(string.format("%d unlocked %s for %d Stars", player.UserId, it.key, it.stars))
 	return true, nil
+end
+
+--- Award Merit progress from a strong match performance toward a rare free Merit Crate (Data/FairCrates).
+--- Respects FairCrates.WEEKLY_CAP so free crates remain genuinely rare and earned (LoL Hextech model).
+--- Yields. Returns (earned_crate: boolean, current_pts: number, week_crates: number).
+function Purchases.add_merit(player: any, points: number): (boolean, number, number)
+	local add = math.floor(tonumber(points) or 0)
+	if add ~= add or add <= 0 then
+		return false, 0, 0
+	end
+	local cur_week = FairCrates.week_id(now_s())
+	local earned_crate = false
+	local pts_after, week_after = 0, 0
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			earned_crate = false
+			local rec = clean(old, player.UserId)
+			stored = rec
+			if rec.merit_week ~= cur_week then
+				rec.merit_week = cur_week
+				rec.merit_week_crates = 0
+			end
+			if rec.merit_week_crates >= FairCrates.WEEKLY_CAP then
+				pts_after = rec.merit_pts
+				week_after = rec.merit_week_crates
+				return nil
+			end
+			rec.merit_pts += add
+			if rec.merit_pts >= FairCrates.POINTS_PER_CRATE then
+				rec.merit_pts -= FairCrates.POINTS_PER_CRATE
+				rec.merit_week_crates += 1
+				rec.credits.merit_crate = math.min((rec.credits.merit_crate or 0) + 1, Purchases.MAX_CREDITS)
+				earned_crate = true
+			end
+			pts_after = rec.merit_pts
+			week_after = rec.merit_week_crates
+			return rec
+		end)
+	end)
+	if not ok then
+		log("merit write failed for " .. tostring(player.UserId) .. ": " .. tostring(err))
+		return false, 0, 0
+	end
+	if stored ~= nil then
+		remember(player, stored :: Record)
+		notify(player)
+	end
+	return earned_crate, pts_after, week_after
+end
+
+--- Open 1 earned free Merit Crate (Data/FairCrates): rolls Stars, an unowned flag/icon, or an
+--- unowned cosmetic/FX/emote atomically. Yields. Returns (ok, reward_or_reason).
+function Purchases.open_merit_crate(player: any): (boolean, any)
+	local known = settled_record(player)
+	if known ~= nil and (known.credits.merit_crate or 0) <= 0 then
+		Purchases.stats.skipped += 1
+		return false, "no merit crate"
+	end
+	local rng = deps.rng or Random.new()
+	local reward: any = nil
+	local why = "no merit crate"
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			reward = nil
+			local rec = clean(old, player.UserId)
+			stored = rec
+			if (rec.credits.merit_crate or 0) <= 0 then
+				why = "no merit crate"
+				return nil
+			end
+			local roll = FairCrates.roll(rec.owned, rng:NextNumber(), rng:NextNumber(), rng:NextNumber())
+			rec.credits.merit_crate -= 1
+			if roll.kind == "stars" then
+				local amt = math.max(0, math.floor(roll.amount or 0))
+				rec.stars = math.min(rec.stars + amt, Purchases.MAX_STARS)
+				rec.stars_earned = math.min(rec.stars_earned + amt, Purchases.MAX_STARS)
+			elseif roll.kind == "item" and type(roll.id) == "string" then
+				rec.owned[roll.id] = true
+				local it = Cosmetics.item(roll.id)
+				if it ~= nil and rec.equipped[it.kind] == nil then
+					rec.equipped[it.kind] = roll.id
+				end
+			end
+			reward = roll
+			return rec
+		end)
+	end)
+	if not ok then
+		return false, "store unavailable: " .. tostring(err)
+	end
+	if stored ~= nil then
+		remember(player, stored :: Record)
+	end
+	notify(player)
+	if reward == nil then
+		return false, why
+	end
+	return true, reward
 end
 
 return Purchases

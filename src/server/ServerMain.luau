@@ -51,6 +51,7 @@ local Purchases = require(script.Parent.Purchases) :: any
 local Rewards = require(script.Parent.Rewards) :: any
 local General = require(script.Parent.General) :: any
 local Subscription = require(Shared.Data.Subscription) :: any
+local FairCrates = require(Shared.Data.FairCrates) :: any
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -1009,6 +1010,19 @@ function ServerMain.start()
 					pcall(Analytics.report, player, "crate_opened", res)
 				end
 			end)
+		elseif op == OP.OPEN_MERIT_CRATE then
+			local c_used = credit_budget[player] or 0
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.open_merit_crate(player)
+				send(player, OP.MERIT_CRATE_RESULT, ok, res)
+				if ok then
+					pcall(Analytics.report, player, "merit_crate_opened", if type(res) == "table" then (res.id or res.kind) else "ok")
+				end
+			end)
 		elseif op == OP.EQUIP then
 			local c_used = credit_budget[player] or 0
 			local slot, id = ...
@@ -1441,6 +1455,32 @@ function ServerMain.start()
 		send = function(player: Player, payload: any)
 			send(player, OP.STARS, payload)
 			pcall(Analytics.report, player, "stars_paid", payload.total)
+		end,
+		on_merit = function(player: Player, result: any, mode: string)
+			local pts, reason = FairCrates.evaluate_match(result, mode)
+			if pts <= 0 then
+				return
+			end
+			local earned, cur_pts = Purchases.add_merit(player, pts)
+			if earned then
+				send(
+					player,
+					OP.NOTICE,
+					"¡Cofre de Mérito ganado! Abrilo en el Locker (premio gratuito por buen desempeño).",
+					0
+				)
+			elseif reason ~= nil then
+				print(
+					string.format(
+						"[FairCrates] %s +%d Merit (%s -> %d/%d)",
+						tostring(player.UserId),
+						pts,
+						reason,
+						cur_pts,
+						FairCrates.POINTS_PER_CRATE
+					)
+				)
+			end
 		end,
 		log = print,
 	})

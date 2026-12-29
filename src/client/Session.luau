@@ -230,6 +230,7 @@ function Session.new(env: { [string]: any }?)
 	self.credits = {} :: { [string]: number }
 	self.credits_changed = Signal.new() -- (credits)
 	self.credit_result = Signal.new() -- (kind, ok, reason?) the answer to use_credit
+	self.merit_crate_result = Signal.new() -- (ok, reward_or_reason) free Fair Play Merit Crate answer
 	--- (owner_id) solo: the player took over the nation that eliminated them
 	self.took_over = Signal.new()
 	--- Cosmetics (Data/Cosmetics) from the server: owned (set), equipped { skin?, flag? },
@@ -502,6 +503,12 @@ end
 
 --- Does the player have Arsenal item `key`?
 function Session.has_unlock(self: any, key: string): boolean
+	if Arsenal.is_fair_disabled(key) then
+		return false
+	end
+	if Arsenal.is_fair_unlocked(key) then
+		return true
+	end
 	return self.inventory.unlocks[key] == true
 end
 
@@ -608,6 +615,16 @@ function Session.open_crate(self: any): boolean
 		return false
 	end
 	net.send(OP.OPEN_CRATE)
+	return true
+end
+
+--- Open one earned free Merit Crate (Data/FairCrates; answer comes as merit_crate_result).
+function Session.open_merit_crate(self: any): boolean
+	local net = self.env.net
+	if net == nil or not net.connected or type(net.send) ~= "function" then
+		return false
+	end
+	net.send(OP.OPEN_MERIT_CRATE)
 	return true
 end
 
@@ -1473,6 +1490,7 @@ function Session._on_net(self: any, op: number, ...: any)
 				unlocks = {},
 				loaded = true,
 				starter = Session._starter_of(inv.starter),
+				merit = if type(inv.merit) == "table" then inv.merit else nil,
 			}
 			local was = self._unlocks_seen
 			local fresh = {}
@@ -1512,6 +1530,9 @@ function Session._on_net(self: any, op: number, ...: any)
 	elseif op == OP.CRATE_RESULT then
 		local ok, res = ...
 		self:_emit("crate_result", ok == true, if type(res) == "string" then res else "")
+	elseif op == OP.MERIT_CRATE_RESULT then
+		local ok, res = ...
+		self:_emit("merit_crate_result", ok == true, res)
 	elseif op == OP.STARS then
 		local p = ...
 		if type(p) == "table" and type(p.total) == "number" then
