@@ -187,6 +187,7 @@ function Sim.new(p_map: any, config: { [string]: any }?): any
 	self.regions = if cfg.regions ~= false then SimRegions.new(self.map) else nil
 	self.region_held = {}
 	self.coalition = if cfg.coalition ~= false then 0 else nil
+	self.bounty_on = cfg.bounty == true
 	Coop.check()
 	if cfg.upgrades ~= false then
 		SimUpgrades.attach(self, seed)
@@ -465,7 +466,7 @@ function Sim.step(self: any): { [string]: any }
 				SimUpgrades.tick(self)
 				SimCoalition.tick(self)
 				if tick % 10 == 0 then
-					self:_bounty_tick()
+					if self.bounty_on then self:_bounty_tick() end
 					self:_check_victory()
 				end
 			end
@@ -521,7 +522,7 @@ function Sim._step_profiled(self: any)
 	SimUpgrades.tick(self)
 	SimCoalition.tick(self)
 	if self.tick % 10 == 0 then
-		self:_bounty_tick()
+		if self.bounty_on then self:_bounty_tick() end
 		self:_check_victory()
 	end
 	self:_lap(9, t)

@@ -63,7 +63,7 @@ local function deliver(player: any, lines: { { any } }, total: number, mode: str
 	if total <= 0 then
 		return 0
 	end
-	local ok, balance = deps.add_stars(player, total)
+	local ok, balance = deps.add_stars(player, total, mode ~= "public")
 	if not ok then
 		return 0
 	end
@@ -97,11 +97,7 @@ function Rewards.pay(player: any, result: any, mode: string?): number
 	local m = mode or "public"
 	local p = Stars.payout(result, m, false)
 	local lines, total = with_double(player, p.lines, p.total)
-	local paid = deliver(player, lines, total, m)
-	if deps.on_merit then
-		pcall(deps.on_merit, player, result, m)
-	end
-	return paid
+	return deliver(player, lines, total, m)
 end
 
 function Rewards.solo_started(player: any, mode: any)
@@ -143,17 +139,20 @@ function Rewards.solo_result(player: any, report: any): number
 		end
 	end
 	lines, total = with_double(player, lines, total)
+	-- CAMBIO PROPIO: y por dia, no mas que Purchases.SOLO_DAY_CAP
+	local left_today = if deps.solo_left then deps.solo_left(player) else math.huge
+	if total > left_today then
+		local k = left_today / total
+		total = 0
+		for _, line in lines do
+			line[2] = math.floor(line[2] * k / Stars.QUANTUM) * Stars.QUANTUM
+			total += line[2]
+		end
+	end
 	if total > 0 then
 		solo_paid[player] = t
 	end
-	local paid = deliver(player, lines, total, m.mode)
-	if deps.on_merit and r.spawned and real >= 4.0 then
-		-- Pass validated server-measured elapsed minutes so solo Merit cannot be speed-farmed.
-		local safe = table.clone(r)
-		safe.minutes = math.min(tonumber(r.minutes) or real, real)
-		pcall(deps.on_merit, player, safe, m.mode)
-	end
-	return paid
+	return deliver(player, lines, total, m.mode)
 end
 
 function Rewards.release(player: any)

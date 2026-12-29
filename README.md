@@ -1,23 +1,23 @@
-# RoWorld Enhanced
+# Conquistia
 
-Versión mejorada de **RoWorld** (port de *OpenFront.io* para Roblox, licencia **GNU AGPL v3.0**) enfocada en **juego 100% justo (cero pay-to-win)**, **comunicación de equipo** y **pulido visual aditivo** manteniendo intacto el estilo plano y limpio del mapa original.
+Juego de conquista de territorio para Roblox. Es una versión modificada de **RoWorld** (`lukechatton/roworld`), que a su vez
+es una versión modificada de **OpenFront** (© OpenFront and Contributors). Licencia **GNU AGPL v3.0** ([LICENSE](./LICENSE),
+[NOTICE.md](./NOTICE.md)).
 
-Ver [DESIGN_PRINCIPLES.md](./DESIGN_PRINCIPLES.md) para la filosofía completa del proyecto.
+## Qué tiene que RoWorld no tiene
+- **Partida:** ataque dirigido al lugar que tocás, regiones con nombre, mejoras para elegir (una de tres), coalición contra el que
+  se escapa, final con *Overtime*, metas cortas para el jugador nuevo.
+- **Modos:** Classic, Double Gold, Sinking Bombs y Crown. **Mapas propios:** The Ring y Eight Realms.
+- **Con otros jugadores:** avisos en el mapa (atacar, defender, bomba, tregua) y gestos sobre tu nación.
+- **Aspecto:** mapa con relieve y climas, efectos propios para artillería, cañón de riel, bombardero y bombas; edificios con vida
+  al acercar la cámara; repetición de la partida y rango al final.
+- **Juego justo:** todas las armas son iguales para todos. No se vende poder, no hay cajas al azar ni premios por entrar cada día.
+  Las skins y los efectos se compran con estrellas ganadas jugando; una sola skin (arcoíris) es de Robux.
 
-## Mejoras incluidas
-- **100% Fair Play (Cero Pay-to-Win):** Todas las armas/estructuras del Arsenal (`Mega Nuke`, `Scattershot`, `Reinforcements`, `Artillery`, `Airfield`, `Railgun`) disponibles para todos por igual; `reload2x` desactivado como ventaja paga.
-- **Cofres Gratuitos por Mérito (estilo *League of Legends*):** Progresión exigente y justa por victorias/desempeño real (hasta 2 cofres gratis por semana) con Stars, banderas/íconos y cosméticos.
-- **Pings Tácticos y Emotes en el Mapa:** Pings animados para aliados (`¡ATACAR AQUÍ!`, `¡DEFENDER!`, `¡CUIDADO NUKE!`, `¡TREGUA!`) + emotes coleccionables sobre naciones, accesibles con 1 toque o tecla `G`.
-- **Arsenal FX Exclusivos:** Efectos propios para Artillery, Railgun (haz electromagnético + anillos Mach + trauma shake suave) y Airstrike (bombardero reconocible con alas, cola, estelas y pasada de bombas).
-- **Cosméticos de FX (100% estéticos):** Explosiones de Nuke (*Plasma Azul*, *Supernova*, *Pulso del Vacío*) y efectos de conquista (*Rayo Orbital + Corona*, *Triunfo Dorado*).
-- **Micro-vida en Estructuras (zoom cercano):** *Pop-in* al terminar de construir, radar en SAMs, humo pixel en Fábricas, destello al subir de nivel en Defense Posts y LED pulsante en Silos listos.
-- **Listo para publicar 100% nativo en Roblox:** `LobbyHttp.ENABLED = false` por defecto (usa `MemoryStoreService` gratuito de Roblox sin servidores externos).
+## Configurar y armar
+- Todo lo que cambia al publicar está en **`src/shared/Data/GameConfig.luau`** (nombre, número de universo, productos, enlace al código).
+- Sin programas extra: `node armador/armar.js salida.rbxlx publicar` (sin herramientas de prueba) o sin `publicar` (para probar en Studio).
+- Con Rojo: `rojo build release.project.json -o juego.rbxlx`.
+- Antes de publicar: [PUBLISH_CHECKLIST.md](./PUBLISH_CHECKLIST.md).
 
-## Desarrollo con Rojo
-```bash
-rojo serve default.project.json
-```
-
-## Créditos y Licencia
-- Código base: **RoWorld** (`lukechatton/roworld`) y **OpenFront.io** y contribuidores.
-- Licencia: **GNU Affero General Public License v3.0 (AGPL-3.0)** — ver [LICENSE](./LICENSE).
+Los cambios nuestros están marcados `CAMBIO PROPIO` en el código.

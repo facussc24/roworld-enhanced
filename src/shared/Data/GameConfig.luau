@@ -7,10 +7,10 @@
 local GameConfig = {}
 
 --- Display name of your Roblox experience.
-GameConfig.GAME_NAME = "RoWorld Enhanced"
+GameConfig.GAME_NAME = "Conquistia"
 
 --- Big title screen wordmark (keep short <= 10 chars so it stays clear of top-right buttons).
-GameConfig.TITLE_WORDMARK = "ROWORLD"
+GameConfig.TITLE_WORDMARK = "CONQUISTIA"
 
 --- Public GitHub repository for GNU AGPL v3.0 source availability notice (Help & Credits).
 GameConfig.SOURCE_REPO = "facussc24/roworld-enhanced"
@@ -31,7 +31,7 @@ GameConfig.USE_UPSTREAM_IDS = false
 GameConfig.ADMIN_USER_IDS = {} :: { number }
 
 --- Required GNU AGPL v3.0 attribution line (keep visible in Title Screen & Help/Credits).
-GameConfig.CREDITS_LINE = "© OpenFront and Contributors · RoWorld · GNU AGPL v3"
+GameConfig.CREDITS_LINE = "© OpenFront and Contributors  ·  Music: APM Music  ·  GNU AGPL v3"
 
 --- Fair Play enforcement (DESIGN_PRINCIPLES.md): 100% Zero Pay-to-Win.
 --- All combat tools (Mega Nuke, Scattershot, Reinforcements, Artillery, Airfield, Railgun) are
@@ -52,15 +52,11 @@ GameConfig.FAIR_BLOCKED_PRODUCTS = {
 	unlock_railgun = true,
 } :: { [string]: boolean }
 
---- Replace values with YOUR OWN Creator Dashboard Developer Product IDs (0 = hidden safely).
---- Only cosmetic / non-P2W products are listed here. You may also add `shop_<flagKey>` or
---- `shopset_<setId>` entries if you create Flag Shop products in your experience.
+--- Los productos de Robux (Creator Dashboard -> Monetization -> Developer Products). ESTE es el unico
+--- lugar donde van los numeros: Data/Products deja en 0 (oculto) todo lo que no este aca.
+--- No hay cajas al azar a proposito (docs: "sin cajas sorpresa, sin azar, sin poder por Robux").
 GameConfig.PRODUCT_IDS = {
-	crate = 0, -- Standard cosmetic crate (recommended: 49 Robux)
-	crate_first = 0, -- Discounted first cosmetic crate (recommended: 15 Robux)
-	crate3 = 0, -- 3x cosmetic crate bundle (recommended: 100 Robux)
-	crate10 = 0, -- 10x cosmetic crate bundle (recommended: 299 Robux)
-	unlock_stars2x = 0, -- Optional 2x cosmetic Stars boost (recommended: 59 Robux; 0 = hidden)
+	skin_rainbow = 0, -- el territorio arcoiris: 199 Robux. FALTA CREARLO
 } :: { [string]: number }
 
 --- Optional Roblox Monthly Subscription ID ("EXP-..." from Creator Dashboard -> Subscriptions).

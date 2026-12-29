@@ -56,7 +56,6 @@ local UnitCard = require("./UnitCard")
 local PlaceConfirm = require("./PlaceConfirm")
 local Coach = require("./Coach")
 local PingWheel = require("./PingWheel")
-local QuestsPanel = require("./QuestsPanel")
 local Signal = UITheme.core("Signal")
 local Defs = UICtx.core("Defs")
 local Ev = UICtx.core("Ev")
@@ -207,7 +206,7 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 				self:_on_notice((if it ~= nil then it.title else "Arsenal item") .. " unlocked!", 0)
 			end
 		end)
-		self:_sig(session, "inventory_changed", function(inv: any)
+		self:_sig(session, "inventory_changed", function()
 			self.bar:refresh_buttons()
 			-- (the result screen's offers: what was just unlocked is no longer one)
 			if self.over ~= nil then
@@ -215,16 +214,6 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 			end
 			if self.ping_wheel ~= nil then
 				self.ping_wheel:refresh_emotes()
-			end
-			-- Client-localized Free Crate unlocked toast (ES/EN) whenever crate count rises
-			local cur_fc = if type(inv) == "table" and type(inv.merit) == "table"
-				then (tonumber(inv.merit.crates) or 0)
-				else nil
-			if cur_fc ~= nil then
-				if self._seen_free_crates ~= nil and cur_fc > self._seen_free_crates then
-					self:_on_notice(Locale.t("merit_notice"), 0)
-				end
-				self._seen_free_crates = cur_fc
 			end
 		end)
 		self:_sig(session, "hop_result", function(going: boolean)
@@ -287,40 +276,6 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 		end)
 		self:_sig(session, "emote_received", function(data)
 			ctx:world_call("show_emote", { data })
-		end)
-		self:_sig(session, "quests_changed", function()
-			if self.quests_panel ~= nil then
-				self.quests_panel:refresh()
-			end
-		end)
-		self:_sig(session, "quest_claimed", function(ok, _qid, reward)
-			if ok and type(reward) == "table" then
-				ctx:sfx("unlock")
-				self:_on_notice(Locale.t("quest_claimed_toast", reward.stars or 0, reward.merit or 0), 0)
-			end
-			if self.quests_panel ~= nil then
-				self.quests_panel:refresh()
-			end
-		end)
-		self:_sig(session, "streak_changed", function()
-			if self.quests_panel ~= nil then
-				self.quests_panel:refresh()
-			end
-		end)
-		self:_sig(session, "streak_claimed", function(ok, reward)
-			if ok and type(reward) == "table" then
-				ctx:sfx("unlock")
-				local day_n = tonumber(reward.day) or 1
-				local st_n = tonumber(reward.stars) or 0
-				local mt_n = tonumber(reward.merit) or 0
-				local msg = if mt_n > 0
-					then Locale.t("streak_claimed_full", day_n, st_n, mt_n)
-					else Locale.t("streak_claimed_stars", day_n, st_n)
-				self:_on_notice(msg, 0)
-			end
-			if self.quests_panel ~= nil then
-				self.quests_panel:refresh()
-			end
 		end)
 		self:_sig(session, "building_started", function(mode)
 			self:_on_building(mode)
@@ -916,11 +871,6 @@ function UIRoot._build(self)
 	self.spectate_pill = self:_build_spectate_pill()
 	hud:add_child(self.spectate_pill)
 	self.ping_wheel = PingWheel.new(ctx, self.gui)
-	self.quests_panel = QuestsPanel.new(ctx, self.gui)
-	self.quests_panel.on_toggle = function()
-		self:_update_input_gate()
-		self:_update_pause()
-	end
 	root:add_child(hud)
 
 	local target_card = TargetCard.new(ctx)
@@ -2272,10 +2222,7 @@ function UIRoot._apply_screen(self)
 	self.feed:set_visible(in_game and not self.over.is_open)
 	self.attacks:set_visible(scr == "play")
 	if self.ping_wheel ~= nil then
-		self.ping_wheel:set_visible(scr == "play" and alive and not self.over.is_open)
-	end
-	if self.quests_panel ~= nil then
-		self.quests_panel:set_visible((scr == "title" or scr == "play") and not self.over.is_open)
+		self.ping_wheel:set_visible(scr == "play" and alive and not self.over.is_open and ctx:mode() == UICtx.MODE_MULTI)
 	end
 	self.coach:set_visible((scr == "play" or scr == "spawn") and not self.over.is_open)
 	self.interact.enabled = scr == "spawn" or scr == "play"
@@ -2389,7 +2336,7 @@ end
 
 function UIRoot._update_input_gate(self)
 	local ctx = self.ctx
-	local other_modal = self.help.is_open
+	local modal = self.help.is_open
 		or self.pause.is_open
 		or self.over.is_open
 		or (self.next_match ~= nil and self.next_match.is_open)
@@ -2399,24 +2346,15 @@ function UIRoot._update_input_gate(self)
 		or (self.arsenal ~= nil and self.arsenal.is_open)
 		or (self.starter ~= nil and self.starter.is_open)
 		or (self.general ~= nil and self.general.is_open)
-	local quests_open = self.quests_panel ~= nil and self.quests_panel.is_open
-	local modal = other_modal or quests_open
 	ctx:set_world_input(not modal and not self.rotate_card.visible and not self.radial.is_open)
 	if self.ping_wheel ~= nil then
 		self.ping_wheel:set_visible(
-			self._screen == "play" and ctx:alive_player() and not modal and not self.rotate_card.visible
+			self._screen == "play"
+				and ctx:mode() == UICtx.MODE_MULTI
+				and ctx:alive_player()
+				and not modal
+				and not self.rotate_card.visible
 		)
-	end
-	if self.quests_panel ~= nil then
-		local show_q = (self._screen == "title" or self._screen == "play")
-			and not other_modal
-			and not self.rotate_card.visible
-		if self.quests_panel._btn ~= nil then
-			self.quests_panel._btn.Visible = show_q
-		end
-		if other_modal and quests_open then
-			self.quests_panel:set_open(false)
-		end
 	end
 	self.feed:set_visible(self.hud.visible and not self.over.is_open)
 	self.coach:set_visible(
@@ -2451,7 +2389,6 @@ function UIRoot._update_pause(self)
 	local want = (
 		self.help.is_open
 		or self.pause.is_open
-		or (self.quests_panel ~= nil and self.quests_panel.is_open)
 		or (self.takeover ~= nil and self.takeover:pending())
 		or (self.arsenal ~= nil and self.arsenal.is_open)
 	)
@@ -2528,9 +2465,6 @@ function UIRoot._layout(self)
 	self.bar:apply_layout()
 	if self.ping_wheel ~= nil then
 		self.ping_wheel:apply_layout()
-	end
-	if self.quests_panel ~= nil then
-		self.quests_panel:apply_layout()
 	end
 	-- Leaderboard: top-right, dropping below the status pill / spawn banner when they would touch.
 	local board_top = 12.0 + ctx.insets.y
@@ -2738,7 +2672,6 @@ function UIRoot._process(self, delta: number)
 		self.help.is_open
 		or self.pause.is_open
 		or self.over.is_open
-		or (self.quests_panel ~= nil and self.quests_panel.is_open)
 		or self.rotate_card.visible
 		or self.radial.is_open
 	)
@@ -2866,12 +2799,6 @@ function UIRoot.destroy(self)
 	end
 	if self.ping_wheel ~= nil then
 		self.ping_wheel:destroy()
-	end
-	if self.quests_panel ~= nil then
-		self.quests_panel:destroy()
-	end
-	if self.over ~= nil and self.over._timelapse ~= nil then
-		self.over._timelapse:destroy()
 	end
 	self.interact:destroy()
 	self.touch_router:destroy()

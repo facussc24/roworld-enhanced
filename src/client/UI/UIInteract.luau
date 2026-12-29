@@ -1734,10 +1734,6 @@ end
 --- Esc: close the top-most transient thing. Returns false when there was nothing to close.
 function UIInteract.escape(self: any): boolean
 	local ui = self.ui
-	if ui.quests_panel ~= nil and ui.quests_panel.is_open then
-		ui.quests_panel:set_open(false)
-		return true
-	end
 	if ui.ping_wheel ~= nil then
 		if ui.ping_wheel.armed_ping ~= nil then
 			ui.ping_wheel:cancel_arm()

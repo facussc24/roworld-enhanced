@@ -36,11 +36,11 @@ local Cosmetics = {}
 --- Cosmetic slots a player can equip in the Locker (100% aesthetic, zero pay-to-win).
 Cosmetics.SLOTS = { "skin", "flag", "nuke_fx", "conquest_fx" }
 
---- Custom Nuke explosion & trail FX (100% cosmetic — sold via Robux or earned via rare Merit Crates).
+--- Custom Nuke explosion & trail FX (100% cosmetic — bought with Stars).
 Cosmetics.nuke_fx = {
 	{
 		id = "nuke_frost",
-		name = "Cero Absoluto",
+		name = "Absolute Zero",
 		rarity = "rare",
 		trail = 0x67E8F9,
 		outer = 0x06B6D4,
@@ -48,7 +48,7 @@ Cosmetics.nuke_fx = {
 	},
 	{
 		id = "nuke_plasma",
-		name = "Plasma Azul",
+		name = "Blue Plasma",
 		rarity = "epic",
 		trail = 0x38BDF8,
 		outer = 0x3B82F6,
@@ -56,7 +56,7 @@ Cosmetics.nuke_fx = {
 	},
 	{
 		id = "nuke_void",
-		name = "Pulso del Vacío",
+		name = "Void Pulse",
 		rarity = "epic",
 		trail = 0xA855F7,
 		outer = 0x7C3AED,
@@ -77,7 +77,7 @@ Cosmetics.nuke_fx = {
 Cosmetics.conquest_fx = {
 	{
 		id = "conquest_triumph",
-		name = "Triunfo Dorado",
+		name = "Golden Triumph",
 		rarity = "rare",
 		outer = 0xF59E0B,
 		inner = 0xFEF08A,
@@ -86,7 +86,7 @@ Cosmetics.conquest_fx = {
 	},
 	{
 		id = "conquest_orbital",
-		name = "Rayo Orbital",
+		name = "Orbital Beam",
 		rarity = "legendary",
 		outer = 0xFACC15,
 		inner = 0xFFFBEB,
@@ -394,7 +394,7 @@ Cosmetics.general_skins = {
 --- How a General skin shows in the Locker.
 Cosmetics.GENERAL = { id = "general", name = "General", odds = 0, color = 0xD9B24E }
 
---- CAMBIO PROPIO (2026-12-28): skins que se compran solo con Robux, una por una (Facu, 2026-12-29:
+--- CAMBIO PROPIO (2026-12-28): skins que se compran solo con Robux, una por una (2026-12-29:
 --- "no todo se puede conseguir con estrellas").
 --- Nunca en una caja ni en un jugador automatico. Solo cambian el dibujo.
 --- `flow`: las casillas '1' muestran colores que se mueven detras del mapa (client/Map/MapSurface); las
@@ -415,6 +415,9 @@ Cosmetics.premium_skins = {
 Cosmetics.STAR_PRICES = {
 	flag = { common = 1000 },
 	skin = { common = 3000, rare = 8000, epic = 20000, legendary = 40000 },
+	nuke_fx = { rare = 8000, epic = 20000, legendary = 40000 },
+	conquest_fx = { rare = 8000, legendary = 40000 },
+	emote = { rare = 4000, epic = 10000, legendary = 20000 },
 }
 --- Las banderas son imagenes privadas de RoWorld: no se ven en otra cuenta. Hasta subir las nuestras (los dibujos,
 --- de dominio publico, estan en assets/flags) no se venden, no se muestran ni las llevan los automaticos.

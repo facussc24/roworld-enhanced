@@ -231,15 +231,8 @@ function Session.new(env: { [string]: any }?)
 	self.credits = {} :: { [string]: number }
 	self.credits_changed = Signal.new() -- (credits)
 	self.credit_result = Signal.new() -- (kind, ok, reason?) the answer to use_credit
-	self.merit_crate_result = Signal.new() -- (ok, reward_or_reason) free Fair Play Merit Crate answer
 	self.ping_received = Signal.new() -- ({ kind, tile, owner, name }) tactical map ping
 	self.emote_received = Signal.new() -- ({ emote_id, owner, name }) nation emote bubble
-	self.quests = nil :: any
-	self.quests_changed = Signal.new() -- ({ day, quests }) daily quests state
-	self.quest_claimed = Signal.new() -- (ok, quest_id_or_err, reward?)
-	self.streak = nil :: any
-	self.streak_changed = Signal.new() -- ({ today, streak_day, next_day, can_claim, claimed_today, reward })
-	self.streak_claimed = Signal.new() -- (ok, reward_or_err)
 	--- (owner_id) solo: the player took over the nation that eliminated them
 	self.took_over = Signal.new()
 	--- Cosmetics (Data/Cosmetics) from the server: owned (set), equipped { skin?, flag? },
@@ -633,46 +626,6 @@ function Session.open_crate(self: any): boolean
 		return false
 	end
 	net.send(OP.OPEN_CRATE)
-	return true
-end
-
---- Fair Play Star sink: spend Stars to buy & open 1 Cosmetic Crate (answer comes as crate_result).
-function Session.buy_star_crate(self: any): boolean
-	local net = self.env.net
-	if net == nil or not net.connected or type(net.send) ~= "function" then
-		return false
-	end
-	net.send(OP.BUY_STAR_CRATE)
-	return true
-end
-
---- Open one earned free Merit Crate (Data/FairCrates; answer comes as merit_crate_result).
-function Session.open_merit_crate(self: any): boolean
-	local net = self.env.net
-	if net == nil or not net.connected or type(net.send) ~= "function" then
-		return false
-	end
-	net.send(OP.OPEN_MERIT_CRATE)
-	return true
-end
-
---- Claim a completed Daily Quest reward (Stars + Merit Points).
-function Session.claim_quest(self: any, quest_id: string): boolean
-	local net = self.env.net
-	if net == nil or not net.connected or type(net.send) ~= "function" then
-		return false
-	end
-	net.send(OP.CLAIM_QUEST, quest_id)
-	return true
-end
-
---- Claim today's 7-Day Daily Login Streak reward (Data/DailyStreak).
-function Session.claim_streak(self: any): boolean
-	local net = self.env.net
-	if net == nil or not net.connected or type(net.send) ~= "function" then
-		return false
-	end
-	net.send(OP.CLAIM_STREAK)
 	return true
 end
 
@@ -1594,7 +1547,6 @@ function Session._on_net(self: any, op: number, ...: any)
 				unlocks = {},
 				loaded = true,
 				starter = Session._starter_of(inv.starter),
-				merit = if type(inv.merit) == "table" then inv.merit else nil,
 			}
 			local was = self._unlocks_seen
 			local fresh = {}
@@ -1634,9 +1586,6 @@ function Session._on_net(self: any, op: number, ...: any)
 	elseif op == OP.CRATE_RESULT then
 		local ok, res = ...
 		self:_emit("crate_result", ok == true, if type(res) == "string" then res else "")
-	elseif op == OP.MERIT_CRATE_RESULT then
-		local ok, res = ...
-		self:_emit("merit_crate_result", ok == true, res)
 	elseif op == OP.PING then
 		local data = ...
 		if type(data) == "table" and Emotes.ping(data.kind) ~= nil and type(data.tile) == "number" then
@@ -1647,24 +1596,6 @@ function Session._on_net(self: any, op: number, ...: any)
 		if type(data) == "table" and Emotes.emote(data.emote_id) ~= nil and type(data.owner) == "number" then
 			self:_emit("emote_received", data)
 		end
-	elseif op == OP.QUESTS then
-		local data = ...
-		if type(data) == "table" and type(data.quests) == "table" then
-			self.quests = data
-			self:_emit("quests_changed", data)
-		end
-	elseif op == OP.QUEST_CLAIMED then
-		local ok, qid, reward = ...
-		self:_emit("quest_claimed", ok == true, if type(qid) == "string" then qid else "", reward)
-	elseif op == OP.STREAK then
-		local data = ...
-		if type(data) == "table" and type(data.next_day) == "number" then
-			self.streak = data
-			self:_emit("streak_changed", data)
-		end
-	elseif op == OP.STREAK_CLAIMED then
-		local ok, res = ...
-		self:_emit("streak_claimed", ok == true, res)
 	elseif op == OP.STARS then
 		local p = ...
 		if type(p) == "table" and type(p.total) == "number" then

@@ -5,7 +5,7 @@
 --   one tap (or hotkey G) places an animated pulsing ping on any map tile, scoped to allies/team
 --   for combat directives ("attack", "defend", "nuke_warn") or global for diplomacy ("truce").
 -- * Collectible Emotes are 100% cosmetic (zero pay-to-win): starter emotes are free for all
---   players, while rarer emotes can be unlocked through Fair Play Merit Crates or cosmetics.
+--   players, while rarer emotes are bought with Stars.
 local IS_ROBLOX = typeof(game) == "Instance"
 local Locale: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Locale)
@@ -35,8 +35,8 @@ export type EmoteDef = {
 Emotes.PINGS = {
 	{
 		kind = "attack",
-		label = "¡ATACAR AQUÍ!",
-		short = "Atacar",
+		label = "ATTACK HERE!",
+		short = "Attack",
 		glyph = "◎",
 		color = 0xEF4444,
 		scope = "team",
@@ -44,8 +44,8 @@ Emotes.PINGS = {
 	},
 	{
 		kind = "defend",
-		label = "¡DEFENDER!",
-		short = "Defender",
+		label = "DEFEND!",
+		short = "Defend",
 		glyph = "⛨",
 		color = 0x3B82F6,
 		scope = "team",
@@ -53,7 +53,7 @@ Emotes.PINGS = {
 	},
 	{
 		kind = "nuke_warn",
-		label = "¡CUIDADO NUKE!",
+		label = "NUKE WARNING!",
 		short = "Nuke",
 		glyph = "☢",
 		color = 0xEAB308,
@@ -62,8 +62,8 @@ Emotes.PINGS = {
 	},
 	{
 		kind = "truce",
-		label = "¡TREGUA!",
-		short = "Tregua",
+		label = "TRUCE!",
+		short = "Truce",
 		glyph = "⚑",
 		color = 0x22C55E,
 		scope = "all",
@@ -74,14 +74,14 @@ Emotes.PINGS = {
 Emotes.LIST = {
 	-- Starter emotes (always free for every commander)
 	{ id = "emote_gg", name = "GG", glyph = "GG", accent = 0x38BDF8, rarity = "common", free = true },
-	{ id = "emote_white_flag", name = "Bandera Blanca", glyph = "⚑", accent = 0xE2E8F0, rarity = "common", free = true },
-	{ id = "emote_salute", name = "Saludo", glyph = "★", accent = 0x60A5FA, rarity = "common", free = true },
-	{ id = "emote_alert", name = "¡Ojo!", glyph = "!", accent = 0xFACC15, rarity = "common", free = true },
-	-- Collectible cosmetic emotes (unlocked via Merit Crates or cosmetic crates)
-	{ id = "emote_skull", name = "Calavera", glyph = "☠", accent = 0xEF4444, rarity = "rare", free = false },
-	{ id = "emote_fire", name = "En Llamas", glyph = "✦", accent = 0xF97316, rarity = "rare", free = false },
-	{ id = "emote_crown", name = "Corona Dorada", glyph = "♛", accent = 0xFACC15, rarity = "epic", free = false },
-	{ id = "emote_victory", name = "Emperador", glyph = "♔", accent = 0xA855F7, rarity = "legendary", free = false },
+	{ id = "emote_white_flag", name = "White Flag", glyph = "⚑", accent = 0xE2E8F0, rarity = "common", free = true },
+	{ id = "emote_salute", name = "Salute", glyph = "★", accent = 0x60A5FA, rarity = "common", free = true },
+	{ id = "emote_alert", name = "Watch out!", glyph = "!", accent = 0xFACC15, rarity = "common", free = true },
+	-- Collectible cosmetic emotes (bought with Stars)
+	{ id = "emote_skull", name = "Skull", glyph = "☠", accent = 0xEF4444, rarity = "rare", free = false },
+	{ id = "emote_fire", name = "On Fire", glyph = "✦", accent = 0xF97316, rarity = "rare", free = false },
+	{ id = "emote_crown", name = "Golden Crown", glyph = "♛", accent = 0xFACC15, rarity = "epic", free = false },
+	{ id = "emote_victory", name = "Emperor", glyph = "♔", accent = 0xA855F7, rarity = "legendary", free = false },
 } :: { EmoteDef }
 
 local PING_BY_KIND: { [string]: PingDef } = {}

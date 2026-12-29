@@ -217,7 +217,7 @@ function PingWheel.refresh_emotes(self: any)
 		then s.inventory.owned
 		else {}
 	local idx = 0
-	for _, def in Emotes.EMOTES do
+	for _, def in Emotes.LIST do
 		if def.free or owned[def.id] == true then
 			idx += 1
 			local eb = Instance.new("TextButton")

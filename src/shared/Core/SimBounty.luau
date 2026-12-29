@@ -414,7 +414,7 @@ function SimBounty.install(C: any)
 	--- Activates a 90 s Traitor Mini-Bounty UNLESS `id` holds a Hegemony bounty, is below 1% land,
 	--- or is still on Traitor re-arm cooldown (180 s).
 	function C._bounty_on_traitor(self: any, id: number)
-		if self.phase ~= Defs.PHASE_PLAYING or id <= 0 or self.o_alive[id] == 0 or self.o_tiles[id] <= 0 then
+		if not self.bounty_on or self.phase ~= Defs.PHASE_PLAYING or id <= 0 or self.o_alive[id] == 0 or self.o_tiles[id] <= 0 then
 			return
 		end
 		local land = self:_bounty_land_total()

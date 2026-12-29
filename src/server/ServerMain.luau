@@ -52,8 +52,6 @@ local Purchases = require(script.Parent.Purchases) :: any
 local Rewards = require(script.Parent.Rewards) :: any
 local General = require(script.Parent.General) :: any
 local Subscription = require(Shared.Data.Subscription) :: any
-local FairCrates = require(Shared.Data.FairCrates) :: any
-local DailyQuests = require(Shared.Data.DailyQuests) :: any
 local GameConfig = require(Shared.Data.GameConfig) :: any
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
@@ -531,11 +529,6 @@ function ServerMain.start()
 		owns_cosmetic = function(peer: any, id: string): boolean
 			return if typeof(peer) == "Instance" then Purchases.owns(peer, id) else false
 		end,
-		on_ping = function(peer: any, _kind: string)
-			if typeof(peer) == "Instance" then
-				task.spawn(Purchases.progress_quests, peer, { pings = 1 })
-			end
-		end,
 		-- the Arsenal a player has unlocked (Data/Arsenal), and their Stars for a public match
 		unlocks_of = function(peer: any): number
 			return if typeof(peer) == "Instance" then Purchases.unlock_mask(peer) else 0
@@ -810,8 +803,6 @@ function ServerMain.start()
 			end)
 			send(player, OP.CREDITS, Purchases.credits(player))
 			send(player, OP.INVENTORY, inventory_of(player))
-			send(player, OP.QUESTS, Purchases.quests_view(player))
-			send(player, OP.STREAK, Purchases.streak_view(player))
 			if Subscription.id() ~= "" then
 				send(player, OP.GENERAL, General.state(player))
 			end
@@ -1035,53 +1026,6 @@ function ServerMain.start()
 				if ok then
 					pcall(Analytics.report, player, "crate_opened", res)
 				end
-			end)
-		elseif op == OP.BUY_STAR_CRATE then
-			local c_used = credit_budget[player] or 0
-			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
-				return
-			end
-			credit_budget[player] = c_used + 1
-			task.spawn(function()
-				local ok, res = Purchases.buy_star_crate(player)
-				send(player, OP.CRATE_RESULT, ok, res)
-				if ok then
-					pcall(Analytics.report, player, "star_crate_opened", res)
-				end
-			end)
-		elseif op == OP.OPEN_MERIT_CRATE then
-			local c_used = credit_budget[player] or 0
-			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
-				return
-			end
-			credit_budget[player] = c_used + 1
-			task.spawn(function()
-				local ok, res = Purchases.open_merit_crate(player)
-				send(player, OP.MERIT_CRATE_RESULT, ok, res)
-				if ok then
-					pcall(Analytics.report, player, "merit_crate_opened", if type(res) == "table" then (res.id or res.kind) else "ok")
-				end
-			end)
-		elseif op == OP.CLAIM_QUEST then
-			local c_used = credit_budget[player] or 0
-			local qid = ...
-			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC or type(qid) ~= "string" or #qid > 32 then
-				return
-			end
-			credit_budget[player] = c_used + 1
-			task.spawn(function()
-				local ok, res = Purchases.claim_quest(player, qid)
-				send(player, OP.QUEST_CLAIMED, ok, if ok then qid else tostring(res), if ok then res else nil)
-			end)
-		elseif op == OP.CLAIM_STREAK then
-			local c_used = credit_budget[player] or 0
-			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
-				return
-			end
-			credit_budget[player] = c_used + 1
-			task.spawn(function()
-				local ok, res = Purchases.claim_streak(player)
-				send(player, OP.STREAK_CLAIMED, ok, res)
 			end)
 		elseif op == OP.EQUIP then
 			local c_used = credit_budget[player] or 0
@@ -1460,12 +1404,6 @@ function ServerMain.start()
 		inventory = function(player: Player, _inv: any)
 			send(player, OP.INVENTORY, inventory_of(player))
 		end,
-		quests = function(player: Player, qview: any)
-			send(player, OP.QUESTS, qview)
-		end,
-		streak = function(player: Player, sview: any)
-			send(player, OP.STREAK, sview)
-		end,
 		bought = function(player: Player, kind: string, count: number?, spent: number?)
 			if kind == "starter" then
 				pcall(Analytics.report, player, "starter", "bought")
@@ -1515,6 +1453,7 @@ function ServerMain.start()
 	-- matches on the client's report within what the clock allows
 	Rewards.configure({
 		add_stars = Purchases.add_stars,
+		solo_left = Purchases.solo_left,
 		double = function(player: Player): boolean
 			return Purchases.has_unlock(player, "stars2x")
 		end,
@@ -1522,28 +1461,6 @@ function ServerMain.start()
 		send = function(player: Player, payload: any)
 			send(player, OP.STARS, payload)
 			pcall(Analytics.report, player, "stars_paid", payload.total)
-		end,
-		on_merit = function(player: Player, result: any, mode: string)
-			local deltas = DailyQuests.extract_match_deltas(result)
-			local pts, reason = FairCrates.evaluate_match(result, mode)
-			if pts <= 0 and next(deltas) == nil then
-				return
-			end
-			local earned, cur_pts = Purchases.record_match_extras(player, pts, deltas)
-			if earned then
-				print(string.format("[FairCrates] %s unlocked a Free Crate!", tostring(player.UserId)))
-			elseif pts > 0 and reason ~= nil then
-				print(
-					string.format(
-						"[FairCrates] %s +%d Shards (%s -> %d/%d)",
-						tostring(player.UserId),
-						pts,
-						reason,
-						cur_pts,
-						FairCrates.POINTS_PER_CRATE
-					)
-				)
-			end
 		end,
 		log = print,
 	})

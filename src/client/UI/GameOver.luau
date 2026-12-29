@@ -21,7 +21,6 @@ local UICtx = require("./UICtx")
 local TitleScreen = require("./TitleScreen")
 local UIRules = require("./UIRules") :: any
 local Recap = require("./Recap") -- CAMBIO PROPIO (V2)
-local TimelapseView = require("./TimelapseView")
 local Signal = UITheme.core("Signal")
 local Defs = UICtx.core("Defs")
 
@@ -133,8 +132,6 @@ function GameOver.new(c: any)
 	self._recap_slot:set_visible(false)
 	self._center:add_child(self._recap_slot)
 	self._center:add_child(self._gap3)
-	-- Match Map Timelapse & MVP viewer attached over GameOver's GUI container
-	self._timelapse = TimelapseView.new(c, self.gui)
 
 	-- take over the nation that conquered you (Takeover.luau; hidden without an offer). 2026-09-29: the
 	-- eliminated screen advertised the revive purchase badly, so the offer is the
@@ -390,7 +387,7 @@ function GameOver._stars_spec(self): { [string]: any }
 	end
 	return {
 		title = "Stars earned",
-		body = "Stars unlock cosmetic crates in the Locker.",
+		body = "Stars buy skins and effects in SKINS.",
 		rows = rows,
 		hint = string.format("You have %s Stars", UICtx.commas(a.balance or 0)),
 		hint_color = UITheme.GOLD,
@@ -509,9 +506,6 @@ function GameOver.open(self, kind: string, winner: number, killer: number, stats
 	self.is_open = true
 	self:set_visible(true)
 	self:set_modulate_a(1.0)
-	if self._timelapse ~= nil then
-		self._timelapse:attach_from_world()
-	end
 	self._kind = kind
 	local copy = self:_copy(kind, winner, killer, rsn, tonumber(stats.duration_s) or 0.0)
 	self._kicker:set_text(copy.kicker)
@@ -1007,9 +1001,6 @@ function GameOver.close(self)
 	end
 	self.is_open = false
 	self.recap:close() -- CAMBIO PROPIO (V2)
-	if self._timelapse ~= nil then
-		self._timelapse:hide_all()
-	end
 	if self._enter_tween ~= nil then
 		self._enter_tween:kill()
 		self._enter_tween = nil
@@ -1030,9 +1021,6 @@ function GameOver.close(self)
 end
 
 function GameOver.apply_layout(self)
-	if self._timelapse ~= nil then
-		self._timelapse:apply_layout()
-	end
 	local ctx = self.ctx
 	local compact = ctx.compact
 	local title_px = if compact

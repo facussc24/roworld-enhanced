@@ -197,7 +197,7 @@ end
 UICtx.PRIME_CORE = { "Signal", "Defs", "Rules", "NumberFormat", "Ev" }
 UICtx.PRIME_UI = { "UITheme", "Widgets", "UIRules", "FloatText", "Banner", "FillBar" }
 UICtx.PRIME_DATA =
-	{ "Arsenal", "Cosmetics", "DailyStreak", "GameConfig", "Locale", "Staging", "Stars", "Starter", "Tutorial", "Products" }
+	{ "Arsenal", "Cosmetics", "GameConfig", "Locale", "Staging", "Stars", "Starter", "Tutorial", "Products" }
 function UICtx.prime()
 	for _, n in UICtx.PRIME_CORE do
 		pcall(core, n)
