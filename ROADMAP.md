@@ -47,6 +47,41 @@ Este documento registra **qué ya está hecho** y **qué se está implementando*
 
 ---
 
+## Fase 3 — Propuestas Aprobadas (Backlog Listo para Desarrollar)
+
+Todas respetan el **mapa plano clásico intacto** y la regla **100% Juego Justo (Cero Pay-to-Win)**:
+
+### 1. Sistema de Recompensa sobre el Líder (*Bounty*) y Anti-Snowball Natural *(Prioridad Alta)*
+- [ ] **Especificación completa lista en [`docs/BOUNTY_SYSTEM_SPEC.md`](./docs/BOUNTY_SYSTEM_SPEC.md)**.
+- [ ] **Bounty de Hegemonía (25% / 38% / 50%) + Mini-Bounty de Traidor (90 s):** pago por desgaste en vivo (40% oro) + gran pago de derrocamiento repartido proporcionalmente entre los Top 3 contribuidores (sin *kill-steal*).
+- [ ] **Premio *"Rey Intocable"* para el líder perseguido:** si aguanta 120 s con Bounty activo o gana la partida, cobra oro, Stars, Mérito y progreso de logro.
+- [ ] **Anti-abuso:** *high-water mark* contra farmeo de frontera y exclusión de aliados/party/equipo.
+- [ ] **Archivos objetivo:** `src/shared/Core/SimBounty.luau`, `Ev.luau`, `GameState.luau`, `NameLayer.luau`, `Leaderboard.luau`, `EventFeed.luau`, `Stars.luau`, `Locale.luau`.
+
+### 2. Logros Difíciles (*Achievements*) con Cosméticos Exclusivos NO Comprables
+- [ ] Catálogo `src/shared/Data/Achievements.luau` con logros de habilidad pura (imposibles de comprar con Robux):
+  - *David vs Goliat* (derrocar al #1 teniendo < 10% del mapa), *Cúpula de Hierro* (interceptar 8 nukes en 1 partida), *Intocable* (ganar sin perder ciudades), *Relámpago* (5 conquistas en < 3 min), *Final Boss* (ganar con Bounty Nivel 3 activo).
+- [ ] Recompensan títulos, íconos y emotes exclusivos de prestigio real persistidos en `Purchases.luau`.
+
+### 3. Rango de Comandante (Prestigio) + Racha de 7 Días de Log-in
+- [ ] Progresión de rango estético visible junto al nombre (Recluta → Capitán → Coronel → General → Mariscal → Emperador) basada en victorias/desempeño real.
+- [ ] Racha diaria de 7 días (`daily_streak` en `Purchases.luau`): Stars crecientes del Día 1 al 6 y **+50 Mérito o Cofre de Mérito Gratis** en el Día 7 (retención D7 sin Pay-to-Win).
+
+### 4. Mutadores / Eventos Especiales de Lobby (Votables o Rotativos)
+- [ ] Modificadores opcionales por sala sin ensuciar el mapa base:
+  - **Modo Blitz (6 min):** economía y expansión aceleradas para partidas rápidas en celular.
+  - **Guerra Fría:** 0 nukes primeros 5 min → luego nukes a mitad de precio.
+  - **Rey de la Colina:** ciudad dorada neutral central; aguantarla 2 min seguidos gana la partida.
+
+### 5. Clanes con Tag en el Mapa (`[TAG]`) + Ranking Semanal
+- [ ] Creación/unión a Clanes con tag de 2–4 letras visible junto al nombre en `NameLayer` y tabla semanal de Clanes por victorias/conquistas (100% estético y social, cero stats extra).
+
+### 6. Modo Espectador "Cámara de Acción" + Avisos de Racha en Vivo
+- [ ] Banners compactos en momentos épicos (*"¡Doble Conquista!"*, *"¡Derrocaste al Rey!"*, *"¡Sobreviviste a una Nuke!"*).
+- [ ] Botón **"Seguir Acción / Seguir al #1"** en modo espectador que enfoca suavemente las mayores guerras o lanzamientos de nukes (ideal para espectadores y creadores de contenido).
+
+---
+
 ## Checklist de Pruebas en Roblox Studio (En Casa)
 1. Abrir el proyecto con Rojo: `rojo serve default.project.json` y conectar el plugin de Rojo en Roblox Studio.
 2. **Solo Match:**
