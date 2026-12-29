@@ -234,6 +234,9 @@ function Session.new(env: { [string]: any }?)
 	self.merit_crate_result = Signal.new() -- (ok, reward_or_reason) free Fair Play Merit Crate answer
 	self.ping_received = Signal.new() -- ({ kind, tile, owner, name }) tactical map ping
 	self.emote_received = Signal.new() -- ({ emote_id, owner, name }) nation emote bubble
+	self.quests = nil :: any
+	self.quests_changed = Signal.new() -- ({ day, quests }) daily quests state
+	self.quest_claimed = Signal.new() -- (ok, quest_id_or_err, reward?)
 	--- (owner_id) solo: the player took over the nation that eliminated them
 	self.took_over = Signal.new()
 	--- Cosmetics (Data/Cosmetics) from the server: owned (set), equipped { skin?, flag? },
@@ -636,6 +639,16 @@ function Session.open_merit_crate(self: any): boolean
 		return false
 	end
 	net.send(OP.OPEN_MERIT_CRATE)
+	return true
+end
+
+--- Claim a completed Daily Quest reward (Stars + Merit Points).
+function Session.claim_quest(self: any, quest_id: string): boolean
+	local net = self.env.net
+	if net == nil or not net.connected or type(net.send) ~= "function" then
+		return false
+	end
+	net.send(OP.CLAIM_QUEST, quest_id)
 	return true
 end
 
@@ -1609,6 +1622,15 @@ function Session._on_net(self: any, op: number, ...: any)
 		if type(data) == "table" and Emotes.emote(data.emote_id) ~= nil and type(data.owner) == "number" then
 			self:_emit("emote_received", data)
 		end
+	elseif op == OP.QUESTS then
+		local data = ...
+		if type(data) == "table" and type(data.quests) == "table" then
+			self.quests = data
+			self:_emit("quests_changed", data)
+		end
+	elseif op == OP.QUEST_CLAIMED then
+		local ok, qid, reward = ...
+		self:_emit("quest_claimed", ok == true, if type(qid) == "string" then qid else "", reward)
 	elseif op == OP.STARS then
 		local p = ...
 		if type(p) == "table" and type(p.total) == "number" then

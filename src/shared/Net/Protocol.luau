@@ -124,6 +124,9 @@ Protocol.OP = {
 	PING = 46, -- server → client: ({ kind, tile, owner, name, color_rgba })
 	SEND_EMOTE = 47, -- client → server: (emote_id: string)
 	EMOTE = 48, -- server → client: ({ emote_id, owner, name })
+	QUESTS = 49, -- server → client: ({ day, quests = { { id, metric, goal, progress, claimed, stars, merit } } })
+	CLAIM_QUEST = 50, -- client → server: (quest_id: string)
+	QUEST_CLAIMED = 51, -- server → client: (ok: boolean, quest_id_or_err: string, reward: any?)
 }
 
 Protocol.INTENT_TYPES = {

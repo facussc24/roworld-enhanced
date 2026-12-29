@@ -69,6 +69,9 @@ local Subscription: any = if IS_ROBLOX
 local FairCrates: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.FairCrates)
 	else require("../shared/Data/FairCrates")
+local DailyQuests: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.DailyQuests)
+	else require("../shared/Data/DailyQuests")
 
 local Purchases = {}
 
@@ -105,6 +108,10 @@ type Record = {
 	merit_pts: number,
 	merit_week: number,
 	merit_week_crates: number,
+	--- Daily Quests (Data/DailyQuests): UTC day id, metric progress, claimed quest ids
+	daily_day: number,
+	daily_prog: { [string]: number },
+	daily_claimed: { [string]: boolean },
 }
 
 --- Reading a player's record when they join: GetAsync attempts and the waits between them. Roblox
@@ -325,6 +332,9 @@ local function clean(v: any, user_id: number?): Record
 		merit_pts = 0,
 		merit_week = 0,
 		merit_week_crates = 0,
+		daily_day = 0,
+		daily_prog = {},
+		daily_claimed = {},
 	}
 	if type(v) ~= "table" then
 		v = {}
@@ -383,6 +393,21 @@ local function clean(v: any, user_id: number?): Record
 	rec.merit_pts = math.clamp(math.floor(tonumber(v.merit_pts) or 0), 0, FairCrates.POINTS_PER_CRATE - 1)
 	rec.merit_week = math.max(0, math.floor(tonumber(v.merit_week) or 0))
 	rec.merit_week_crates = math.clamp(math.floor(tonumber(v.merit_week_crates) or 0), 0, FairCrates.WEEKLY_CAP)
+	rec.daily_day = math.max(0, math.floor(tonumber(v.daily_day) or 0))
+	if type(v.daily_prog) == "table" then
+		for k, n in v.daily_prog do
+			if type(k) == "string" and type(n) == "number" and n == n then
+				rec.daily_prog[k] = math.clamp(math.floor(n), 0, 1000)
+			end
+		end
+	end
+	if type(v.daily_claimed) == "table" then
+		for k, on in v.daily_claimed do
+			if type(k) == "string" and on == true then
+				rec.daily_claimed[k] = true
+			end
+		end
+	end
 	if type(v.payouts) == "table" then
 		for _, id in v.payouts do
 			if type(id) == "string" and #id <= 24 then
@@ -474,6 +499,9 @@ local function remember(player: any, rec: Record)
 		merit_pts = rec.merit_pts,
 		merit_week = rec.merit_week,
 		merit_week_crates = rec.merit_week_crates,
+		daily_day = rec.daily_day,
+		daily_prog = rec.daily_prog,
+		daily_claimed = rec.daily_claimed,
 	}
 end
 
@@ -540,6 +568,9 @@ local function notify(player: any)
 	end
 	if player ~= nil and deps.inventory then
 		pcall(deps.inventory, player, Purchases.inventory(player))
+	end
+	if player ~= nil and deps.quests then
+		pcall(deps.quests, player, Purchases.quests_view(player))
 	end
 end
 
@@ -1541,6 +1572,155 @@ function Purchases.open_merit_crate(player: any): (boolean, any)
 		remember(player, stored :: Record)
 	end
 	notify(player)
+	if reward == nil then
+		return false, why
+	end
+	return true, reward
+end
+
+--- Build the client-facing Daily Quests payload for `player` for the current UTC day.
+function Purchases.quests_view(player: any): any
+	local day = DailyQuests.day_id(now_s())
+	local i = inv[player]
+	local same_day = i ~= nil and i.daily_day == day
+	local prog = if same_day and type(i.daily_prog) == "table" then i.daily_prog else {}
+	local claimed = if same_day and type(i.daily_claimed) == "table" then i.daily_claimed else {}
+	local rows = {}
+	for _, q in DailyQuests.for_day(day) do
+		table.insert(rows, {
+			id = q.id,
+			metric = q.metric,
+			locale_key = q.locale_key,
+			goal = q.goal,
+			progress = math.min(q.goal, prog[q.metric] or 0),
+			claimed = claimed[q.id] == true,
+			stars = q.stars,
+			merit = q.merit,
+		})
+	end
+	return { day = day, quests = rows }
+end
+
+--- Advance `player`'s active Daily Quests by `deltas` ({ [metric] = amount }). Only writes to
+--- DataStore when at least one active today-quest genuinely progressed. Yields.
+function Purchases.progress_quests(player: any, deltas: { [string]: number }): boolean
+	if type(deltas) ~= "table" or next(deltas) == nil then
+		return false
+	end
+	local day = DailyQuests.day_id(now_s())
+	local active = DailyQuests.for_day(day)
+	local relevant = false
+	for _, q in active do
+		if (tonumber(deltas[q.metric]) or 0) > 0 then
+			relevant = true
+			break
+		end
+	end
+	if not relevant then
+		return false
+	end
+	local changed = false
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			changed = false
+			local rec = clean(old, player.UserId)
+			stored = rec
+			if rec.daily_day ~= day then
+				rec.daily_day = day
+				table.clear(rec.daily_prog)
+				table.clear(rec.daily_claimed)
+			end
+			for _, q in active do
+				local add = math.floor(tonumber(deltas[q.metric]) or 0)
+				if add > 0 and not rec.daily_claimed[q.id] then
+					local cur = rec.daily_prog[q.metric] or 0
+					if cur < q.goal then
+						rec.daily_prog[q.metric] = math.min(q.goal, cur + add)
+						changed = true
+					end
+				end
+			end
+			return if changed then rec else nil
+		end)
+	end)
+	if not ok then
+		log("quest progress write failed for " .. tostring(player.UserId) .. ": " .. tostring(err))
+		return false
+	end
+	if stored ~= nil and changed then
+		remember(player, stored :: Record)
+		notify(player)
+	end
+	return changed
+end
+
+--- Claim a completed Daily Quest: awards Stars + Merit Points (and grants a free Merit Crate if
+--- Merit crosses POINTS_PER_CRATE within WEEKLY_CAP). Yields.
+function Purchases.claim_quest(player: any, quest_id: any): (boolean, any)
+	if type(quest_id) ~= "string" then
+		return false, "unknown quest"
+	end
+	local day = DailyQuests.day_id(now_s())
+	local target: any = nil
+	for _, q in DailyQuests.for_day(day) do
+		if q.id == quest_id then
+			target = q
+			break
+		end
+	end
+	if target == nil then
+		return false, "expired"
+	end
+	local cur_week = FairCrates.week_id(now_s())
+	local reward: any = nil
+	local why = "not ready"
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			reward = nil
+			local rec = clean(old, player.UserId)
+			stored = rec
+			if rec.daily_day ~= day then
+				why = "not ready"
+				return nil
+			end
+			if rec.daily_claimed[quest_id] then
+				why = "already claimed"
+				return nil
+			end
+			if (rec.daily_prog[target.metric] or 0) < target.goal then
+				why = "not ready"
+				return nil
+			end
+			rec.daily_claimed[quest_id] = true
+			rec.stars = math.min(rec.stars + target.stars, Purchases.MAX_STARS)
+			rec.stars_earned = math.min(rec.stars_earned + target.stars, Purchases.MAX_STARS)
+			local earned_crate = false
+			if rec.merit_week ~= cur_week then
+				rec.merit_week = cur_week
+				rec.merit_week_crates = 0
+			end
+			if rec.merit_week_crates < FairCrates.WEEKLY_CAP then
+				rec.merit_pts += target.merit
+				if rec.merit_pts >= FairCrates.POINTS_PER_CRATE then
+					rec.merit_pts -= FairCrates.POINTS_PER_CRATE
+					rec.merit_week_crates += 1
+					rec.credits.merit_crate = math.min((rec.credits.merit_crate or 0) + 1, Purchases.MAX_CREDITS)
+					earned_crate = true
+				end
+			end
+			reward = { id = quest_id, stars = target.stars, merit = target.merit, earned_crate = earned_crate }
+			return rec
+		end)
+	end)
+	if not ok then
+		return false, "store unavailable: " .. tostring(err)
+	end
+	if stored ~= nil then
+		remember(player, stored :: Record)
+		notify(player)
+	end
 	if reward == nil then
 		return false, why
 	end

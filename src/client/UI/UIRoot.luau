@@ -49,6 +49,7 @@ local UnitCard = require("./UnitCard")
 local PlaceConfirm = require("./PlaceConfirm")
 local Coach = require("./Coach")
 local PingWheel = require("./PingWheel")
+local QuestsPanel = require("./QuestsPanel")
 local Signal = UITheme.core("Signal")
 local Defs = UICtx.core("Defs")
 
@@ -263,6 +264,20 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 		end)
 		self:_sig(session, "emote_received", function(data)
 			ctx:world_call("show_emote", { data })
+		end)
+		self:_sig(session, "quests_changed", function()
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
+		end)
+		self:_sig(session, "quest_claimed", function(ok, _qid, reward)
+			if ok and type(reward) == "table" then
+				ctx:sfx("unlock")
+				self:_on_notice(string.format("+%d Stars · +%d Merit!", reward.stars or 0, reward.merit or 0), 0)
+			end
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
 		end)
 		self:_sig(session, "building_started", function(mode)
 			self:_on_building(mode)
@@ -859,6 +874,7 @@ function UIRoot._build(self)
 	self.spectate_pill = self:_build_spectate_pill()
 	hud:add_child(self.spectate_pill)
 	self.ping_wheel = PingWheel.new(ctx, self.gui)
+	self.quests_panel = QuestsPanel.new(ctx, self.gui)
 	root:add_child(hud)
 
 	local target_card = TargetCard.new(ctx)
@@ -2083,6 +2099,9 @@ function UIRoot._apply_screen(self)
 	self.attacks:set_visible(scr == "play")
 	if self.ping_wheel ~= nil then
 		self.ping_wheel:set_visible(scr == "play" and alive and not self.over.is_open)
+	end
+	if self.quests_panel ~= nil then
+		self.quests_panel:set_visible((scr == "title" or scr == "play") and not self.over.is_open)
 	end
 	self.coach:set_visible((scr == "play" or scr == "spawn") and not self.over.is_open)
 	self.interact.enabled = scr == "spawn" or scr == "play"

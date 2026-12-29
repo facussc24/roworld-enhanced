@@ -603,6 +603,9 @@ function MatchServer.handle_ping(self: any, peer: any, kind: any, tile: any)
 			end
 		end
 	end
+	if type(self.deps.on_ping) == "function" then
+		pcall(self.deps.on_ping, peer, def.kind)
+	end
 end
 
 --- Validate, rate-limit, and broadcast a nation emote bubble (OP.SEND_EMOTE -> OP.EMOTE).

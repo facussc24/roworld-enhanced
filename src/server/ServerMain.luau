@@ -52,6 +52,7 @@ local Rewards = require(script.Parent.Rewards) :: any
 local General = require(script.Parent.General) :: any
 local Subscription = require(Shared.Data.Subscription) :: any
 local FairCrates = require(Shared.Data.FairCrates) :: any
+local DailyQuests = require(Shared.Data.DailyQuests) :: any
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -523,6 +524,11 @@ function ServerMain.start()
 		owns_cosmetic = function(peer: any, id: string): boolean
 			return if typeof(peer) == "Instance" then Purchases.owns(peer, id) else false
 		end,
+		on_ping = function(peer: any, _kind: string)
+			if typeof(peer) == "Instance" then
+				task.spawn(Purchases.progress_quests, peer, { pings = 1 })
+			end
+		end,
 		-- the Arsenal a player has unlocked (Data/Arsenal), and their Stars for a public match
 		unlocks_of = function(peer: any): number
 			return if typeof(peer) == "Instance" then Purchases.unlock_mask(peer) else 0
@@ -792,6 +798,7 @@ function ServerMain.start()
 			end)
 			send(player, OP.CREDITS, Purchases.credits(player))
 			send(player, OP.INVENTORY, inventory_of(player))
+			send(player, OP.QUESTS, Purchases.quests_view(player))
 			if Subscription.id() ~= "" then
 				send(player, OP.GENERAL, General.state(player))
 			end
@@ -1024,6 +1031,20 @@ function ServerMain.start()
 				send(player, OP.MERIT_CRATE_RESULT, ok, res)
 				if ok then
 					pcall(Analytics.report, player, "merit_crate_opened", if type(res) == "table" then (res.id or res.kind) else "ok")
+				end
+			end)
+		elseif op == OP.CLAIM_QUEST then
+			local c_used = credit_budget[player] or 0
+			local qid = ...
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC or type(qid) ~= "string" or #qid > 32 then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.claim_quest(player, qid)
+				send(player, OP.QUEST_CLAIMED, ok, if ok then qid else tostring(res), if ok then res else nil)
+				if ok and type(res) == "table" and res.earned_crate then
+					send(player, OP.NOTICE, "¡Cofre de Mérito ganado! Abrilo gratis en el Locker.", 0)
 				end
 			end)
 		elseif op == OP.EQUIP then
@@ -1403,6 +1424,9 @@ function ServerMain.start()
 		inventory = function(player: Player, _inv: any)
 			send(player, OP.INVENTORY, inventory_of(player))
 		end,
+		quests = function(player: Player, qview: any)
+			send(player, OP.QUESTS, qview)
+		end,
 		bought = function(player: Player, kind: string, count: number?, spent: number?)
 			if kind == "starter" then
 				pcall(Analytics.report, player, "starter", "bought")
@@ -1460,6 +1484,10 @@ function ServerMain.start()
 			pcall(Analytics.report, player, "stars_paid", payload.total)
 		end,
 		on_merit = function(player: Player, result: any, mode: string)
+			local deltas = DailyQuests.extract_match_deltas(result)
+			if next(deltas) ~= nil then
+				task.spawn(Purchases.progress_quests, player, deltas)
+			end
 			local pts, reason = FairCrates.evaluate_match(result, mode)
 			if pts <= 0 then
 				return
