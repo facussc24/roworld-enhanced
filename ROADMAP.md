@@ -24,26 +24,26 @@ Este documento registra **qué ya está hecho** y **qué se está implementando*
 
 ---
 
-## Fase 2 — En Curso (Plan Exacto para Continuar / Testear en Casa)
+## Fase 2 — Completada y en `main`
 
 ### Módulo 1 · Configuración Centralizada + Bilingüe ES/EN + Checklist de Publicación
-- [ ] **`src/shared/Data/GameConfig.luau`**: punto único para configurar nombre del juego, `UNIVERSE_ID`, `ADMIN_USER_IDS`, IDs de Developer Products cosméticos propios y créditos AGPL-3.0.
-- [ ] **`PUBLISH_CHECKLIST.md`**: guía paso a paso para publicar en Roblox + auditoría de assets de terceros (audio/música/íconos de RoWorld/BedWars/Rodrigo Flores) que conviene reemplazar antes del lanzamiento público.
-- [ ] **`src/shared/Data/Locale.luau`**: localización automática Español (`es`) / Inglés (`en`) usando `LocalizationService.RobloxLocaleId`, integrada en Pings, Emotes, Misiones, Cofres de Mérito y Timelapse.
+- [x] **`src/shared/Data/GameConfig.luau`**: punto único para configurar nombre del juego, `UNIVERSE_ID`, `ADMIN_USER_IDS`, IDs de Developer Products cosméticos propios y créditos AGPL-3.0.
+- [x] **`PUBLISH_CHECKLIST.md`**: guía paso a paso para publicar en Roblox + auditoría de assets de terceros (audio/música/íconos de RoWorld/BedWars/Rodrigo Flores) que conviene reemplazar antes del lanzamiento público.
+- [x] **`src/shared/Data/Locale.luau`**: localización automática Español (`es`) / Inglés (`en`) usando `LocalizationService.RobloxLocaleId`, integrada en Pings, Emotes, Misiones, Cofres de Mérito y Timelapse.
 
 ### Módulo 2 · UI de Cofres de Mérito Gratis y Fair Play en `Locker` y `Arsenal`
-- [ ] **`src/client/UI/Locker.luau`**: bloque de **Cofre de Mérito Gratis** con barra de progreso (`pts / 100`), contador semanal (`X/2 esta semana`), botón **"Abrir Cofre Gratis"** conectado a `session:open_merit_crate()` y modal de revelación de recompensa (Stars / Bandera / Cosmético).
-- [ ] **`src/client/UI/Arsenal.luau`**: ocultar ítems desactivados por Fair Play (`reload2x`) y mostrar estado **Desbloqueado Gratis (Juego Justo)** en todas las armas/herramientas de combate.
+- [x] **`src/client/UI/Locker.luau`**: bloque de **Cofre de Mérito Gratis** con barra de progreso (`pts / 100`), contador semanal (`X/2 esta semana`), botón **"Abrir Cofre Gratis"** conectado a `session:open_merit_crate()` y aviso de recompensa (Stars / Bandera / Cosmético).
+- [x] **`src/client/UI/Arsenal.luau`**: oculta ítems desactivados por Fair Play (`reload2x`) y muestra estado **Gratis (Juego Justo)** en todas las armas/herramientas de combate.
 
 ### Módulo 3 · Misiones Diarias (Retención D1/D7)
-- [ ] **`src/shared/Data/DailyQuests.luau`**: 3 misiones diarias rotativas deterministas por día UTC (conquistas, ciudades, pings tácticos, supervivencia, puertos, victorias) que otorgan **Stars + puntos de Mérito**.
-- [ ] **Protocolo (`Protocol.luau`)**: `OP.QUESTS = 49`, `OP.CLAIM_QUEST = 50`, `OP.QUEST_CLAIMED = 51`.
-- [ ] **Servidor (`Purchases.luau`, `Rewards.luau`, `MatchServer.luau`, `ServerMain.luau`)**: persistencia dentro del mismo `Record` de `Purchases` (`daily_day`, `daily_prog`, `daily_claimed`), progreso validado en servidor y reclamo atómico.
-- [ ] **Cliente (`Session.luau`, `src/client/UI/QuestsPanel.luau`, `UIRoot.luau`)**: botón compacto de **Misiones Diarias** con badge de recompensa lista + panel limpio para seguir progreso y reclamar.
+- [x] **`src/shared/Data/DailyQuests.luau`**: 3 misiones diarias rotativas deterministas por día UTC (conquistas, ciudades, pings tácticos, supervivencia, puertos, victorias, nukes) que otorgan **Stars + puntos de Mérito**.
+- [x] **Protocolo (`Protocol.luau`)**: `OP.QUESTS = 49`, `OP.CLAIM_QUEST = 50`, `OP.QUEST_CLAIMED = 51`.
+- [x] **Servidor (`Purchases.luau`, `MatchServer.luau`, `ServerMain.luau`)**: persistencia dentro del mismo `Record` de `Purchases` (`daily_day`, `daily_prog`, `daily_claimed`), progreso validado en servidor y reclamo atómico.
+- [x] **Cliente (`Session.luau`, `src/client/UI/QuestsPanel.luau`, `UIRoot.luau`)**: botón compacto de **Misiones Diarias** con badge de recompensa lista + panel limpio para seguir progreso y reclamar.
 
 ### Módulo 4 · Timelapse Animado del Mapa + Tarjetas MVP en `GameOver`
-- [ ] **`src/client/Map/MapTimelapse.luau`**: grabador en RAM de snapshots reducidos (`128×64` cada ~8 s, tope 150 cuadros, < 1.2 MB) + cálculo de **premios MVP** (*Mayor Conquistador*, *Escudo SAM*, *Imperio más Rico*, *Estratega*).
-- [ ] **`src/client/UI/TimelapseView.luau` + `src/client/UI/GameOver.luau`**: reproductor `EditableImage` pixelado dentro de la pantalla de fin de partida (Play/Pause, velocidad `1x`/`2x`, barra de línea de tiempo) + fila de tarjetas MVP.
+- [x] **`src/client/Map/MapTimelapse.luau`**: grabador en RAM de snapshots reducidos (`128×64` cada ~8 s, tope 150 cuadros, < 2.4 MB) + cálculo de **premios MVP** (*Mayor Conquistador*, *Escudo SAM*, *Imperio más Rico*, *Dominio Territorial*).
+- [x] **`src/client/UI/TimelapseView.luau` + `src/client/UI/GameOver.luau`**: reproductor `EditableImage` pixelado dentro de la pantalla de fin de partida (Play/Pause, velocidad `1x`/`2x`, barra de línea de tiempo) + fila de tarjetas MVP.
 
 ---
 
