@@ -27,8 +27,73 @@ local ShopFlags: any = if IS_ROBLOX
 local Shop: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Shop)
 	else require("./Shop")
+local Emotes: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Emotes)
+	else require("./Emotes")
 
 local Cosmetics = {}
+
+--- Cosmetic slots a player can equip in the Locker (100% aesthetic, zero pay-to-win).
+Cosmetics.SLOTS = { "skin", "flag", "nuke_fx", "conquest_fx" }
+
+--- Custom Nuke explosion & trail FX (100% cosmetic — sold via Robux or earned via rare Merit Crates).
+Cosmetics.nuke_fx = {
+	{
+		id = "nuke_frost",
+		name = "Cero Absoluto",
+		rarity = "rare",
+		trail = 0x67E8F9,
+		outer = 0x06B6D4,
+		inner = 0xECFEFF,
+	},
+	{
+		id = "nuke_plasma",
+		name = "Plasma Azul",
+		rarity = "epic",
+		trail = 0x38BDF8,
+		outer = 0x3B82F6,
+		inner = 0xE0F2FE,
+	},
+	{
+		id = "nuke_void",
+		name = "Pulso del Vacío",
+		rarity = "epic",
+		trail = 0xA855F7,
+		outer = 0x7C3AED,
+		inner = 0xF3E8FF,
+	},
+	{
+		id = "nuke_supernova",
+		name = "Supernova",
+		rarity = "legendary",
+		trail = 0xFBBF24,
+		outer = 0xF59E0B,
+		inner = 0xFEF9C3,
+		star_flare = true,
+	},
+}
+
+--- Custom Conquest elimination FX (100% cosmetic — replaces/enhances the default conquest flag).
+Cosmetics.conquest_fx = {
+	{
+		id = "conquest_triumph",
+		name = "Triunfo Dorado",
+		rarity = "rare",
+		outer = 0xF59E0B,
+		inner = 0xFEF08A,
+		beam = false,
+		crown = false,
+	},
+	{
+		id = "conquest_orbital",
+		name = "Rayo Orbital",
+		rarity = "legendary",
+		outer = 0xFACC15,
+		inner = 0xFFFBEB,
+		beam = true,
+		crown = true,
+	},
+}
 
 Cosmetics.RARITIES = {
 	{ id = "common", name = "Common", odds = 0.62, color = 0x9AA6B2 },
@@ -349,6 +414,26 @@ for _, f in (Flags.flags or {}) :: { any } do
 	it.rarity = "common"
 	items[it.id] = it
 	table.insert(order, it)
+end
+for _, fx in Cosmetics.nuke_fx do
+	local it: any = table.clone(fx)
+	it.kind = "nuke_fx"
+	items[it.id] = it
+	table.insert(order, it)
+end
+for _, cx in Cosmetics.conquest_fx do
+	local it: any = table.clone(cx)
+	it.kind = "conquest_fx"
+	items[it.id] = it
+	table.insert(order, it)
+end
+for _, em in Emotes.LIST do
+	if not em.free then
+		local it: any = table.clone(em)
+		it.kind = "emote"
+		items[it.id] = it
+		table.insert(order, it)
+	end
 end
 -- (exclusives resolve by id like any item, but stay out of `order`: the crates, their odds, bot players)
 local exclusives: { Item } = {}

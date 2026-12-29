@@ -501,7 +501,15 @@ function Session._apply_own_cosmetics(self: any, id: number)
 	local eq = self.inventory.equipped or {}
 	-- (and their own head shot beside their name, as in a public match)
 	local uid = if type(self.env.user_id) == "function" then self.env.user_id() else 0
-	st:set_cosmetics({ [id] = { skin = eq.skin, flag = eq.flag, face = uid } }, true)
+	st:set_cosmetics({
+		[id] = {
+			skin = eq.skin,
+			flag = eq.flag,
+			nuke_fx = eq.nuke_fx,
+			conquest_fx = eq.conquest_fx,
+			face = uid,
+		},
+	}, true)
 end
 
 --- Does the player have Arsenal item `key`?
@@ -1539,6 +1547,8 @@ function Session._on_net(self: any, op: number, ...: any)
 				equipped = {
 					skin = if type(eq.skin) == "string" then eq.skin else nil,
 					flag = if type(eq.flag) == "string" then eq.flag else nil,
+					nuke_fx = if type(eq.nuke_fx) == "string" then eq.nuke_fx else nil,
+					conquest_fx = if type(eq.conquest_fx) == "string" then eq.conquest_fx else nil,
 				},
 				crates_bought = tonumber(inv.crates_bought) or 0,
 				crates_allowed = inv.crates_allowed == true,

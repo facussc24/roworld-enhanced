@@ -84,7 +84,7 @@ type Record = {
 	credits: { [string]: number },
 	receipts: { string },
 	owned: { [string]: boolean },
-	equipped: { skin: string?, flag: string? },
+	equipped: { skin: string?, flag: string?, nuke_fx: string?, conquest_fx: string? },
 	crates_bought: number,
 	stars: number,
 	stars_earned: number,
@@ -360,7 +360,7 @@ local function clean(v: any, user_id: number?): Record
 		end
 	end
 	if type(v.equipped) == "table" then
-		for _, slot in { "skin", "flag" } do
+		for _, slot in Cosmetics.SLOTS do
 			local id = v.equipped[slot]
 			local it = Cosmetics.item(id)
 			if it ~= nil and it.kind == slot and rec.owned[id] then
@@ -681,13 +681,17 @@ function Purchases.owns(player: any, id: string): boolean
 	return i ~= nil and i.owned[id] == true
 end
 
---- What the player shows in a match: { skin = id?, flag = id? } (nil when nothing is equipped).
+--- What the player shows in a match: { skin?, flag?, nuke_fx?, conquest_fx? } (nil when nothing is equipped).
 function Purchases.equipped(player: any): any
 	local i = inv[player]
-	if i == nil or (i.equipped.skin == nil and i.equipped.flag == nil) then
+	if i == nil then
 		return nil
 	end
-	return table.clone(i.equipped)
+	local eq = i.equipped
+	if eq.skin == nil and eq.flag == nil and eq.nuke_fx == nil and eq.conquest_fx == nil then
+		return nil
+	end
+	return table.clone(eq)
 end
 
 --- Roblox's ProcessReceipt: store the credit, then say granted (never before it is stored).
@@ -1187,9 +1191,9 @@ function Purchases.open_crate(player: any): (boolean, string?)
 	return true, got
 end
 
---- Equip an owned item in its slot ("skin" / "flag"), or clear the slot (id false). Yields.
+--- Equip an owned item in its slot ("skin" / "flag" / "nuke_fx" / "conquest_fx"), or clear the slot (id false). Yields.
 function Purchases.equip(player: any, slot: string, id: any): (boolean, string?)
-	if slot ~= "skin" and slot ~= "flag" then
+	if table.find(Cosmetics.SLOTS, slot) == nil then
 		return false, "bad slot"
 	end
 	if id ~= false then

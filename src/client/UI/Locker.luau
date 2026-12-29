@@ -43,7 +43,7 @@ end)()
 
 local Locker = W.class(W.Control)
 
-Locker.TABS = { { "Skins", "skin" }, { "Flags", "flag" } }
+Locker.TABS = { { "Skins", "skin" }, { "Flags", "flag" }, { "Nuke FX", "nuke_fx" }, { "Conquista", "conquest_fx" } }
 Locker.SKIN_CARD = Vector2.new(116, 128)
 Locker.FLAG_CARD = Vector2.new(104, 96)
 Locker.GRID_SIZE = Vector2.new(560, 430)
@@ -122,7 +122,61 @@ local function skin_preview(skin: any): any
 	return if wrote then img else nil
 end
 
---- Show item `it` in ImageLabel `img` (a skin's preview or a flag from its atlas).
+--- Procedural radial preview swatch for cosmetic FX items (Nuke FX, Conquest FX, Emotes).
+local function fx_preview(it: any): any
+	local cached = previews[it.id]
+	if cached ~= nil then
+		return cached or nil
+	end
+	if not IS_ROBLOX then
+		return nil
+	end
+	local n = Locker.PREVIEW_TILES
+	local ok, img = pcall(function()
+		return game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(n, n) })
+	end)
+	if not ok or img == nil then
+		previews[it.id] = false
+		return nil
+	end
+	local out_hex = tonumber(it.outer or it.accent) or 0x38BDF8
+	local in_hex = tonumber(it.inner or it.trail or out_hex) or 0xFFFFFF
+	local or_, og, ob = (out_hex // 65536) % 256, (out_hex // 256) % 256, out_hex % 256
+	local ir, ig, ib = (in_hex // 65536) % 256, (in_hex // 256) % 256, in_hex % 256
+	local buf = buffer.create(n * n * 4)
+	local half = (n - 1) * 0.5
+	for y = 0, n - 1 do
+		for x = 0, n - 1 do
+			local dx, dy = (x - half) / half, (y - half) / half
+			local d = math.sqrt(dx * dx + dy * dy)
+			local r, g, b = 18, 28, 46
+			if it.beam and math.abs(dx) < 0.24 then
+				local f = 1 - math.abs(dx) / 0.24
+				r = math.floor(or_ * (1 - f) + ir * f)
+				g = math.floor(og * (1 - f) + ig * f)
+				b = math.floor(ob * (1 - f) + ib * f)
+			elseif d < 0.88 then
+				local f = math.clamp(1 - d / 0.88, 0, 1)
+				local ring = if math.abs(d - 0.72) < 0.1 then 0.85 else f * f
+				r = math.floor(18 * (1 - ring) + (or_ * (1 - f) + ir * f) * ring)
+				g = math.floor(28 * (1 - ring) + (og * (1 - f) + ig * f) * ring)
+				b = math.floor(46 * (1 - ring) + (ob * (1 - f) + ib * f) * ring)
+			end
+			local k = (y * n + x) * 4
+			buffer.writeu8(buf, k, math.clamp(r, 0, 255))
+			buffer.writeu8(buf, k + 1, math.clamp(g, 0, 255))
+			buffer.writeu8(buf, k + 2, math.clamp(b, 0, 255))
+			buffer.writeu8(buf, k + 3, 255)
+		end
+	end
+	local wrote = pcall(function()
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), buf)
+	end)
+	previews[it.id] = if wrote then img else false
+	return if wrote then img else nil
+end
+
+--- Show item `it` in ImageLabel `img` (a skin's preview, a flag from its atlas, or an FX swatch).
 local function show_item(img: ImageLabel, it: any)
 	img.ImageRectOffset = Vector2.zero
 	img.ImageRectSize = Vector2.zero
@@ -136,6 +190,12 @@ local function show_item(img: ImageLabel, it: any)
 		img.Image = Cosmetics.flag_image(it)
 		img.ImageRectOffset = Vector2.new(it.x, it.y)
 		img.ImageRectSize = Vector2.new(it.w, it.h)
+	elseif it.kind == "nuke_fx" or it.kind == "conquest_fx" or it.kind == "emote" then
+		img.ResampleMode = Enum.ResamplerMode.Pixelated
+		local ed = fx_preview(it)
+		if ed ~= nil then
+			img.ImageContent = Content.fromObject(ed)
+		end
 	else
 		img.ResampleMode = Enum.ResamplerMode.Pixelated
 		-- the uploaded atlas (Assets/SkinPreviews); a runtime EditableImage only without it (phones can

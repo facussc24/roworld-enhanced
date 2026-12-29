@@ -235,7 +235,7 @@ function GameState.new(world: any?)
 	self._req_last = {} :: { [number]: number }
 	--- owner id → { skin = id?, flag = id? } (Data/Cosmetics): outside the Sim — the match server
 	--- sends it (OP.COSMETICS), a solo match sets the player's own
-	self.cosmetics = {} :: { [number]: { skin: string?, flag: string?, face: number? } }
+	self.cosmetics = {} :: { [number]: { skin: string?, flag: string?, nuke_fx: string?, conquest_fx: string?, face: number? } }
 	return self
 end
 
@@ -253,15 +253,30 @@ function GameState.set_cosmetics(self: any, map: { [any]: any }, full: boolean?)
 		seen[id] = true
 		local skin = if type(v) == "table" and type(v.skin) == "string" then v.skin else nil
 		local flag = if type(v) == "table" and type(v.flag) == "string" then v.flag else nil
+		local nuke_fx = if type(v) == "table" and type(v.nuke_fx) == "string" then v.nuke_fx else nil
+		local conquest_fx = if type(v) == "table" and type(v.conquest_fx) == "string" then v.conquest_fx else nil
 		local face = if type(v) == "table" and type(v.face) == "number" and v.face > 0 then v.face else nil
 		local old = self.cosmetics[id]
-		if skin == nil and flag == nil and face == nil then
+		if skin == nil and flag == nil and nuke_fx == nil and conquest_fx == nil and face == nil then
 			if old ~= nil then
 				self.cosmetics[id] = nil
 				table.insert(changed, id)
 			end
-		elseif old == nil or old.skin ~= skin or old.flag ~= flag or old.face ~= face then
-			self.cosmetics[id] = { skin = skin, flag = flag, face = face }
+		elseif
+			old == nil
+			or old.skin ~= skin
+			or old.flag ~= flag
+			or old.nuke_fx ~= nuke_fx
+			or old.conquest_fx ~= conquest_fx
+			or old.face ~= face
+		then
+			self.cosmetics[id] = {
+				skin = skin,
+				flag = flag,
+				nuke_fx = nuke_fx,
+				conquest_fx = conquest_fx,
+				face = face,
+			}
 			table.insert(changed, id)
 		end
 	end

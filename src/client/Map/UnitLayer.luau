@@ -40,6 +40,7 @@ local Airfront = RS:WaitForChild("Airfront")
 local Defs = require(Airfront:WaitForChild("Core"):WaitForChild("Defs")) :: any
 local Rules = require(Airfront:WaitForChild("Core"):WaitForChild("Rules")) :: any
 local Sprites = require(Airfront:WaitForChild("Assets"):WaitForChild("MapSprites")) :: any
+local Cosmetics = require(Airfront:WaitForChild("Data"):WaitForChild("Cosmetics")) :: any
 local WakeRoute = require(script.Parent:WaitForChild("WakeRoute")) :: any
 local TrailBudget = require(script.Parent:WaitForChild("TrailBudget")) :: any
 local FrameClock = require(script.Parent:WaitForChild("FrameClock")) :: any
@@ -691,6 +692,15 @@ function UnitLayer.tick(self: any, _dt: number)
 			continue
 		end
 		local c = st:owner_color(n.owner)
+		-- Custom cosmetic nuke trail tint (Data/Cosmetics.nuke_fx — 100% aesthetic, zero P2W)
+		local ocos = st.cosmetics and st.cosmetics[n.owner]
+		if ocos ~= nil and ocos.nuke_fx ~= nil then
+			local nfx = Cosmetics.item(ocos.nuke_fx)
+			if nfx ~= nil and type(nfx.trail) == "number" then
+				local hx = nfx.trail
+				c = Color3.fromRGB((hx // 65536) % 256, (hx // 256) % 256, hx % 256)
+			end
+		end
 		-- trail: the curve flown so far, a line through points every TRAIL_STEP full-size tiles, up to
 		-- the munition (it was a dot at each point, spaced wider than a dot: a broken line that looked
 		-- glitchy; solid since 2026-10-12)

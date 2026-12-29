@@ -38,7 +38,12 @@ local Rules = require(Airfront:WaitForChild("Core"):WaitForChild("Rules")) :: an
 -- Every sprite here is drawn for Rofront, rows of one atlas (tools/assets/make_map_fx.py; 2026-10-25:
 -- all new art): the explosions, the debris a nuke leaves and the conquest's flag.
 local MapFx = require(Airfront:WaitForChild("Assets"):WaitForChild("MapFx")) :: any
+local Cosmetics = require(Airfront:WaitForChild("Data"):WaitForChild("Cosmetics")) :: any
 local FrameClock = require(script.Parent:WaitForChild("FrameClock")) :: any
+
+local function hex_c3(hex: number): Color3
+	return Color3.fromRGB((hex // 65536) % 256, (hex // 256) % 256, hex % 256)
+end
 
 local FxLayer = {}
 FxLayer.__index = FxLayer
@@ -189,6 +194,9 @@ type BurstGui = {
 type Bonus = { u: number, v: number, t0: number, text: string }
 type BeamFx = { u0: number, v0: number, u1: number, v1: number, t0: number, dur: number, col: Color3 }
 type BeamGui = { glow: Frame, core: Frame, vis: boolean }
+--- Cosmetic vertical Orbital Beam + Crown ("Rayo Orbital", Data/Cosmetics.conquest_fx)
+type OrbitalFx = { u: number, v: number, t0: number, dur: number, outer: Color3, inner: Color3, crown: boolean }
+type OrbitalGui = { pillar: Frame, core: Frame, crown: TextLabel, vis: boolean }
 type BonusGui = {
 	label: TextLabel,
 	stroke: UIStroke,
@@ -230,6 +238,9 @@ function FxLayer.new(parent: Instance, view: any)
 	--- Railgun electromagnetic beams (pooled linear laser layers)
 	self._beams = {} :: { BeamFx }
 	self._beam_gui = {} :: { BeamGui }
+	--- Cosmetic conquest orbital beams (pooled)
+	self._orbitals = {} :: { OrbitalFx }
+	self._orbital_gui = {} :: { OrbitalGui }
 	-- Fetch the atlas now: a cold download outlasts the 2.5 s conquest popup.
 	task.spawn(function()
 		pcall(function()
@@ -248,6 +259,7 @@ function FxLayer.bind(self: any, state: any)
 	table.clear(self._warheads_landed)
 	table.clear(self._bonus)
 	table.clear(self._beams)
+	table.clear(self._orbitals)
 end
 
 function FxLayer.unbind(self: any)
@@ -259,10 +271,17 @@ function FxLayer.unbind(self: any)
 	table.clear(self._warheads_landed)
 	table.clear(self._bonus)
 	table.clear(self._beams)
+	table.clear(self._orbitals)
 	for _, g in self._beam_gui do
 		g.vis = false
 		g.glow.Visible = false
 		g.core.Visible = false
+	end
+	for _, g in self._orbital_gui do
+		g.vis = false
+		g.pillar.Visible = false
+		g.core.Visible = false
+		g.crown.Visible = false
 	end
 	for _, g in self._frames do
 		g.vis = false
@@ -373,7 +392,7 @@ function FxLayer._warhead_debris(self: any, tile: number): boolean
 end
 
 --- GameState.nuke_detonated(uid, kind, tile, radius, owner).
-function FxLayer.nuke(self: any, kind: number, tile: number, radius: number)
+function FxLayer.nuke(self: any, kind: number, tile: number, radius: number, owner: number?)
 	-- a MIRV splitting into its warheads: nothing (no look radius of its own; a
 	-- flash its spread wide whitened the screen)
 	if kind == Defs.N_MIRV then
@@ -427,17 +446,42 @@ function FxLayer.nuke(self: any, kind: number, tile: number, radius: number)
 	local st = self._state
 	local k = tonumber(st and st.map and st.map.k_lin) or Rules.K_LIN
 	local look = FxLayer.NUKE_FX_RADIUS[kind]
-	-- (a warhead's ring without the flash: 350 flashes a look radius
-	-- wide whiten the screen)
-	add(
-		self,
-		tile,
-		0,
-		(if look then look / k else r) * FxLayer.NUKE_SHOCK_K,
-		FxLayer.NUKE_SHOCK_S,
-		Color3.new(1, 0.92, 0.75),
-		kind ~= Defs.N_WARHEAD
-	)
+	-- Check equipped cosmetic Nuke FX (100% aesthetic: Plasma Azul, Supernova, Void Pulse, Frost)
+	local nfx: any = nil
+	if st ~= nil and owner ~= nil and owner > 0 and st.cosmetics ~= nil then
+		local ocos = st.cosmetics[owner]
+		if ocos ~= nil and ocos.nuke_fx ~= nil then
+			nfx = Cosmetics.item(ocos.nuke_fx)
+		end
+	end
+	local shock_r = (if look then look / k else r) * FxLayer.NUKE_SHOCK_K
+	if nfx ~= nil and type(nfx.outer) == "number" then
+		local outer_c = hex_c3(nfx.outer)
+		local inner_c = hex_c3(nfx.inner or nfx.outer)
+		add(self, tile, 0, shock_r, FxLayer.NUKE_SHOCK_S, outer_c, kind ~= Defs.N_WARHEAD)
+		add(self, tile, 0, shock_r * 0.68, FxLayer.NUKE_SHOCK_S * 0.85, inner_c, false)
+		-- Supernova 4-point solar flare cross beams
+		if nfx.star_flare and st ~= nil and tile >= 0 then
+			local W = st.map.W or Defs.W
+			local u0, v0 = tile % W + 0.5, tile // W + 0.5
+			local arm = math.max(8, shock_r * 0.65)
+			local now_t = FrameClock.now()
+			table.insert(self._beams, { u0 = u0 - arm, v0 = v0, u1 = u0 + arm, v1 = v0, t0 = now_t, dur = 0.85, col = inner_c })
+			table.insert(self._beams, { u0 = u0, v0 = v0 - arm, u1 = u0, v1 = v0 + arm, t0 = now_t, dur = 0.85, col = inner_c })
+		end
+	else
+		-- (a warhead's ring without the flash: 350 flashes a look radius
+		-- wide whiten the screen)
+		add(
+			self,
+			tile,
+			0,
+			shock_r,
+			FxLayer.NUKE_SHOCK_S,
+			Color3.new(1, 0.92, 0.75),
+			kind ~= Defs.N_WARHEAD
+		)
+	end
 	if st ~= nil and look ~= nil and tile >= 0 then
 		local W = st.map.W or Defs.W
 		local u, v = tile % W + 0.5, tile // W + 0.5
@@ -563,17 +607,47 @@ function FxLayer.banner_color(c: any): Color3
 	return if luma < FxLayer.BANNER_MIN_LUMA then c:Lerp(Color3.new(1, 1, 1), FxLayer.BANNER_LIFT) else c
 end
 
-function FxLayer.conquest(self: any, u: number, v: number, gold: number)
-	if self._state == nil then
+function FxLayer.conquest(self: any, u: number, v: number, gold: number, by: number?)
+	local st = self._state
+	if st == nil then
 		return
 	end
+	local who = by or st.local_owner
 	table.insert(self._pops, {
 		u = u,
 		v = v,
 		t0 = FrameClock.now(),
 		text = "+ " .. FxLayer.format_gold(gold),
-		col = FxLayer.banner_color(self._state:owner_color(self._state.local_owner)),
+		col = FxLayer.banner_color(st:owner_color(who)),
 	})
+	-- Custom Conquest FX cosmetic (Rayo Orbital + Corona / Triunfo Dorado)
+	local ocos = st.cosmetics and st.cosmetics[who]
+	if ocos ~= nil and ocos.conquest_fx ~= nil then
+		local cfx = Cosmetics.item(ocos.conquest_fx)
+		if cfx ~= nil and type(cfx.outer) == "number" then
+			local W = st.map.W or Defs.W
+			local H = st.map.H or Defs.H
+			local k = tonumber(st.map and st.map.k_lin) or Rules.K_LIN
+			local tu = math.clamp(math.floor(u), 0, W - 1)
+			local tv = math.clamp(math.floor(v), 0, H - 1)
+			local tile = tv * W + tu
+			local outer_c = hex_c3(cfx.outer)
+			local inner_c = hex_c3(cfx.inner or cfx.outer)
+			add(self, tile, 0, 26 / k, 1.4, outer_c, false)
+			add(self, tile, 0, 16 / k, 1.1, inner_c, true)
+			if cfx.beam then
+				table.insert(self._orbitals, {
+					u = u,
+					v = v,
+					t0 = FrameClock.now(),
+					dur = FxLayer.CONQUEST_S,
+					outer = outer_c,
+					inner = inner_c,
+					crown = cfx.crown == true,
+				})
+			end
+		end
+	end
 end
 
 --- The local player earned `gold` at `tile` (GameState.bonus: a train of theirs stopped at a station,
@@ -1155,6 +1229,94 @@ function FxLayer.tick(self: any, _dt: number)
 			g.vis = false
 			g.glow.Visible = false
 			g.core.Visible = false
+		end
+	end
+	-- Cosmetic Conquest Orbital Beams ("Rayo Orbital + Corona")
+	local orbs = self._orbitals
+	local keep_o = 0
+	local used_o = 0
+	for i = 1, #orbs do
+		local o = orbs[i]
+		local p = (now - o.t0) / o.dur
+		if p >= 1 then
+			continue
+		end
+		keep_o += 1
+		orbs[keep_o] = o
+		local x, y = cam:map_to_screen(o.u, o.v)
+		if not cam:on_screen(x, y, 80) then
+			continue
+		end
+		used_o += 1
+		local g = self._orbital_gui[used_o]
+		if g == nil then
+			local pillar = Instance.new("Frame")
+			pillar.Name = "OrbitalPillar"
+			pillar.AnchorPoint = Vector2.new(0.5, 1)
+			pillar.BorderSizePixel = 0
+			pillar.ZIndex = FxLayer.Z + 1
+			pillar.Parent = self.root
+
+			local core = Instance.new("Frame")
+			core.Name = "OrbitalCore"
+			core.AnchorPoint = Vector2.new(0.5, 1)
+			core.BorderSizePixel = 0
+			core.ZIndex = FxLayer.Z + 2
+			core.Parent = self.root
+
+			local crown = Instance.new("TextLabel")
+			crown.Name = "OrbitalCrown"
+			crown.BackgroundTransparency = 1
+			crown.AnchorPoint = Vector2.new(0.5, 0.5)
+			crown.Size = UDim2.fromOffset(36, 36)
+			crown.FontFace = FxLayer.GOLD_FONT
+			crown.Text = "♛"
+			crown.TextSize = 26
+			crown.ZIndex = FxLayer.Z + 3
+			local cs = Instance.new("UIStroke")
+			cs.Color = Color3.fromRGB(120, 53, 15)
+			cs.Thickness = 2
+			cs.Parent = crown
+			crown.Parent = self.root
+
+			g = { pillar = pillar, core = core, crown = crown, vis = true }
+			self._orbital_gui[used_o] = g
+		end
+		if not g.vis then
+			g.vis = true
+			g.pillar.Visible = true
+			g.core.Visible = true
+			g.crown.Visible = o.crown
+		end
+		local a = if p < 0.14 then p / 0.14 elseif p > 0.65 then (1 - p) / 0.35 else 1.0
+		local h = math.max(120, math.round(y + 16))
+		g.pillar.Position = UDim2.fromOffset(math.round(x), math.round(y + 6))
+		g.pillar.Size = UDim2.fromOffset(math.max(10, math.round(28 * a)), h)
+		g.pillar.BackgroundColor3 = o.outer
+		g.pillar.BackgroundTransparency = math.clamp(1 - a * 0.45, 0, 1)
+
+		g.core.Position = UDim2.fromOffset(math.round(x), math.round(y + 6))
+		g.core.Size = UDim2.fromOffset(math.max(4, math.round(10 * a)), h)
+		g.core.BackgroundColor3 = o.inner
+		g.core.BackgroundTransparency = math.clamp(1 - a * 0.85, 0, 1)
+
+		if o.crown then
+			g.crown.Visible = true
+			g.crown.Position = UDim2.fromOffset(math.round(x), math.round(y - 32 - p * 14))
+			g.crown.TextColor3 = o.outer
+			g.crown.TextTransparency = math.clamp(1 - a, 0, 1)
+		else
+			g.crown.Visible = false
+		end
+	end
+	truncate(orbs, keep_o)
+	for j = used_o + 1, #self._orbital_gui do
+		local g = self._orbital_gui[j]
+		if g.vis then
+			g.vis = false
+			g.pillar.Visible = false
+			g.core.Visible = false
+			g.crown.Visible = false
 		end
 	end
 	bursts_step(self, cam, now, self._bursts, self._burst_gui, FxLayer.Z + 1)

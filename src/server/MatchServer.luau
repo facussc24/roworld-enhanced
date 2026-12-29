@@ -1031,9 +1031,18 @@ function MatchServer.cosmetics_map(self: any): { [number]: any }
 			end
 			local uid = tonumber(part.uid)
 			local face = if uid ~= nil and uid > 0 then uid else nil
-			local skin, flag = if c ~= nil then c.skin else nil, if c ~= nil then c.flag else nil
-			if skin ~= nil or flag ~= nil or face ~= nil then
-				map[part.owner] = { skin = skin, flag = flag, face = face }
+			local skin = if c ~= nil then c.skin else nil
+			local flag = if c ~= nil then c.flag else nil
+			local nuke_fx = if c ~= nil then c.nuke_fx else nil
+			local conquest_fx = if c ~= nil then c.conquest_fx else nil
+			if skin ~= nil or flag ~= nil or nuke_fx ~= nil or conquest_fx ~= nil or face ~= nil then
+				map[part.owner] = {
+					skin = skin,
+					flag = flag,
+					nuke_fx = nuke_fx,
+					conquest_fx = conquest_fx,
+					face = face,
+				}
 			end
 		end
 	end

@@ -726,7 +726,7 @@ function MapView._on_tile_hovered(self: any, tile: number)
 	call(self.layers.ranges, "set_hover_tile", tile, 14.0 / self.rig.scale)
 end
 
-function MapView._on_nuke_detonated(self: any, uid: number, kind: number, tile: number, radius: number)
+function MapView._on_nuke_detonated(self: any, uid: number, kind: number, tile: number, radius: number, owner: number?)
 	local fx = self.layers.fx
 	if fx == nil then
 		return
@@ -749,7 +749,7 @@ function MapView._on_nuke_detonated(self: any, uid: number, kind: number, tile: 
 		call(fx, "burst", "sam", tile % W + 0.5, tile // W + 0.5)
 		return
 	end
-	call(fx, "nuke", kind, tile, radius)
+	call(fx, "nuke", kind, tile, radius, owner)
 end
 
 --- Game admins: which "players" are bot players (owner id → true); nil hides the HUMAN badges.
@@ -791,7 +791,7 @@ function MapView._on_conquest(self: any, by: number, victim: number, gold: numbe
 		local W = st.map.W or Defs.W
 		loc = { t % W + 0.5, t // W + 0.5 }
 	end
-	call(self.layers.fx, "conquest", loc[1], loc[2], gold)
+	call(self.layers.fx, "conquest", loc[1], loc[2], gold, by)
 end
 
 function MapView._on_unit_removed(self: any, uid: number, reason: number)
