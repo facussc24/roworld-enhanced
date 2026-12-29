@@ -11,6 +11,9 @@ local UserInputService = if typeof(game) == "Instance" then game:GetService("Use
 local Emotes: any = if typeof(game) == "Instance"
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Emotes)
 	else (require :: any)("../../shared/Data/Emotes")
+local Locale: any = if typeof(game) == "Instance"
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Locale)
+	else (require :: any)("../../shared/Data/Locale")
 
 local PingWheel = {}
 PingWheel.__index = PingWheel
@@ -53,7 +56,7 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 	toggle.FontFace = FONT_B
 	toggle.TextSize = 12
 	toggle.TextColor3 = Color3.fromRGB(248, 250, 252)
-	toggle.Text = "◎ Pings [G]"
+	toggle.Text = Locale.t("pings_btn")
 	toggle.AutoButtonColor = true
 	toggle.ZIndex = 41
 	local tc = Instance.new("UICorner")
@@ -113,7 +116,7 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 		l.Parent = drawer
 	end
 
-	header("PINGS TÁCTICOS (1-4)")
+	header(Locale.t("pings_header"))
 	for _, p in Emotes.PINGS do
 		local btn = Instance.new("TextButton")
 		btn.Name = "Ping_" .. p.kind
@@ -124,7 +127,7 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 		btn.TextSize = 12
 		btn.TextXAlignment = Enum.TextXAlignment.Left
 		btn.TextColor3 = Color3.fromRGB(248, 250, 252)
-		btn.Text = string.format("  %s  %s [%d]", p.glyph, p.short, p.hotkey)
+		btn.Text = string.format("  %s  %s [%d]", p.glyph, Emotes.ping_short(p.kind), p.hotkey)
 		btn.ZIndex = 43
 		local bc = Instance.new("UICorner")
 		bc.CornerRadius = UDim.new(0, 6)
@@ -140,7 +143,7 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 		end)
 	end
 
-	header("EMOTES RÁPIDOS")
+	header(Locale.t("emotes_header"))
 	local erow = Instance.new("Frame")
 	erow.BackgroundTransparency = 1
 	erow.Size = UDim2.new(1, 0, 0, 32)
@@ -184,7 +187,7 @@ function PingWheel.new(ctx: any, parent_gui: Instance?)
 	close.FontFace = FONT_M
 	close.TextSize = 11
 	close.TextColor3 = Color3.fromRGB(203, 213, 225)
-	close.Text = "Cerrar [G / Esc]"
+	close.Text = Locale.t("close_esc")
 	close.ZIndex = 43
 	local cc = Instance.new("UICorner")
 	cc.CornerRadius = UDim.new(0, 6)
@@ -266,7 +269,7 @@ function PingWheel.arm_ping(self: any, kind: string)
 	self.armed_ping = kind
 	self:set_open(false)
 	if self._toggle ~= nil then
-		self._toggle.Text = "Tocá mapa: " .. def.short
+		self._toggle.Text = Locale.t("pings_tap_map", Emotes.ping_short(def.kind))
 		self._toggle_stroke.Color = Emotes.color3(def.color)
 	end
 end
@@ -274,7 +277,7 @@ end
 function PingWheel.cancel_arm(self: any)
 	self.armed_ping = nil
 	if self._toggle ~= nil then
-		self._toggle.Text = "◎ Pings [G]"
+		self._toggle.Text = Locale.t("pings_btn")
 		self._toggle_stroke.Color = Color3.fromRGB(56, 189, 248)
 	end
 end

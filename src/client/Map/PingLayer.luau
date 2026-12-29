@@ -152,7 +152,7 @@ function PingLayer.show_ping(self: any, data: { [string]: any })
 		v = tile // W + 0.5,
 		t0 = FrameClock.now(),
 		kind = def.kind,
-		label = def.label,
+		label = Emotes.ping_label(def.kind),
 		glyph = def.glyph,
 		sender = tostring(data.name or ""),
 		color = Emotes.color3(def.color),

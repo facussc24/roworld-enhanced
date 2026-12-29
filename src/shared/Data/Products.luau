@@ -78,4 +78,15 @@ if Staging.here() then
 	end
 end
 
+--- Apply user-configured Developer Product IDs from GameConfig.luau when set (> 0).
+local GameConfig: any = if typeof(game) == "Instance"
+	then require((script :: any).Parent.GameConfig)
+	else (require :: any)("./GameConfig")
+for k, p in PRODUCTS do
+	local custom_id = GameConfig.product_id(k)
+	if custom_id ~= nil then
+		p.id = custom_id
+	end
+end
+
 return PRODUCTS

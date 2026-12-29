@@ -6,6 +6,11 @@
 --   for combat directives ("attack", "defend", "nuke_warn") or global for diplomacy ("truce").
 -- * Collectible Emotes are 100% cosmetic (zero pay-to-win): starter emotes are free for all
 --   players, while rarer emotes can be unlocked through Fair Play Merit Crates or cosmetics.
+local IS_ROBLOX = typeof(game) == "Instance"
+local Locale: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.Locale)
+	else require("./Locale")
+
 local Emotes = {}
 
 export type PingDef = {
@@ -100,6 +105,26 @@ end
 function Emotes.is_free(id: any): boolean
 	local e = Emotes.emote(id)
 	return e ~= nil and e.free == true
+end
+
+function Emotes.ping_label(kind: string): string
+	local k = "ping_" .. kind
+	local tr = Locale.t(k)
+	if tr ~= k then
+		return tr
+	end
+	local def = Emotes.ping(kind)
+	return if def ~= nil then def.label else kind
+end
+
+function Emotes.ping_short(kind: string): string
+	local k = "ping_" .. kind .. "_short"
+	local tr = Locale.t(k)
+	if tr ~= k then
+		return tr
+	end
+	local def = Emotes.ping(kind)
+	return if def ~= nil then def.short else kind
 end
 
 function Emotes.color3(hex: number): Color3
