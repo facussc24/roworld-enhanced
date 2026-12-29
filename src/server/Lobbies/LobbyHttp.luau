@@ -35,9 +35,9 @@ LobbyHttp.FALLBACK_URL = "http://54.39.159.132:3002"
 --- How long a server stays on the fallback before it tries the domain again.
 LobbyHttp.RETRY_PRIMARY_S = 300
 --- Live servers use the service (MemoryStore stays the fallback). false = MemoryStore only.
---- (On since 2026-09-28, once easy-1's firewall let port 3002 in; the service's LOBBIES switch turns it
---- off without a publish.)
-LobbyHttp.ENABLED = true
+--- Disabled by default in RoWorld Enhanced so standalone Roblox deployments run 100% on Roblox's
+--- built-in free MemoryStoreService without attempting requests to an external studio host.
+LobbyHttp.ENABLED = false
 LobbyHttp.TIMEOUT_S = 5
 --- Transport failures in a row before the service counts as down.
 LobbyHttp.FAIL_THRESHOLD = 3
