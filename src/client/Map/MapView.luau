@@ -231,6 +231,7 @@ function MapView.new(): MapView
 			{ "labels", "NameLayer", labels },
 			{ "fronts", "FrontLayer", labels },
 			{ "pings", "PingLayer", labels },
+			{ "timelapse", "MapTimelapse", overlay },
 		}
 	do
 		local mod = optional(script.Parent, spec[2] :: string)
@@ -773,6 +774,11 @@ end
 --- Display a relayed nation emote bubble ({ emote_id, owner, name }) on the map.
 function MapView.show_emote(self: any, data: any)
 	call(self.layers.pings, "show_emote", data)
+end
+
+--- Return the active match MapTimelapse recorder (for GameOver Timelapse & MVP cards).
+function MapView.get_timelapse(self: any): any
+	return self.layers.timelapse
 end
 
 --- Only the local player's conquests show, at the conquered name's location.
