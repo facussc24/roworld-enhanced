@@ -279,10 +279,10 @@ do
 			"a BONUS event each: the sender's at the port it left, the receiver's at the port it reached"
 		)
 		expect(
-			near(Rules.trade_gold(0), 75000 / (1 + math.exp(9)))
+			near(Rules.trade_gold(0), 0.5 * 75000 / (1 + math.exp(9)))
 				and near(
 					Rules.trade_gold(154),
-					75000 / (1 + math.exp(-0.03 * (154 * Rules.K_LIN - 300))) + 50 * 154 * Rules.K_LIN
+					0.5 * (75000 / (1 + math.exp(-0.03 * (154 * Rules.K_LIN - 300))) + 50 * 154 * Rules.K_LIN)
 				),
 			"trade_gold formula"
 		)

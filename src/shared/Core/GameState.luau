@@ -24,6 +24,8 @@ local Rules = require("./Rules")
 local Signal = require("./Signal")
 local WorldMap = require("./WorldMap")
 local Coop = require("../Net/Coop")
+local SimRegions = require("./SimRegions") -- CAMBIO PROPIO
+local Upgrades = require("../Data/Upgrades") :: any
 
 local F_FALLOUT = Defs.F_FALLOUT
 
@@ -41,6 +43,10 @@ local SIGNALS = {
 	"owner_eliminated", -- (id, killer)
 	"conquest", -- (conqueror, conquered, gold) Ev.CONQUEST: the gold the conqueror took
 	"reinforced", -- (owner, troops, ready_tick) the Arsenal's Reinforcements arrived
+	"region_changed", -- CAMBIO PROPIO: (region, holder, before) Ev.REGION
+	"coalition_changed", -- CAMBIO PROPIO: (against, before) Ev.COALITION
+	"upgraded", -- CAMBIO PROPIO: (owner, upgrade) Ev.UPGRADE
+	"upgrade_offered", -- CAMBIO PROPIO: (owner) Ev.OFFER; esta en state.offers[owner]
 	"bonus", -- (owner, tile, gold) Ev.BONUS: gold earned at a tile (a train's stop)
 	"owner_spawned", -- (id, tile)
 	"structure_added", -- (sid)
@@ -833,6 +839,16 @@ function GameState.load_snapshot(self: GameState, snap: { [string]: any })
 	end
 	self.winner = snap.winner or 0
 	self.over_reason = snap.over_reason or -1
+	-- CAMBIO PROPIO: ciudades especiales (Data/Specials): nacion -> tipo -> sid, y sid -> si lo es
+	self.specials = if type(snap.specials) == "table" then {} else nil
+	self.special_sid = {}
+	for _, r in snap.specials or {} do
+		self.specials[r[1]] = self.specials[r[1]] or {}
+		self.specials[r[1]][r[2]] = r[3]
+		self.special_sid[r[3]] = true
+	end
+	self.sinks = snap.sinks == true -- CAMBIO PROPIO: la tierra bombardeada es mar para siempre
+	self.zone = if type(snap.zone) == "table" then table.clone(snap.zone) else nil -- CAMBIO PROPIO (SimZone)
 	self.team_names = if type(snap.teams) == "table" then snap.teams else {}
 	self.winner_team = tonumber(snap.winner_team) or 0
 	clear(self.owners)
@@ -897,6 +913,24 @@ function GameState.load_snapshot(self: GameState, snap: { [string]: any })
 		self.owners[o.id] = o
 	end
 	self:_recount_tiles()
+	-- CAMBIO PROPIO: regiones (el mismo contador que el Sim) y mejoras
+	local me: any = self
+	me.regions = if type(snap.regions) == "table" then SimRegions.new(self.map) else nil
+	if me.regions ~= nil then
+		me.regions:recount(self.owner)
+		for n in me.regions.list do
+			me.regions.holder[n] = tonumber(snap.regions[n]) or 0
+		end
+	end
+	me.coalition = tonumber(snap.coalition) or 0
+	me.gold_mult = tonumber(snap.gold_mult) or 1
+	me.upgrades, me.up_cost, me.up_growth, me.offers = {}, {}, {}, {}
+	for _, r in snap.upgrades or {} do
+		me:_take_upgrade(r[1], r[2])
+	end
+	for _, r in snap.offers or {} do
+		me.offers[r[1]] = { round = r[2], more = r[6], r[3], r[4], r[5] }
+	end
 
 	Coop.check()
 	for _, row in snap.structs or {} do
@@ -1014,6 +1048,7 @@ end
 function GameState._apply_tiles(self: GameState, tiles: { number }): { number }
 	local owner = self.owner
 	local owners = self.owners
+	local rg = (self :: any).regions
 	local W = self.W
 	local olds = (self :: any)._tiles_old
 	if olds == nil then
@@ -1032,6 +1067,9 @@ function GameState._apply_tiles(self: GameState, tiles: { number }): { number }
 			continue
 		end
 		buffer.writei32(owner, i * 4, nw)
+		if rg ~= nil then
+			rg:move(i, old, nw)
+		end
 		local x = i % W
 		local y = (i - x) // W
 		local po = owners[old]
@@ -1096,6 +1134,53 @@ HANDLERS[Ev.CONQUEST] = function(self, e)
 	self.conquest:Fire(e[2], e[3], e[4])
 end
 
+--- CAMBIO PROPIO (Core/SimZone): quien sostiene la zona central y hace cuanto.
+HANDLERS[Ev.ZONE] = function(self, e)
+	if self.zone ~= nil then
+		self.zone.holder = e[2]
+		self.zone.held = e[3]
+		self.zone.since = e[4]
+	end
+end
+
+--- CAMBIO PROPIO (Core/SimRegions, Core/SimUpgrades)
+function GameState._take_upgrade(self: any, id: number, i: number)
+	local u = Upgrades.LIST[i]
+	if u == nil then
+		return
+	end
+	local mine = self.upgrades[id] or {}
+	self.upgrades[id] = mine
+	table.insert(mine, i)
+	self.up_cost[id] = u.cost or self.up_cost[id]
+	self.up_growth[id] = u.growth or self.up_growth[id]
+end
+
+HANDLERS[Ev.REGION] = function(self: any, e)
+	if self.regions ~= nil and self.regions.holder[e[2]] ~= nil then
+		local before = self.regions.holder[e[2]]
+		self.regions.holder[e[2]] = e[3]
+		self.region_changed:Fire(e[2], e[3], before)
+	end
+end
+
+HANDLERS[Ev.COALITION] = function(self: any, e)
+	local before = self.coalition
+	self.coalition = e[2]
+	self.coalition_changed:Fire(e[2], before)
+end
+
+HANDLERS[Ev.UPGRADE] = function(self: any, e)
+	self:_take_upgrade(e[2], e[3])
+	self.offers[e[2]] = nil
+	self.upgraded:Fire(e[2], e[3])
+end
+
+HANDLERS[Ev.OFFER] = function(self: any, e)
+	self.offers[e[2]] = { round = e[3], more = e[7], e[4], e[5], e[6] }
+	self.upgrade_offered:Fire(e[2])
+end
+
 HANDLERS[Ev.BONUS] = function(self, e)
 	self.bonus:Fire(e[2], e[3], e[4])
 end
@@ -1140,6 +1225,28 @@ HANDLERS[Ev.STRUCT_LEVEL] = function(self, e)
 		sl.level = e[3]
 		sl.active_tick = e[4]
 		self.structure_leveled:Fire(sl.sid)
+	end
+end
+
+--- CAMBIO PROPIO: la especial de un tipo de una nacion paso a ser otra (Data/Specials).
+HANDLERS[Ev.SPECIAL] = function(self, e)
+	if self.specials == nil then
+		return
+	end
+	local mine = self.specials[e[2]] or {}
+	self.specials[e[2]] = mine
+	local old = mine[e[3]]
+	mine[e[3]] = if e[4] > 0 then e[4] else nil
+	if old ~= nil then
+		self.special_sid[old] = nil
+	end
+	if e[4] > 0 then
+		self.special_sid[e[4]] = true
+	end
+	for _, sid in { old or 0, e[4] } do
+		if self.structures[sid] ~= nil then
+			self.structure_leveled:Fire(sid)
+		end
 	end
 end
 

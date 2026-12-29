@@ -32,6 +32,7 @@ local function core(name: string): any
 end
 local Defs = core("Defs")
 local Rules = core("Rules")
+local SimRegions = core("SimRegions") -- CAMBIO PROPIO
 local Cosmetics: any = if IS_ROBLOX
 	then require(game:GetService("ReplicatedStorage"):WaitForChild("Airfront"):WaitForChild("Data").Cosmetics) :: any
 	else (require :: any)("../../shared/Data/Cosmetics")
@@ -48,12 +49,17 @@ MapSurface.__index = MapSurface
 
 -- Territory look
 MapSurface.TERRITORY_ALPHA = 150 -- 0.588
-MapSurface.SATURATION = 0.85
-MapSurface.BORDER_DARKEN = 0.125
+MapSurface.SATURATION = 1.0 -- (CAMBIO PROPIO, V2: era 0.85)
+MapSurface.BORDER_DARKEN = 0.2 -- (CAMBIO PROPIO, V2: era 0.125)
 MapSurface.HIGHLIGHT_BRIGHTEN = 0.25
 MapSurface.FRIENDLY_TINT = 0.35
 MapSurface.DEFENSE_CHECKER_DARKEN = 0.7
 MapSurface.DEFENSE_FILL_DARKEN = 0.85
+--- CAMBIO PROPIO: skins `flow`. Cuanto terreno se ve, lado del dibujo de colores en casillas, y segundos
+--- que tarda en dar una vuelta: lento a proposito, sin destellos.
+MapSurface.FLOW_TERRAIN_ALPHA = 80
+MapSurface.FLOW_TILES = 140
+MapSurface.FLOW_SECONDS = 12
 --- Client EditableImage limit (px per side).
 MapSurface.IMAGE_MAX = 1024
 MapSurface.BAND_ROWS = 32
@@ -108,7 +114,7 @@ MapSurface.REPAINT_MIN_TILES = 256
 --- Tiles painted between two looks at the clock.
 MapSurface.REPAINT_CHUNK = 256
 --- Map background (also impassable terrain).
-MapSurface.BACKGROUND = Color3.fromRGB(0x3c, 0x3c, 0x3c)
+MapSurface.BACKGROUND = Color3.fromRGB(0x0e, 0x0a, 0x0c)
 
 local BAND_ROWS = MapSurface.BAND_ROWS
 local MAX_OWNERS = 4096
@@ -190,12 +196,13 @@ end
 -- Terrain (colour by terrain class and magnitude)
 -- ---------------------------------------------------------------------------------------------
 
-local OCEAN = { 0x47, 0x85, 0xB5 } -- #4785b5
-local SAND = { 0xCC, 0xCB, 0x9E } -- #CCCB9E
-local PLAINS = { 0xBE, 0xDC, 0x8A } -- #BEDC8A
-local HIGHLAND = { 0xDC, 0xCB, 0x9E } -- #DCCB9E
-local MOUNTAIN = { 0xE6, 0xE6, 0xE6 } -- #e6e6e6
-local BACKGROUND = { 0x3C, 0x3C, 0x3C } -- #3c3c3c
+-- CAMBIO PROPIO (2026-12-28): paleta "Carta nocturna" de Conquistia
+local OCEAN = { 0x16, 0x3B, 0x4C }
+local SAND = { 0xF9, 0xF3, 0xDF }
+local PLAINS = { 0xEC, 0xE7, 0xD0 }
+local HIGHLAND = { 0xE2, 0xB4, 0x70 }
+local MOUNTAIN = { 0xB4, 0xC0, 0xD6 }
+local BACKGROUND = { 0x0E, 0x0A, 0x0C }
 
 --- RGBA8 terrain pixel of a terrain byte (see tile_bytes).
 function MapSurface.terrain_pixel(tb: number): number
@@ -208,7 +215,7 @@ function MapSurface.terrain_pixel(tb: number): number
 		return pack(SAND[1], SAND[2], SAND[3], 255)
 	elseif land then
 		if mag < 10 then
-			return pack(PLAINS[1], PLAINS[2] - 2 * mag, PLAINS[3], 255)
+			return pack(PLAINS[1] - mag, PLAINS[2] - mag, PLAINS[3] - mag, 255)
 		elseif mag < 20 then
 			local m = mag - 10
 			return pack(HIGHLAND[1] + 2 * m, HIGHLAND[2] + 2 * m, HIGHLAND[3] + 2 * m, 255)
@@ -216,10 +223,95 @@ function MapSurface.terrain_pixel(tb: number): number
 		local m = mag // 2
 		return pack(MOUNTAIN[1] + m, MOUNTAIN[2] + m, MOUNTAIN[3] + m, 255)
 	elseif shore then
-		return pack(0.7 * OCEAN[1] + 76.5, 0.7 * OCEAN[2] + 76.5, 0.7 * OCEAN[3] + 76.5, 255)
+		return pack(0.8 * OCEAN[1] + 40, 0.8 * OCEAN[2] + 40, 0.8 * OCEAN[3] + 40, 255)
 	end
 	local m = math.min(mag, 10)
 	return pack(OCEAN[1] - m, OCEAN[2] - m, OCEAN[3] - m, 255)
+end
+
+--- CAMBIO PROPIO (2026-12-29, V2): el terreno con relieve, climas y costa. RoWorld lo pinta plano y en tres
+--- tonos. Se hace una sola vez al cargar el mapa, sobre el dibujo de base: jugando no cuesta nada.
+---   relieve   luz desde arriba a la izquierda sobre la altura (magnitud) de las casillas vecinas
+---   climas    en World por latitud; en los demas mapas, manchas suaves que salen del lugar
+---   mar       turquesa en la costa, oscuro lejos, con rayitas de carta nautica
+---   regiones  una linea de puntos entre dos (Core/SimRegions)
+local SNOW, GREEN, JUNGLE, DUNE = { 236, 243, 247 }, { 196, 213, 168 }, { 164, 203, 148 }, { 243, 217, 158 }
+local SHALLOW, DEEP = { 58, 140, 150 }, { 15, 40, 60 }
+function MapSurface.paint_relief(map: any, of: buffer, terrain: buffer, W: number, H: number, yield: () -> ())
+	local world = string.match(tostring(map.id), "^world") ~= nil
+	local L = SimRegions.layout(map)
+	local grid, bw = L.grid, L.bw
+	local sin, floor, clamp, abs, min = math.sin, math.floor, math.clamp, math.abs, math.min
+	local function height(i: number): number
+		local b = readu8(of, i)
+		return if b >= 128 then band(b, 31) else -3
+	end
+	for y = 0, H - 1 do
+		if y % 12 == 11 then -- (poco por vez: en un telefono esto va sin compilar)
+			yield()
+		end
+		local lat = 90 - 180 * (y + 0.5) / H
+		for x = 0, W - 1 do
+			local i = y * W + x
+			local b = readu8(of, i)
+			local mag = band(b, 31)
+			if b < 128 then
+				-- mar
+				local k = min(mag / 7, 1)
+				local wave = if mag > 2 and y % 11 == 0 and (x + floor(sin(y * 0.7) * 9)) % 34 < 7 then 9 else 0
+				writeu32(terrain, i * 4, pack(
+					SHALLOW[1] + (DEEP[1] - SHALLOW[1]) * k + wave,
+					SHALLOW[2] + (DEEP[2] - SHALLOW[2]) * k + wave,
+					SHALLOW[3] + (DEEP[3] - SHALLOW[3]) * k + wave,
+					255
+				))
+			elseif mag ~= 31 then
+				local c = readu32(terrain, i * 4)
+				local r, g, bl = c % 256, (c // 256) % 256, (c // 65536) % 256
+				-- clima (con el borde irregular)
+				local n = sin(x * 0.021 + sin(y * 0.017) * 2.1) + sin(y * 0.026 + sin(x * 0.013) * 1.7)
+				local tint, k = GREEN, 0
+				if world then
+					local a = abs(lat + n * 3)
+					if a > 58 then
+						tint, k = SNOW, clamp((a - 58) / 8, 0, 1) * 0.85
+					elseif a > 36 then
+						tint, k = GREEN, clamp((a - 36) / 7, 0, 1) * 0.75
+					elseif a > 14 then
+						tint, k = DUNE, 0.6
+					else
+						tint, k = JUNGLE, 0.75
+					end
+				elseif n > 0.35 then
+					tint, k = GREEN, clamp((n - 0.35) * 1.4, 0, 0.75)
+				elseif n < -0.7 then
+					tint, k = DUNE, clamp((-0.7 - n) * 1.4, 0, 0.7)
+				end
+				if mag >= 20 then
+					k *= 0.35
+				elseif mag >= 10 then
+					k *= 0.6
+				end
+				r, g, bl = r + (tint[1] - r) * k, g + (tint[2] - g) * k, bl + (tint[3] - bl) * k
+				-- relieve
+				local s = 0
+				if x > 1 and y > 1 and x < W - 2 and y < H - 2 then
+					local d = (height(i + W + 1) - height(i - W - 1)) + 0.5 * (height(i + 2 * W + 2) - height(i - 2 * W - 2))
+					s = clamp(-d * 0.045, -0.34, 0.2)
+				end
+				-- limite de region
+				local m = readu8(grid, (y // 8) * bw + x // 8)
+				if
+					(x % 8 == 7 and x < W - 1 and y % 4 < 2 and readu8(grid, (y // 8) * bw + (x + 1) // 8) ~= m)
+					or (y % 8 == 7 and y < H - 1 and x % 4 < 2 and readu8(grid, ((y + 1) // 8) * bw + x // 8) ~= m)
+				then
+					s -= 0.42
+				end
+				local q = 1 + s
+				writeu32(terrain, i * 4, pack(min(r * q, 255), min(g * q, 255), min(bl * q, 255), 255))
+			end
+		end
+	end
 end
 
 --- Terrain bytes in the map files' format for the legacy 1024 x 512 Earth (terrain classes only, no
@@ -509,6 +601,7 @@ function MapSurface.set_map(self: MapSurface, map: any)
 			yield()
 		end
 	end
+	MapSurface.paint_relief(map, of, terrain, W, H, yield) -- CAMBIO PROPIO (V2)
 	self.terrain = terrain
 	local comp = buffer.create(N * 4)
 	buffer.copy(comp, 0, terrain, 0, N * 4)
@@ -556,7 +649,7 @@ function MapSurface.set_map(self: MapSurface, map: any)
 	end
 	self.ok = all_ok
 	if not all_ok then
-		warn("[RoWorld] map: EditableImage unavailable (memory budget) — parts of the map cannot be drawn")
+		warn("[Conquistia] map: EditableImage unavailable (memory budget) — parts of the map cannot be drawn")
 	end
 	self.ready = true
 	if self._state ~= nil then
@@ -566,7 +659,66 @@ end
 
 --- Place the image tiles for camera `cam` (MapCamera), edges snapped to whole px so neighbouring
 --- tiles meet without seams.
+--- CAMBIO PROPIO: los colores que se ven a traves de las skins `flow`. Un solo dibujo chico repetido,
+--- detras del mapa; solo existe mientras alguien lleva una.
+function MapSurface._layout_flow(self: any, cam: any)
+	local any_flow = false
+	for _, sk in self._skins do
+		any_flow = any_flow or sk.flow
+	end
+	local f = self._flow
+	if not any_flow then
+		if f ~= nil then
+			f.label.Visible = false
+		end
+		return
+	end
+	if f == nil then
+		local n = 64
+		local img = create_image(n, n)
+		if img == nil then
+			return
+		end
+		local px = buffer.create(n * n * 4)
+		for y = 0, n - 1 do
+			for x = 0, n - 1 do
+				local r, g, b = Cosmetics.flow_color((x + y) / n)
+				writeu32(px, (y * n + x) * 4, pack(r * 255, g * 255, b * 255, 255))
+			end
+		end
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), px)
+		local clip = Instance.new("Frame")
+		clip.Name = "Flow"
+		clip.BackgroundTransparency = 1
+		clip.ClipsDescendants = true
+		clip.ZIndex = 0
+		clip.Parent = self.root
+		local label = Instance.new("ImageLabel")
+		label.BackgroundTransparency = 1
+		label.ScaleType = Enum.ScaleType.Tile
+		label.ImageContent = Content.fromObject(img)
+		label.Parent = clip
+		f = { label = clip, inner = label, img = img }
+		self._flow = f
+	end
+	local x0, y0 = cam:map_to_screen(0, 0)
+	local x1, y1 = cam:map_to_screen(self.W, self.H)
+	local side = math.max(8, (x1 - x0) / self.W * MapSurface.FLOW_TILES)
+	-- (quien pidio menos movimiento en Roblox los ve quietos)
+	local still = game:GetService("GuiService").ReducedMotionEnabled
+	local shift = if still then 0 else (os.clock() / MapSurface.FLOW_SECONDS % 1) * side
+	f.label.Visible = true
+	f.label.Position = UDim2.fromOffset(math.round(x0), math.round(y0))
+	f.label.Size = UDim2.fromOffset(math.round(x1 - x0), math.round(y1 - y0))
+	f.inner.Position = UDim2.fromOffset(shift - side, 0)
+	f.inner.Size = UDim2.new(1, side * 2, 1, 0)
+	f.inner.TileSize = UDim2.fromOffset(side, side)
+end
+
 function MapSurface.layout(self: MapSurface, cam: any)
+	if IS_ROBLOX and self.ready then
+		(self :: any):_layout_flow(cam)
+	end
 	local vp = cam._vp
 	for _, t in self.tiles do
 		local sx0, sy0 = cam:map_to_screen(t.x0, t.y0)
@@ -650,6 +802,7 @@ function MapSurface._load_skins(self: any, ids: { number }?)
 					-- (a skin with several colours: mask byte k -> fills[k]; refresh_palette packs them)
 					fills = if skin.colors ~= nil then {} else nil,
 					fills_hi = if skin.colors ~= nil then {} else nil,
+					flow = skin.flow == true,
 				}
 			end
 		end
@@ -695,7 +848,7 @@ function MapSurface.refresh_palette(self: MapSurface)
 		local sk = (self :: any)._skins and (self :: any)._skins[id]
 		if sk ~= nil and sk.fills ~= nil then
 			local a2 = Cosmetics.skin_alpha(sk.skin)
-			for k = 1, #sk.skin.colors do
+			for k = 1, #sk.skin.colors do -- (una skin `flow` no pasa por aca)
 				local sr, sg, sb = Cosmetics.color(sk.skin, k)
 				sk.fills[k] = pack((sr :: number) * 255, (sg :: number) * 255, (sb :: number) * 255, a2)
 				sk.fills_hi[k] = pack(
@@ -731,6 +884,10 @@ function MapSurface.refresh_palette(self: MapSurface)
 	end
 end
 
+--- CAMBIO PROPIO (2026-12-28): una casilla de una skin `flow` (Cosmetics.premium_skins). No es un color:
+--- composite() deja ver ahi los colores que se mueven detras del mapa, asi animarlos no repinta nada.
+local FLOW = pack(0, 0, 0, 1)
+
 local function dim(c: number, k: number): number
 	local r = c % 256
 	local g = (c // 256) % 256
@@ -746,6 +903,9 @@ function MapSurface.tile_pixel(self: MapSurface, i: number): number
 	local W, N = self.W, self.N
 	local x = i % W
 	if band(readu8(flags, i), F_FALLOUT) ~= 0 then
+		if self._state ~= nil and (self._state :: any).sinks then -- CAMBIO PROPIO: hundida
+			return pack(OCEAN[1] - 6, OCEAN[2] - 10, OCEAN[3] - 8, 255)
+		end
 		-- stale-nuke ground: (0.05, 0.55, 0.07) + hash noise * 0.05, opaque
 		local y = i // W
 		local h = math.sin(x * 12.9898 + y * 78.233) * 43758.5453
@@ -800,7 +960,9 @@ function MapSurface.tile_pixel(self: MapSurface, i: number): number
 		local mx = bit32.rshift(x, sk.scale) % sk.w
 		local my = bit32.rshift(i // W, sk.scale) % sk.h
 		local k = readu8(sk.mask, my * sk.w + mx)
-		if k ~= 0 then
+		if k ~= 0 and sk.flow then
+			return FLOW
+		elseif k ~= 0 then
 			local fills = sk.fills
 			if fills ~= nil then
 				-- (several colours: a key past the list falls back to the owner's fill below)
@@ -828,6 +990,9 @@ local function composite(self: MapSurface, i: number)
 		writeu32(self.comp, k, readu32(self.terrain, k))
 	elseif a == 255 then
 		writeu32(self.comp, k, over)
+	elseif over == FLOW then
+		-- (el terreno, a medias transparente: detras pasan los colores)
+		writeu32(self.comp, k, readu32(self.terrain, k) % 16777216 + MapSurface.FLOW_TERRAIN_ALPHA * 16777216)
 	else
 		local t = readu32(self.terrain, k)
 		local f = a / 255

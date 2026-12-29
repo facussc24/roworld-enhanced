@@ -461,10 +461,10 @@ do
 	end
 	-- foreign station pays both; hostile stations are skipped when routing
 	expect(
-		Rules.train_gold("ally", 0) == 35000
-			and Rules.train_gold("other", 0) == 25000
-			and Rules.train_gold("other", 12) == 10000
-			and Rules.train_gold("self", 20) == 5000,
+		Rules.train_gold("ally", 0) == 43750
+			and Rules.train_gold("other", 0) == 31250
+			and Rules.train_gold("other", 12) == 12500
+			and Rules.train_gold("self", 20) == 6250,
 		"train_gold table"
 	)
 	-- destroying a station removes its roads (ROAD_DEL with both sids)

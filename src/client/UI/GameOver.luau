@@ -20,6 +20,7 @@ local GlassPanel = require("./GlassPanel")
 local UICtx = require("./UICtx")
 local TitleScreen = require("./TitleScreen")
 local UIRules = require("./UIRules") :: any
+local Recap = require("./Recap") -- CAMBIO PROPIO (V2)
 local Signal = UITheme.core("Signal")
 local Defs = UICtx.core("Defs")
 
@@ -79,6 +80,13 @@ function GameOver.new(c: any)
 	self._center = UITheme.vbox(0)
 	self._center:set_alignment(W.ALIGN_CENTER)
 	self:add_child(self._center)
+	-- CAMBIO PROPIO (V2)
+	self.recap = Recap.new(c)
+	local recap_host = W.Control.new()
+	recap_host:set_mouse_filter(W.MOUSE_IGNORE)
+	recap_host:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
+	self.recap.canvas.Parent = recap_host.gui
+	self:add_child(recap_host)
 	self._kicker = UITheme.label("MATCH COMPLETE", 14, 700, UITheme.TEXT_2, 6)
 	self._kicker:set_alignment(W.ALIGN_CENTER)
 	self._center:add_child(self._kicker)
@@ -118,6 +126,11 @@ function GameOver.new(c: any)
 	self._stats:set_alignment(W.ALIGN_CENTER)
 	self._center:add_child(self._stats)
 	self._gap3 = spacer(28)
+	self._recap_slot = W.Control.new() -- CAMBIO PROPIO (V2)
+	self._recap_slot:set_mouse_filter(W.MOUSE_IGNORE)
+	self._recap_slot:set_min_size(Vector2.new(Recap.WIDE_W, Recap.WIDE_H))
+	self._recap_slot:set_visible(false)
+	self._center:add_child(self._recap_slot)
 	self._center:add_child(self._gap3)
 
 	-- take over the nation that conquered you (Takeover.luau; hidden without an offer). 2026-09-29: the
@@ -502,7 +515,8 @@ function GameOver.open(self, kind: string, winner: number, killer: number, stats
 	-- Winner pill: a real winner gets the crown; otherwise it reads "Current leader".
 	local real_winner = (kind == "victory" or kind == "defeat" or kind == "result")
 		and winner ~= 0
-		and (rsn == Defs.OVER_DOMINATION or rsn == Defs.OVER_TIME)
+		-- (CAMBIO PROPIO, arreglo: ganar por la Corona tambien es ganar; mostraba al que iba primero)
+		and (rsn == Defs.OVER_DOMINATION or rsn == Defs.OVER_TIME or rsn == Defs.OVER_CROWN)
 	local pill_id = if real_winner then winner else self:_leader_id()
 	-- A domination winner's share is the victory metric (land outside fallout), like the headline.
 	self._pill_domination = real_winner and rsn == Defs.OVER_DOMINATION and self._dominated
@@ -552,6 +566,12 @@ function GameOver.open(self, kind: string, winner: number, killer: number, stats
 	self._stats:add_child(slot(self:_stat_card("clock", UITheme.fmt_time(secs), "Match duration", UITheme.VIOLET)))
 	local solo = ctx:mode() == UICtx.MODE_SOLO
 	local running = s ~= nil and s.phase == Defs.PHASE_PLAYING
+	self._recap_stats = { -- CAMBIO PROPIO (V2): lo mismo que las tarjetas, para el telefono
+		{ UITheme.fmt_pct(tonumber(stats.peak_share) or 0.0), "PEAK LAND" },
+		{ UITheme.fmt_troops(tonumber(stats.max_troops) or 0), "MAX TROOPS" },
+		{ tostring(math.floor(tonumber(stats.kills) or 0)), "CONQUERED" },
+		{ UITheme.fmt_time(secs), "MATCH TIME" },
+	}
 	-- the Stars this match (or this life) paid, if the payout is in already
 	local sess = ctx.session
 	self:set_award(if sess ~= nil then sess.last_award else nil)
@@ -562,6 +582,10 @@ function GameOver.open(self, kind: string, winner: number, killer: number, stats
 	self._next:set_visible(ctx:mode() == UICtx.MODE_MULTI and kind ~= "eliminated")
 	self:_refresh_next()
 	self:_show_takeover()
+	-- CAMBIO PROPIO (V2): la partida repetida y el rango (UI/Recap)
+	if self.recorder ~= nil then
+		W.guard("Recap.open", self.recap.open, self.recap, self.recorder)
+	end
 	self:apply_layout()
 	-- Entrance (the dim stays put when the screen was already showing)
 	if not was_shown then
@@ -888,9 +912,12 @@ function GameOver._copy(self, kind: string, winner: number, killer: number, reas
 		if reason == Defs.OVER_TIME then
 			c.kicker = "TIME LIMIT REACHED"
 			c.sub = string.format("Time! You hold the most land with %s.", wshare)
+		elseif reason == Defs.OVER_CROWN then
+			c.kicker = "THE CROWN IS YOURS"
+			c.sub = string.format("You held the centre to the end, with %s of the land.", wshare)
 		else
 			c.sub = string.format(
-				"You conquered the world with %s.",
+				if dominated then "You conquered the world with %s." else "You won in overtime with %s.",
 				if s ~= nil and winner ~= 0 then self:_win_phrase(winner, " of all land") else wshare
 			)
 		end
@@ -901,6 +928,10 @@ function GameOver._copy(self, kind: string, winner: number, killer: number, reas
 			c.kicker = "TIME LIMIT REACHED"
 			c.title = "TIME'S UP"
 			c.sub = string.format("Time! %s holds the most land with %s.", wname, wshare)
+		elseif reason == Defs.OVER_CROWN then
+			c.kicker = "THE CROWN IS TAKEN"
+			c.title = "DEFEAT"
+			c.sub = string.format("%s held the centre to the end.", wname)
 		elseif dominated then
 			c.title = "DEFEAT"
 			c.sub = string.format("%s conquered the world (%s).", wname, wdom)
@@ -913,6 +944,10 @@ function GameOver._copy(self, kind: string, winner: number, killer: number, reas
 			c.kicker = "TIME LIMIT REACHED"
 			c.title = "TIME'S UP"
 			c.sub = string.format("Time! %s holds the most land with %s.", wname, wshare)
+		elseif reason == Defs.OVER_CROWN then
+			c.kicker = "THE CROWN IS TAKEN"
+			c.title = "MATCH OVER"
+			c.sub = string.format("%s held the centre to the end.", wname)
 		elseif reason == Defs.OVER_DOMINATION then
 			c.sub = if dominated
 				then string.format("%s conquered the world (%s).", wname, wdom)
@@ -965,6 +1000,7 @@ function GameOver.close(self)
 		return
 	end
 	self.is_open = false
+	self.recap:close() -- CAMBIO PROPIO (V2)
 	if self._enter_tween ~= nil then
 		self._enter_tween:kill()
 		self._enter_tween = nil
@@ -1029,10 +1065,28 @@ function GameOver.apply_layout(self)
 	self._pill_room = true
 	self._winner:set_visible(self._pill_wanted == true)
 	-- (the offer takes the stat cards' place)
-	self._stats:set_visible(not take)
+	-- CAMBIO PROPIO (V2): en un telefono el resumen, acostado, toma el lugar de las cuatro tarjetas y de lo que se vende
+	local wide = compact and not take and self.recap:ready()
+	self._recap_slot:set_visible(wide)
+	if wide then
+		title_px = 38
+		self._title:set_px(title_px)
+		self._title:update_minimum_size()
+		offers = false
+		self._offers:set_visible(false)
+		self._gap_offers:set_visible(false)
+		self._pill_room = false
+		self._winner:set_visible(false)
+	end
+	self._stats:set_visible(not take and not wide)
 	self._gap3:set_visible(not take)
 	self._gap2:set_min_size(Vector2.new(0, if compact then 14 else (if take then 18 else 26)))
 	self._gap3:set_min_size(Vector2.new(0, if compact then 14 else (if take then 18 else 28)))
+	if wide then -- CAMBIO PROPIO (V2)
+		self._gap2:set_min_size(Vector2.new(0, 4))
+		self._gap3:set_min_size(Vector2.new(0, 2))
+		self._gap4:set_min_size(Vector2.new(0, 6))
+	end
 	local sz = self._center:get_combined_minimum_size()
 	local area = ctx:clear_rect()
 	if sz.Y > area.Height - 8.0 then
@@ -1086,13 +1140,31 @@ function GameOver.apply_layout(self)
 			sz = self._center:get_combined_minimum_size()
 		end
 	else
-		self._kicker:set_visible(true)
+		self._kicker:set_visible(not wide)
 	end
 	local p = area.Min + (Vector2.new(area.Width, area.Height) - sz) * 0.5
+	-- CAMBIO PROPIO (V2): en PC el resumen va a la izquierda y lo demas a su derecha
+	if self.recap:ready() and not compact then
+		local rw, gap = 400.0, 44.0
+		local all = rw + gap + sz.X
+		local fits = all <= area.Width - 16.0 and not take
+		self.recap.canvas.Visible = fits
+		if fits then
+			local x = math.floor(area.Min.X + (area.Width - all) * 0.5)
+			self.recap:layout(x, 0, rw)
+			self.recap:layout(x, math.floor(area.Min.Y + math.max(0, (area.Height - self.recap.height) * 0.5)), rw)
+			p = Vector2.new(x + rw + gap, area.Min.Y + (area.Height - sz.Y) * 0.5)
+		end
+	end
 	local y = math.max(p.Y, area.Min.Y + 2.0)
 	local rp = Vector2.new(math.floor(p.X + 0.5), math.floor(y + 0.5))
 	self._center:set_offsets(rp.X, rp.Y, rp.X + sz.X, rp.Y + sz.Y)
 	self._center:reset_size()
+	if wide then -- CAMBIO PROPIO (V2)
+		local r = self._recap_slot:get_global_rect()
+		self.recap.canvas.Visible = true
+		self.recap:layout(math.floor(r.Min.X + (r.Width - Recap.WIDE_W) * 0.5), math.floor(r.Min.Y), Recap.WIDE_W, self._recap_stats)
+	end
 	local ts = self._title:get_combined_minimum_size()
 	self._title.y0 = ts.Y * 0.2
 	self._title.span = ts.Y * 0.62
@@ -1127,6 +1199,7 @@ function GameOver._process(self, delta: number)
 	if not self.is_open then
 		return
 	end
+	W.guard("Recap.step", self.recap.step, self.recap, delta) -- CAMBIO PROPIO (V2)
 	-- the Stars count up to the payout (a tick for every step, a chime at the end)
 	local award = self._award
 	if award ~= nil and not self._stars_done and self._buttons.modulate_a > 0.5 then

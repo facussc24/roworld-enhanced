@@ -15,6 +15,7 @@ local Coop = require("../Net/Coop")
 local Ev = require("./Ev")
 local Rules = require("./Rules")
 local SimStructures = require("./SimStructures")
+local Specials = require("../Data/Specials") :: any -- CAMBIO PROPIO
 
 local readu8 = buffer.readu8
 local writeu8 = buffer.writeu8
@@ -183,6 +184,12 @@ function SimWarships.install(C)
 		self.o_warships[id] += 1
 		self.o_built[id * STRUCT_KINDS + Rules.BUILT_WARSHIP] += 1
 		self:add_unit(u)
+		if self:special(best) == "shipyard" then -- CAMBIO PROPIO
+			for _ = 1, Specials.SHIPYARD_VET do
+				self:_vet_up(u)
+			end
+			u.hp = u.max_hp
+		end
 		self:ev({ Ev.UNIT_HP, u.uid, u.hp, u.max_hp })
 		self:_emit_state(u)
 		return true
@@ -583,6 +590,10 @@ function SimWarships.install(C)
 					reachable = if self:_own_port_on(u.owner, readu16(self.nav.body, pos * 2)) ~= nil then 1 else 0
 				end
 				if reachable == 0 or u.patrol < 0 or self:_safe_from_pirates(v) then
+					continue
+				end
+				-- CAMBIO PROPIO (2026-12-28), arreglo: perseguia mercantes de otro mar y se quedaba quieto
+				if readu16(self.nav.body, vt * 2) ~= readu16(self.nav.body, pos * 2) then
 					continue
 				end
 				local dst = self.structs[v.dst_sid]

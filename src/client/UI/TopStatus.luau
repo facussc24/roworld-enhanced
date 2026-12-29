@@ -323,6 +323,14 @@ function TopStatus.refresh(self)
 		self._limit:set_text("")
 	elseif s.phase == Defs.PHASE_PLAYING then
 		local elapsed = ctx:match_seconds()
+		-- CAMBIO PROPIO: en la prorroga la meta baja (Rules.win_share)
+		local need = T.core("Rules").win_share(elapsed * tr)
+		if need ~= self._need then
+			self._need = need
+			self._bar.goal = need
+			self._bar:queue_redraw()
+			self._goal:set_text(string.format("%s %d%%", if need < 0.8 then "Overtime: goal" else "Goal", math.ceil(need * 100 - 0.001)))
+		end
 		if s.time_limit_ticks > 0 then
 			-- time_limit_ticks is the absolute tick at which the match ends.
 			local left = math.max(0, (s.time_limit_ticks - now) / tr)

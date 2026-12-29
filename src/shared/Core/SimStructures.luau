@@ -19,6 +19,7 @@ local Ev = require("./Ev")
 local Rules = require("./Rules")
 local SimState = require("./SimState")
 local Coop = require("../Net/Coop")
+local Specials = require("../Data/Specials") :: any -- CAMBIO PROPIO
 
 local readu8 = buffer.readu8
 local writeu8 = buffer.writeu8
@@ -207,6 +208,7 @@ function SimStructures.install(C)
 	function C:_init_structures()
 		self.structs = {} :: { [number]: Struct }
 		self.struct_list = {} :: { Struct }
+		self._special_of = {} :: { [number]: any } -- CAMBIO PROPIO: jugador -> tipo -> su especial
 		self._structs_dead = 0
 		self.n_structs = 0
 		self.next_sid = 1
@@ -567,7 +569,7 @@ function SimStructures.install(C)
 			self:msg(id, Defs.MSG_INFO, string.format("Unlock %s in the Arsenal first", struct_title(kind)))
 			return false
 		end
-		local cost = Rules.build_cost_kind(kind, self:cost_count(id, kind))
+		local cost = self:_kind_cost(id, kind)
 		if self.o_gold[id] < cost then
 			self:msg(id, Defs.MSG_INFO, string.format("Not enough gold for %s", a_an(struct_title(kind))))
 			return false
@@ -600,6 +602,12 @@ function SimStructures.install(C)
 		return true
 	end
 
+	--- CAMBIO PROPIO: el precio de `kind` para `id`, con su mejora "Engineers" (Data/Upgrades).
+	function C:_kind_cost(id: number, kind: number): number
+		local k = if self.up ~= nil then self.up_cost[id] or 1 else 1
+		return Rules.with_discount(Rules.build_cost_kind(kind, self:cost_count(id, kind)), k)
+	end
+
 	-- Count the price of `kind` grows with: per kind sharing the price, min(levels owned, levels built).
 	function C:cost_count(id: number, kind: number): number
 		local b = id * STRUCT_KINDS
@@ -630,9 +638,10 @@ function SimStructures.install(C)
 		if s.kind == S_SAM then
 			s.up_tick = self.tick
 		end
+		self:_special_changed(s)
 		self:ev({ Ev.STRUCT_LEVEL, s.sid, s.level, s.active_tick })
 		if s.kind == S_SAM or s.kind == S_SILO then
-			table.insert(s.shots, self.tick)
+			table.insert(s.shots, self:shot_stamp(s)) -- CAMBIO PROPIO (2026-12-28), arreglo: igual que al disparar
 			self:ev({ Ev.STRUCT_SHOTS, s.sid, table.clone(s.shots) })
 		end
 	end
@@ -717,6 +726,7 @@ function SimStructures.install(C)
 		elseif k == S_ARTILLERY then
 			self:_battery_ready(s)
 		end
+		self:_special_changed(s)
 		local t = s.tile
 		if k == S_FACTORY then
 			-- A new factory becomes a station (it runs the trains), then
@@ -764,6 +774,7 @@ function SimStructures.install(C)
 		local b = s.owner * STRUCT_KINDS + s.kind
 		self.o_scount[b] -= 1
 		self.o_slevel[b] -= s.level
+		self:_special_changed(s)
 		self:_cell_remove(s)
 		self:ev({ Ev.STRUCT_DEL, s.sid })
 		if s.active then
@@ -830,6 +841,10 @@ function SimStructures.install(C)
 		self._owned_seq += 1
 		s.owned_seq = self._owned_seq
 		self:ev({ Ev.STRUCT_OWNER, s.sid, nw })
+		if self.specials and s.level >= Specials.LEVEL then -- CAMBIO PROPIO
+			self:_pick_specials(old)
+			self:_pick_specials(nw)
+		end
 		if s.kind ~= S_FACTORY then
 			self:msg(old, Defs.MSG_BAD, string.format("%s captured your %s", self.o_name[nw], struct_title(s.kind)))
 			self:msg(
@@ -837,6 +852,81 @@ function SimStructures.install(C)
 				Defs.MSG_GOOD,
 				string.format("You captured %s from %s", a_an(struct_title(s.kind)), self.o_name[old])
 			)
+		end
+	end
+
+	--- CAMBIO PROPIO (Data/Specials): la especialidad de `s` ahora, o nil.
+	function C:special(s: any): string?
+		if not self.specials or s.dead or not s.active then
+			return nil
+		end
+		local mine = self._special_of[s.owner]
+		if mine == nil then
+			return nil
+		end
+		for kind, f in mine do
+			if f == s then
+				return kind
+			end
+		end
+		return nil
+	end
+
+	--- CAMBIO PROPIO: elige las especiales de `id`, una de cada tipo: la que ya tenia y, si la perdio, la mas vieja
+	--- que cumpla. (Sin ese tope, el que va ganando junta cientos.) Avisa los cambios: el mapa les pone la estrella.
+	function C:_pick_specials(id: number)
+		if id <= 0 then
+			return
+		end
+		local mine = self._special_of[id] or {}
+		self._special_of[id] = mine
+		local map = self.map
+		local function fits(f: any, kind: string): boolean
+			return not f.dead and f.active and f.owner == id and Specials.of(Defs, map, f) == kind
+		end
+		for _, kind in Specials.ORDER do
+			local f = mine[kind]
+			if f ~= nil and fits(f, kind) then
+				continue
+			end
+			local new = nil
+			for _, s in self.struct_list do
+				if s.owner == id and (s.level or 1) >= Specials.LEVEL and fits(s, kind) then
+					new = s
+					break
+				end
+			end
+			if new ~= f then
+				mine[kind] = new
+				self:ev({ Ev.SPECIAL, id, table.find(Specials.ORDER, kind), if new ~= nil then new.sid else 0 })
+			end
+		end
+	end
+
+	--- { nacion, tipo, sid } de cada especial (la foto de la partida).
+	function C:special_rows(): { { number } }
+		local out = {}
+		for id, mine in self._special_of do
+			for i, kind in Specials.ORDER do
+				if mine[kind] ~= nil then
+					table.insert(out, { id, i, mine[kind].sid })
+				end
+			end
+		end
+		return out
+	end
+
+	--- CAMBIO PROPIO: `s` cambio de nivel, termino de construirse o cayo: una fortaleza cubre la tierra de
+	--- alrededor como un puesto de defensa (cambia de duenio con la ciudad, asi que la cobertura sigue).
+	function C:_special_changed(s: any)
+		-- (se marca toda ciudad que pueda ser fortaleza; si es LA del jugador lo mira _defense_post_covers)
+		local fort = self.specials and not s.dead and s.active and Specials.of(Defs, self.map, s) == "fortress"
+		if fort ~= (s.fort == true) then
+			s.fort = fort
+			self:_cover(s.tile, if fort then 1 else -1)
+		end
+		if self.specials and (s.level or 1) >= Specials.LEVEL - 1 then
+			self:_pick_specials(s.owner)
 		end
 	end
 
@@ -856,6 +946,13 @@ function SimStructures.install(C)
 		for _, s in self:structs_in_box(t, self.geo_span(t, rf), R.DEFENSE_RADIUS, S_DEFENSE) do
 			if s.owner == id and s.active and range_d2(s.tile, t) <= rf * rf then
 				return true
+			end
+		end
+		if self.specials then
+			for _, s in self:structs_in_box(t, self.geo_span(t, rf), R.DEFENSE_RADIUS, S_CITY) do
+				if s.fort and s.owner == id and range_d2(s.tile, t) <= rf * rf and self:special(s) == "fortress" then
+					return true
+				end
 			end
 		end
 		return false
@@ -1623,6 +1720,9 @@ function SimStructures.install(C)
 					elseif self:has_alliance(s.owner, u.owner) then "ally"
 					else "other"
 				local gold = Rules.train_gold(rel, u.trade_stops)
+				if self:special(s) == "market" then
+					gold *= Specials.MARKET_MULT
+				end
 				-- (the earner sees "+ 25K" rise over the station)
 				self:add_bonus_gold(u.owner, gold, s.tile)
 				if s.owner ~= u.owner then

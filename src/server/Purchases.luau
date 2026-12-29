@@ -550,6 +550,7 @@ function Purchases.inventory(player: any): any
 		crates_bought = if i ~= nil then i.crates_bought else 0,
 		-- (with Stars owed: paid, not stored yet)
 		stars = (if i ~= nil then i.stars else 0) + owed_stars(player.UserId),
+		stars_earned = (if i ~= nil then i.stars_earned else 0) + owed_stars(player.UserId), -- CAMBIO PROPIO (Data/Ranks)
 		unlocks = unlocks,
 		starter = Purchases.starter_state(player),
 	}
@@ -706,6 +707,18 @@ function Purchases.grant(user_id: number, kind: string, receipt: string, n: numb
 				else
 					rec.owned[id] = true
 					rec.equipped.flag = id -- (chosen and paid for: worn at once)
+				end
+			elseif string.match(kind, "^skin:(.+)$") ~= nil then
+				-- CAMBIO PROPIO (2026-12-28): una skin premium (Cosmetics.premium_skins)
+				local skin = Cosmetics.item(string.match(kind, "^skin:(.+)$"))
+				if skin == nil or not skin.premium or rec.owned[skin.id] then
+					-- (ya la tiene, o esta version no la conoce: el valor vuelve en estrellas)
+					local p = if skin ~= nil and skin.product ~= nil then Products[skin.product] else nil
+					local back = math.floor((if p ~= nil then p.robux else 0) * Purchases.DUPLICATE_STARS_PER_ROBUX)
+					rec.stars = math.min(rec.stars + back, Purchases.MAX_STARS)
+				else
+					rec.owned[skin.id] = true
+					rec.equipped.skin = skin.id
 				end
 			elseif kind == "starter" then
 				local t = now_s()
@@ -1331,7 +1344,64 @@ end
 
 --- Unlock Arsenal item `key` with Stars: one write takes its price and unlocks it. Yields.
 --- (ok) or (false, "unknown item" | "robux only" | "owned" | "not enough" | "store unavailable: ...").
+--- CAMBIO PROPIO (2026-12-28): una skin o bandera con estrellas (Cosmetics.star_price; las premium no). Queda puesta.
+function Purchases.buy_skin(player: any, id: any): (boolean, string?)
+	local it = Cosmetics.item(id)
+	local price = Cosmetics.star_price(it)
+	if it == nil or price == nil then
+		return false, "unknown item"
+	end
+	local known = settled_record(player)
+	if known ~= nil then
+		if known.owned[it.id] then
+			return false, "owned"
+		end
+		if known.stars + owed_stars(player.UserId) < price then
+			return false, "not enough"
+		end
+	end
+	local why, done = "store unavailable", false
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			done = false
+			local rec = clean(old, player.UserId)
+			stored = rec
+			if rec.owned[it.id] then
+				why = "owned"
+				return nil
+			end
+			if rec.stars < price then
+				why = "not enough"
+				return nil
+			end
+			rec.stars -= price
+			rec.owned[it.id] = true
+			rec.equipped[it.kind] = it.id
+			done = true
+			return rec
+		end)
+	end)
+	if not ok then
+		return false, "store unavailable: " .. tostring(err)
+	end
+	if stored ~= nil then
+		remember(player, stored :: Record)
+	end
+	notify(player)
+	if not done then
+		return false, why
+	end
+	log(string.format("%d bought skin %s for %d Stars", player.UserId, it.id, price))
+	return true, nil
+end
+
 function Purchases.buy_unlock(player: any, item_key: any): (boolean, string?)
+	-- (CAMBIO PROPIO: "skin:<id>" es una skin con estrellas)
+	local skin_id = if type(item_key) == "string" then string.match(item_key, "^skin:(.+)$") else nil
+	if skin_id ~= nil then
+		return Purchases.buy_skin(player, skin_id)
+	end
 	local it = Arsenal.item(item_key)
 	if it == nil then
 		return false, "unknown item"

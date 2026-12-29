@@ -13,6 +13,8 @@ local UICtx = require("./UICtx")
 local UIRules = require("./UIRules")
 local Signal = UITheme.core("Signal")
 local Defs = UICtx.core("Defs")
+local SimRegions = UICtx.core("SimRegions") -- CAMBIO PROPIO
+local SimCoalition = UICtx.core("SimCoalition")
 
 local HelpOverlay = W.class(W.Control)
 
@@ -203,6 +205,13 @@ function HelpOverlay._fill_rules(text: string): string
 			then " Defense Posts also fire on enemy boats in range."
 			else "",
 		win = tostring(Defs.round(R.WIN_SHARE * 100.0)),
+		coal_from = tostring(Defs.round(SimCoalition.FROM_SHARE * 100)),
+		coal_end = tostring(Defs.round(SimCoalition.END_SHARE * 100)),
+		coal_loss = tostring(Defs.round((1 - SimCoalition.LOSS) * 100)),
+		region = tostring(SimRegions.HOLD_SHARE * 100),
+		region_lose = tostring(SimRegions.LOSE_SHARE * 100),
+		region_gold = UICtx.commas(SimRegions.GOLD),
+		region_more = UICtx.commas(SimRegions.GOLD_MORE),
 	})
 end
 
@@ -217,7 +226,7 @@ HelpOverlay.SECTIONS = {
 		icon = "attack",
 		color = "orange",
 		title = "Expand & attack",
-		text = "Click neutral land beside you to expand, or a nation you border to attack it. The Attack bar sets the share of troops you send (Q / E, or Shift + wheel). Troops regrow on their own, fastest well below your cap.",
+		text = "Click neutral land beside you to expand, or a nation you border to attack it. The attack pushes toward the exact spot you click: aim at a city, or click again somewhere else to turn it. The Attack bar sets the share of troops you send (Q / E, or Shift + wheel). Troops regrow on their own, fastest well below your cap.",
 	},
 	{
 		icon = "boat",
@@ -249,7 +258,38 @@ HelpOverlay.SECTIONS = {
 		icon = "crown",
 		color = "gold",
 		title = "Win at 80%",
-		text = "Hold {win}% of the world's land to win (fallout doesn't count). Multiplayer matches end after 40 minutes and the largest nation wins. Lose all your land and you're out.",
+		text = "Hold {win}% of the world's land to win (fallout doesn't count). From 15:00 it's overtime: the land needed drops 3% every minute, so nobody can hide forever. Multiplayer matches end after 40 minutes and the largest nation wins. Lose all your land and you're out.",
+	},
+	-- CAMBIO PROPIO (2026-12-29): lo nuestro (Core/SimRegions, Core/SimUpgrades, Data/GameModes, Data/Specials)
+	{
+		icon = "globe",
+		color = "amber",
+		title = "Regions",
+		text = "The map is split into named regions. Own {region}% of one that nobody holds and it is yours: +{region_gold} gold every second, and +{region_more} for each one more, until you drop below {region_lose}% of it. To take one from its owner, push them under {region_lose}% first. The card on the left shows the one you are closest to. The more regions a nation holds, the more the others go after it.",
+	},
+	{
+		icon = "users",
+		color = "red",
+		title = "Coalitions",
+		text = "When one nation runs away with the match ({coal_from}% of the land and well ahead of the second), everybody turns on it: attacking it costs {coal_loss}% fewer troops and goes faster until it drops below {coal_end}%. If it is you, make allies and build Defense Posts.",
+	},
+	{
+		icon = "star",
+		color = "gold",
+		title = "Upgrades",
+		text = "Four times in a match you choose one upgrade out of three. It lasts until the match ends and everybody gets them; they are never sold. In the middle of the match everyone except the leader chooses twice, so nobody is out of it early.",
+	},
+	{
+		icon = "crown",
+		color = "gold",
+		title = "Game modes",
+		text = "Click a mode card on the title to play it; public matches take turns. Double Gold: everyone earns twice as much. Sinking Bombs: a bombed crater sinks forever; nobody can own it or sail through it. Crown: at 10:00 the golden circle opens; own 60% of it and your clock runs, and 5 minutes on it wins the match. Lose the circle and the clock slowly falls back.",
+	},
+	{
+		icon = "city",
+		color = "gold",
+		title = "Special cities & ports (Double Gold)",
+		text = "Upgrade to level 3 and it turns special, one of each per nation. A city on high ground becomes a Fortress and defends the land around it. A city on plains becomes a Market: trains that stop there pay 50% more. A port becomes a Shipyard: its warships start as veterans. A gold star marks them.",
 	},
 }
 --- The "Credits & licence" card, last: the AGPL's Appropriate Legal Notices (a copyright notice, no
@@ -258,14 +298,15 @@ HelpOverlay.SECTIONS = {
 --- and effects are RoWorld's own or public domain since that day, and the World map since 2026-10-26).
 --- NOTICE.md and LICENSE in the source have the full text.
 HelpOverlay.LEGAL = {
-	"RoWorld is a modified version of OpenFront. © OpenFront and Contributors. Changes © 2026 Snick Co.",
-	"RoWorld is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, with the additional terms in its LICENSE file. It comes with ABSOLUTELY NO WARRANTY. The licence comes with RoWorld's source code.",
-	"Maps made with Natural Earth and NOAA ETOPO1 data (public domain). Country flags from Wikimedia Commons (public domain). Music by Rodrigo Flores.",
-	"RoWorld is not affiliated with or endorsed by OpenFront.",
+	"Conquistia is a modified version of RoWorld (© 2026 Snick Co.), itself a modified version of OpenFront. © OpenFront and Contributors. Modified again in December 2026 by the Conquistia team.",
+	"Conquistia is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, with the additional terms in its LICENSE file. It comes with ABSOLUTELY NO WARRANTY. The licence comes with Conquistia's source code.",
+	"Maps made with Natural Earth and NOAA ETOPO1 data (public domain). Country flags from Wikimedia Commons (public domain). Music: APM Music; sound effects: Roblox and Pro Sound Effects (Roblox Creator Store).",
+	"Conquistia is not affiliated with or endorsed by OpenFront, RoWorld or Snick Co.",
 }
 --- Where the source lives, under the credits: plain text with the GitHub mark, since Roblox games
 --- can't link off-platform (2026-10-25: "Source <github logo> <repo>" at the bottom; the public repo is
 --- lukechatton/roworld, lukechatton/rofront is private).
+-- CAMBIO PROPIO: antes de publicar, poner aca el repositorio publico con ESTA version (AGPL, seccion 13).
 HelpOverlay.SOURCE_REPO = "lukechatton/roworld"
 --- The card that pops up over the repo name when it's pressed (2026-10-25), and how long it stays.
 HelpOverlay.SOURCE_TIP = {
@@ -343,7 +384,7 @@ function HelpOverlay.new(c: any)
 		Selectable = false,
 		ZIndex = 1,
 	}, self.gui)
-	self._dim = W.ColorRect.new(UITheme.rgba(0.01, 0.015, 0.05, 0.72))
+	self._dim = W.ColorRect.new(UITheme.rgba(0.032, 0.022, 0.025, 0.72))
 	self._dim:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self._dim:set_mouse_filter(W.MOUSE_STOP)
 	self._dim.gui_input:Connect(function(e)
@@ -354,7 +395,7 @@ function HelpOverlay.new(c: any)
 	end)
 	self:add_child(self._dim)
 	self._panel = GlassPanel.new(0.0, 0.0, 18, true, 34)
-	self._panel:set_tint(UITheme.rgba(0.045, 0.065, 0.13, 0.94))
+	self._panel:set_tint(UITheme.rgba(0.102, 0.069, 0.080, 0.94))
 	self:add_child(self._panel)
 	return self
 end
@@ -388,7 +429,7 @@ function HelpOverlay._build(self)
 	local paused = ctx:mode() == UICtx.MODE_SOLO and ctx:in_match()
 	tv:add_child(
 		UITheme.label(
-			"Conquer the real world in seven ideas." .. (if paused then "  ·  Game paused" else ""),
+			"Everything you need to conquer the map." .. (if paused then "  ·  Game paused" else ""),
 			13,
 			500,
 			UITheme.TEXT_2

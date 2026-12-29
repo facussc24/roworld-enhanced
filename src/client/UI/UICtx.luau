@@ -784,6 +784,9 @@ function UICtx.send(self: any, intent: { [string]: any })
 		end
 		intent.ratio = share
 	end
+	if intent.type == "attack" then -- CAMBIO PROPIO: la flecha del ataque dirigido (Map/AimLayer)
+		self:world_call("mark_attack", { intent.tile })
+	end
 	table.insert(self.sent_log, { msec = UICtx.msec(), intent = intent })
 	if #self.sent_log > 64 then
 		table.remove(self.sent_log, 1)

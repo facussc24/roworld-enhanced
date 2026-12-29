@@ -436,6 +436,7 @@ function Session.start_solo(self: any, p_difficulty: number, map_id: string?, op
 		max_humans = 1,
 		time_limit_s = 0,
 		map_id = self.map_id,
+		zone = if type(opts) == "table" then opts.zone else nil, -- CAMBIO PROPIO (Data/GameModes)
 	}, self:local_display_name())
 end
 
@@ -1470,6 +1471,7 @@ function Session._on_net(self: any, op: number, ...: any)
 				crates_bought = tonumber(inv.crates_bought) or 0,
 				crates_allowed = inv.crates_allowed == true,
 				stars = math.max(0, math.floor(tonumber(inv.stars) or 0)),
+				stars_earned = math.max(0, math.floor(tonumber(inv.stars_earned) or 0)), -- CAMBIO PROPIO (Data/Ranks)
 				unlocks = {},
 				loaded = true,
 				starter = Session._starter_of(inv.starter),

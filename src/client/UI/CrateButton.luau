@@ -303,7 +303,7 @@ function CrateButton.refresh(self)
 	elseif fake == "calm" then
 		allowed = false
 	end
-	local state, text, badge, icon = "calm", "LOCKER", nil, false
+	local state, text, badge, icon = "calm", "SKINS", nil, false
 	if allowed and credits > 0 then
 		state, text, badge = "waiting", "OPEN", tostring(credits)
 	elseif allowed and not all_owned then

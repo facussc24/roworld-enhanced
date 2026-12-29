@@ -266,7 +266,7 @@ Cosmetics.exclusive_skins = {
 	{
 		id = "tie_dye",
 		name = "Tie Dye",
-		owners = { 58387889 }, -- ilyannna
+		owners = {},
 		scale = 0,
 		alpha = 166,
 		colors = { 0xD45881, 0xDA846A, 0xDEB077, 0x7FA88C, 0x6D91D5, 0xA467CF, 0xCFAADA },
@@ -329,6 +329,47 @@ Cosmetics.general_skins = {
 --- How a General skin shows in the Locker.
 Cosmetics.GENERAL = { id = "general", name = "General", odds = 0, color = 0xD9B24E }
 
+--- CAMBIO PROPIO (2026-12-28): skins que se compran solo con Robux, una por una (Facu, 2026-12-29:
+--- "no todo se puede conseguir con estrellas").
+--- Nunca en una caja ni en un jugador automatico. Solo cambian el dibujo.
+--- `flow`: las casillas '1' muestran colores que se mueven detras del mapa (client/Map/MapSurface); las
+--- '.' siguen con el color del dueño, y el borde tambien, para que se sepa siempre de quien es la tierra.
+Cosmetics.premium_skins = {
+	{
+		id = "rainbow",
+		name = "Rainbow",
+		scale = 0,
+		alpha = 175,
+		flow = true,
+		product = "skin_rainbow",
+		mask = { "1111111.", "111111.1", "11111.11", "1111.111", "111.1111", "11.11111", "1.111111", ".1111111" },
+	},
+}
+--- CAMBIO PROPIO (2026-12-29): sin cajas sorpresa. Cada skin y bandera comun se compra directo con estrellas
+--- ganadas jugando (una partida publica paga unas 1.000), segun su rareza.
+Cosmetics.STAR_PRICES = {
+	flag = { common = 1000 },
+	skin = { common = 3000, rare = 8000, epic = 20000, legendary = 40000 },
+}
+--- Las banderas son imagenes privadas de RoWorld: no se ven en otra cuenta. Hasta subir las nuestras (los dibujos,
+--- de dominio publico, estan en assets/flags) no se venden, no se muestran ni las llevan los automaticos.
+Cosmetics.FLAGS_READY = false
+--- El precio en estrellas de `it`; nil: no se vende asi (exclusivas, de suscripcion, banderas de la tienda, y las premium, que son solo con Robux).
+function Cosmetics.star_price(it: any): number?
+	if it == nil or it.premium or it.exclusive or it.general or it.shop or (it.kind == "flag" and not Cosmetics.FLAGS_READY) then
+		return nil
+	end
+	return (Cosmetics.STAR_PRICES[it.kind] or {})[it.rarity]
+end
+
+Cosmetics.PREMIUM = { id = "premium", name = "Prismatic", odds = 0, color = 0x5FE0D0 }
+
+--- El color de una skin `flow` en la fase `t` (0..1): tonos claros y parejos, sin rojo puro ni saltos.
+function Cosmetics.flow_color(t: number): (number, number, number)
+	local c = Color3.fromHSV(t % 1, 0.52, 0.96)
+	return c.R, c.G, c.B
+end
+
 --- Alpha of the secondary tiles (the primary fill is MapSurface.TERRITORY_ALPHA, 150).
 Cosmetics.SECONDARY_ALPHA = 190
 
@@ -377,6 +418,17 @@ for _, g in Cosmetics.general_skins do
 	table.insert(generals, it)
 end
 
+-- (las skins premium se encuentran por id y quedan fuera de `order`: ni cajas ni automaticos)
+local premiums: { Item } = {}
+for _, p in Cosmetics.premium_skins do
+	local it: any = table.clone(p)
+	it.kind = "skin"
+	it.rarity = "premium"
+	it.premium = true
+	items[it.id] = it
+	table.insert(premiums, it)
+end
+
 -- (shop flags resolve by id too, and stay out of `order` like the exclusives)
 local shop_items: { Item } = {}
 for _, f in Shop.flags() do
@@ -419,6 +471,11 @@ function Cosmetics.generals(): { Item }
 	return generals
 end
 
+--- CAMBIO PROPIO: las skins que se compran con Robux una por una (Cosmetics.premium_skins).
+function Cosmetics.premiums(): { Item }
+	return premiums
+end
+
 --- The flag shop's flags (Data/Shop), as items.
 function Cosmetics.shop_items(): { Item }
 	return shop_items
@@ -452,7 +509,7 @@ function Cosmetics.crate_owned(owned: { [string]: any }): number
 	local n = 0
 	for id in owned do
 		local it = items[id]
-		if it ~= nil and not it.exclusive and not it.shop and not it.general then
+		if it ~= nil and not it.exclusive and not it.shop and not it.general and not it.premium then
 			n += 1
 		end
 	end
@@ -464,6 +521,8 @@ function Cosmetics.rarity(id: string): any
 		return Cosmetics.EXCLUSIVE
 	elseif id == "general" then
 		return Cosmetics.GENERAL
+	elseif id == "premium" then
+		return Cosmetics.PREMIUM
 	end
 	for _, r in Cosmetics.RARITIES do
 		if r.id == id then

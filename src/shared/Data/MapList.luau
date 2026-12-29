@@ -23,6 +23,8 @@ MapList.maps = {
 	{ id = "southamerica", name = "South America", module = "SouthAmerica", width = 1165, height = 1420, k_lin = 1.0, categories = { "featured", "continental", "south_america" }, multiplayer_frequency = 10, land_tiles = 587124, nations = 36 },
 	{ id = "unitedstates", name = "United States", module = "UnitedStates", width = 1621, height = 918, k_lin = 1.0, categories = { "regional", "north_america" }, multiplayer_frequency = 10, land_tiles = 1003249, nations = 44 },
 	{ id = "world", name = "World", module = "World", width = 2000, height = 1000, k_lin = 1.0, categories = { "featured", "world" }, multiplayer_frequency = 30, forced_modifiers = { "isCrowded:50" }, land_tiles = 689018, nations = 71, replicated = true },
+	{ id = "thering", name = "The Ring", module = "TheRing", width = 1400, height = 1120, k_lin = 1.0, categories = { "featured", "invented" }, multiplayer_frequency = 20, land_tiles = 551610, nations = 32 }, -- CAMBIO PROPIO (armador/mapas.js)
+	{ id = "eightrealms", name = "Eight Realms", module = "EightRealms", width = 1500, height = 1200, k_lin = 1.0, categories = { "featured", "invented" }, multiplayer_frequency = 20, land_tiles = 581309, nations = 32 }, -- CAMBIO PROPIO (armador/mapas.js)
 }
 
 local by_id: { [string]: any } = {}

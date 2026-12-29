@@ -133,7 +133,7 @@ function ArsenalButton._build(self)
 	-- the Stars badge (top right of the shield)
 	local badge = new("Frame", {
 		Name = "Stars",
-		BackgroundColor3 = Color3.fromRGB(20, 28, 52),
+		BackgroundColor3 = Color3.fromRGB(43, 29, 33),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Visible = false,
 		ZIndex = 8,

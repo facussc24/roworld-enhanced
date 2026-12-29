@@ -16,6 +16,11 @@
 --     MAX_PLAYERS]: World and larger maps host 50 (and never more than a server holds: max_players).
 --   * Kinds: a free-for-all, a team game, and World's own free-for-all (MODE_WORLD, always open).
 
+-- CAMBIO PROPIO: el modo de cada sala
+local GameModes: any = if typeof(game) == "Instance"
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameModes)
+	else (require :: any)("../../shared/Data/GameModes")
+
 local LobbyRules = {}
 
 LobbyRules.TARGET_OPEN = 2
@@ -472,6 +477,7 @@ function LobbyRules.public_view(l: Lobby, now: number): { [string]: any }
 		mode = if l.mode == LobbyRules.MODE_TEAM or l.mode == LobbyRules.MODE_WORLD then l.mode else nil,
 		teams = if l.mode == LobbyRules.MODE_TEAM then l.teams else nil,
 		id = l.id,
+		game_mode = GameModes.of_lobby(l.id, l.mode), -- CAMBIO PROPIO
 		map = l.map,
 		map_name = l.map_name,
 		max = l.max,

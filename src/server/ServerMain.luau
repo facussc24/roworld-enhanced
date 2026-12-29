@@ -35,6 +35,7 @@ local SecretModule = script.Parent.Lobbies:FindFirstChild("Secret")
 local LobbySecret = if SecretModule then require(SecretModule :: ModuleScript) :: any else nil
 local BotNames = require(Shared.Data.BotNames) :: any
 local BotFaces = require(script.Parent.BotFaces) :: any
+local GameModes = require(game:GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameModes) :: any -- CAMBIO PROPIO
 local FreshServers = require(script.Parent.FreshServers) :: any
 local TutorialData = require(Shared.Data.Tutorial) :: any
 local Staging = require(Shared.Data.Staging) :: any
@@ -63,7 +64,7 @@ ServerMain.server = nil :: any
 ServerMain.MAX_MESSAGES_PER_SEC = 90
 --- The production experience (Rofront; build/publish.json). Other experiences running this code
 --- (Rofront Staging) stay off the services production shares.
-ServerMain.PROD_UNIVERSE = 10768172922
+ServerMain.PROD_UNIVERSE = -1 -- CAMBIO PROPIO (2026-12-28): era la de RoWorld
 --- Team games and parties in production (docs/teams-and-parties.md; always on in Staging and Studio).
 ServerMain.TEAM_GAMES_LIVE = true
 --- SETTING messages per second per client (clients throttle each section to 2/s).
@@ -96,7 +97,7 @@ local function report_once(where: string, err: any)
 	end
 	reported[key] = true
 	reported_n += 1
-	warn(string.format("[RoWorldServer] %s failed: %s", where, text))
+	warn(string.format("[ConquistiaServer] %s failed: %s", where, text))
 end
 
 local function core(name: string): any
@@ -400,7 +401,7 @@ function ServerMain.start()
 				local l = current()
 				-- public matches play their map a bit smaller ("world@80"); a team game's teams
 				return if l
-					then { map_id = LobbyRules.match_map_id(l.map), max = l.max, mode = l.mode, teams = l.teams }
+					then { map_id = LobbyRules.match_map_id(l.map), max = l.max, mode = l.mode, teams = l.teams, zone = GameModes.get(GameModes.of_lobby(l.id, l.mode)).zone, game_mode = GameModes.of_lobby(l.id, l.mode) }
 					else nil
 			end,
 			party_of = function(uid: string): string?
@@ -511,6 +512,7 @@ function ServerMain.start()
 		}
 	end
 
+	local paying = 0 -- CAMBIO PROPIO: pagos de estrellas en curso
 	local server = MatchServer.new({
 		lobby = if is_match_server then lobby_hooks() else nil,
 		-- the head shots bot players wear beside their names (Roblox user ids; server only)
@@ -525,7 +527,12 @@ function ServerMain.start()
 		end,
 		on_result = function(peer: any, result: any)
 			if typeof(peer) == "Instance" then
-				task.spawn(Rewards.pay, peer, result, "public")
+				-- (CAMBIO PROPIO: contados, para que el cierre del servidor los espere)
+				paying += 1
+				task.spawn(function()
+					pcall(Rewards.pay, peer, result, "public")
+					paying -= 1
+				end)
 			end
 		end,
 		make_sim = function(config: { [string]: any }): any
@@ -1335,7 +1342,7 @@ function ServerMain.start()
 	local policy_known: { [Player]: boolean } = {}
 	inventory_of = function(player: Player): any
 		local inv = Purchases.inventory(player)
-		inv.crates_allowed = crates_allowed[player] == true
+		inv.crates_allowed = crates_allowed[player] == true and (require(Shared.Data.Products) :: any).crate.id ~= 0 -- (CAMBIO PROPIO: sin producto, sin cajas)
 		return inv
 	end
 	local function check_policy(player: Player)
@@ -1738,6 +1745,10 @@ function ServerMain.start()
 			pcall(teleports.to_hub, Players:GetPlayers())
 		end
 		SettingsStore.flush(true)
+		local t0 = os.clock()
+		while paying > 0 and os.clock() - t0 < 15 do -- CAMBIO PROPIO
+			task.wait(0.1)
+		end
 	end)
 
 	-- Warm the shared geography before anyone queues, so the first match starts quickly.

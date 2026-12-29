@@ -44,7 +44,7 @@ MatchServer.__index = MatchServer
 --- skin (Common / Rare ones), picked at the start of the match. Fairly rare, as with people (toned
 --- down 2026-09-29: bots wore too many skins and flags at 40% / 20%): about 2-3 flags
 --- and a skin among 30 bots.
-MatchServer.BOT_FLAG_SHARE = 0.08
+MatchServer.BOT_FLAG_SHARE = 0 -- (era 0.08; CAMBIO PROPIO: ver Cosmetics.FLAGS_READY)
 MatchServer.BOT_SKIN_SHARE = 0.04
 
 MatchServer.STAGE_IDLE = "idle"
@@ -116,6 +116,7 @@ MatchServer.BUILD_BUDGET_S = 0.012
 -- Wire constants mirrored from Core (kept local so this module has no Sim dependency).
 local EV_MSG = 19
 local EV_BONUS = 34
+local EV_OFFER = 39 -- CAMBIO PROPIO (Core/SimUpgrades)
 local PHASE_PLAYING = 1
 local PHASE_OVER = 2
 
@@ -139,7 +140,7 @@ local function is_private(e: any): number?
 		return e[2]
 	end
 	-- gold a player earned at a tile (a train's stop): their own map shows it, nobody else's
-	if e[1] == EV_BONUS then
+	if e[1] == EV_BONUS or e[1] == EV_OFFER then -- (CAMBIO PROPIO: la oferta de mejoras)
 		return e[2]
 	end
 	return nil
@@ -737,6 +738,7 @@ function MatchServer._start_match(self: any)
 			if type(info.max) == "number" then
 				config.max_humans = math.max(config.max_humans, info.max)
 			end
+			config.zone = info.zone -- CAMBIO PROPIO (Data/GameModes)
 			-- a team game (Core/Teams; staging only for now): no nations in public team
 			-- games, except Humans Vs Nations, which has as many as the match has player slots
 			if info.mode == "team" and info.teams ~= nil then
@@ -1107,6 +1109,7 @@ end
 function MatchServer._abort_match(self: any, reason: string)
 	self:_log(string.format("[Session] match aborted: %s", reason))
 	for _, peer in table.clone(self._order) do
+		self:_pay(peer, true) -- CAMBIO PROPIO (2026-12-29), arreglo: se perdian las estrellas ganadas
 		self:_send(peer, OP.MATCH_CLOSED, reason)
 	end
 	self:_close_match()
@@ -1210,6 +1213,10 @@ function MatchServer._drop_participant(self: any, peer: any)
 	local owner = part.owner
 	-- walking away from a running match: Stars for what was done so far
 	self:_pay(peer, true)
+	-- CAMBIO PROPIO (2026-12-28), arreglo: al volver a entrar cobraba otra vez lo mismo. Lo ya pagado no cuenta mas
+	if self._tracker ~= nil and owner ~= 0 then
+		self._tracker:adopt(owner, owner)
+	end
 	self:_remove(peer)
 	if self._mp_sim ~= nil and owner ~= 0 then
 		self._mp_sim:remove_human(owner)
@@ -1285,16 +1292,19 @@ function MatchServer.lobby_info(self: any, peer: any): { [string]: any }
 	local max = nil
 	local lobby_map = nil
 	local teams = nil
+	local game_mode = nil -- CAMBIO PROPIO (Data/GameModes)
 	if lobby ~= nil then
 		local ok, info = pcall(lobby.info)
 		if ok and type(info) == "table" then
 			max = info.max
 			lobby_map = info.map_id
 			teams = if info.mode == "team" then info.teams else nil
+			game_mode = info.game_mode
 		end
 	end
 	return {
 		available = true,
+		game_mode = game_mode,
 		-- a team game's teams (a number of teams, "Duos", ...; nil: free for all)
 		teams = teams,
 		-- "match": a public lobby's own server (clients join at once); "hub": the shared queue
@@ -1334,6 +1344,7 @@ function MatchServer.shutdown(self: any, reason: string?)
 		return
 	end
 	for _, peer in table.clone(self._order) do
+		self:_pay(peer, true) -- CAMBIO PROPIO (2026-12-29), arreglo: se perdian las estrellas ganadas
 		self:_send(peer, OP.MATCH_CLOSED, reason or "The game server is restarting. You're back at the title screen.")
 	end
 	self:_close_match()

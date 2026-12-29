@@ -134,6 +134,7 @@ Defs.OVER_DOMINATION = 0
 Defs.OVER_TIME = 1
 Defs.OVER_DEFEATED = 2
 Defs.OVER_ABANDONED = 3
+Defs.OVER_CROWN = 4 -- CAMBIO PROPIO (2026-12-28): sostuvo la zona central (Core/SimZone)
 
 -- Map atlas cells (assets/icons/map_atlas.png, 8 x 2 cells of 128 px) as {x, y} (Vector2i in GDScript).
 Defs.ATLAS_CITY = { x = 0, y = 0 }

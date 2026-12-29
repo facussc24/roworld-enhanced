@@ -41,6 +41,7 @@ local Ev = require("./Ev")
 local Rules = require("./Rules")
 local SimState = require("./SimState")
 local Coop = require("../Net/Coop")
+local SimCoalition = require("./SimCoalition") -- CAMBIO PROPIO
 
 local MAXO = Defs.MAX_OWNERS
 local F_FALLOUT = Defs.F_FALLOUT
@@ -91,6 +92,9 @@ function SimAttacks.new_attack(): any
 		frozen_from = 0,
 		--- Troops of a new order on the same target, absorbed at the end of the tick.
 		pend = 0.0,
+		--- CAMBIO PROPIO: casilla hacia la que avanza (-1: parejo) y lo mas cerca que llego.
+		aim = -1,
+		aim_d = math.huge,
 		--- Started while the target was attacking us (a counter-attack, not a declaration of war).
 		counter = false,
 		dead = false,
@@ -216,6 +220,22 @@ local function _border_remove(self: any, a: any, t: number)
 	end
 end
 
+--- CAMBIO PROPIO (2026-12-29): ataque dirigido. El ataque de una persona avanza primero hacia la casilla que
+--- toco: las que quedan mas lejos de ahi que la punta del avance esperan su turno. No mueve mas rapido ni
+--- cuesta menos: cambia el orden. Con 1 llega 1,5 veces mas hondo con la misma tierra y las mismas tropas (60 mil
+--- contra 20 mil: 38 casillas en vez de 23); con 5 partia un pais al medio en 1 segundo. Era el pedido de juego con mas votos en OpenFront, sin hacer (issue 112).
+SimAttacks.AIM_K = 1
+SimAttacks.AIM_MAX = 320
+local function _aim_delay(self: any, a: any, t: number): number
+	local W = self.W
+	local dx, dy = t % W - a.aim % W, t // W - a.aim // W
+	local d = math.sqrt(dx * dx + dy * dy)
+	if d < a.aim_d then
+		a.aim_d = d
+	end
+	return math.floor(math.min((d - a.aim_d) * SimAttacks.AIM_K, SimAttacks.AIM_MAX))
+end
+
 --- Queues target tile `t` (_add_neighbors' body for one neighbour): priority from the current
 --- ownership of its neighbours, added to the attack's border.
 local function _push(self: any, a: any, t: number)
@@ -238,6 +258,9 @@ local function _push(self: any, a: any, t: number)
 	end
 	local key = 4 * self.tick
 		+ (PRIORITY_BASE + self.rng:randi() % PRIORITY_RAND) * PRIORITY_F4[readu8(self.terr, t) * 5 + n]
+	if a.aim >= 0 then -- CAMBIO PROPIO
+		key += _aim_delay(self, a, t)
+	end
 	local rsize = a.rsize
 	if rsize > 0 and key >= a.qmin and key <= a.qhi then
 		-- (hot path of _enqueue: inside the ring's current key range)
@@ -502,7 +525,12 @@ function SimAttacks.install(C: any)
 			end
 		end
 		local a = self:attack_between(attacker, target)
+		local aim = self._order_aim or -1 -- CAMBIO PROPIO (Sim._apply_intent)
 		if a ~= nil then
+			if aim >= 0 then
+				a.aim, a.aim_d = aim, math.huge
+				self:_aim_from(a)
+			end
 			if bh >= 0 then
 				-- A boat landing joins the running attack with its beachhead's neighbours (one attack
 				-- per attacker and target).
@@ -535,6 +563,10 @@ function SimAttacks.install(C: any)
 		a.troops = troops
 		a.started_tick = self.tick
 		a.counter = counter
+		if aim >= 0 then
+			a.aim = aim
+			self:_aim_from(a)
+		end
 		if bh >= 0 then
 			_add_neighbors(self, a, bh)
 			a.last_tile = bh
@@ -581,6 +613,20 @@ function SimAttacks.install(C: any)
 			self:_on_attack_started(a)
 		end
 		return a
+	end
+
+	--- CAMBIO PROPIO: lo mas cerca de la casilla elegida que esta hoy la frontera con el atacado.
+	function C._aim_from(self: any, a: any)
+		local W, bnext = self.W, self.bnext
+		local ax, ay = a.aim % W, a.aim // W
+		local best = math.huge
+		local b = self.bhead[a.attacker]
+		while b ~= -1 do
+			local dx, dy = b % W - ax, b // W - ay
+			best = math.min(best, dx * dx + dy * dy)
+			b = readi32(bnext, b * 4)
+		end
+		a.aim_d = math.sqrt(best)
 	end
 
 	--- Some queued tile of `a` (the anchor shown before the first conquest), or -1.
@@ -772,6 +818,9 @@ function SimAttacks.install(C: any)
 		local trait_l = 1.0
 		local trait_s = 1.0
 		local mag_k = 1.0
+		-- CAMBIO PROPIO (Core/SimUpgrades): las mejoras del que ataca y del que defiende
+		local ups = self.up ~= nil
+		local explore = if ups and neutral then self.up_explore[at] or 1.0 else 1.0
 		if not neutral then
 			local att_of = o_tiles[at] * K_AREA
 			local def_of = math.max(o_tiles[tg] * K_AREA, 1.0)
@@ -786,6 +835,14 @@ function SimAttacks.install(C: any)
 			end
 			if o_kind[tg] == Defs.KIND_TRIBE and o_kind[at] ~= Defs.KIND_TRIBE then
 				mag_k = Rules.BOT_DEFENDER_LOSS_MULT
+			end
+			if self.coalition == tg and o_kind[at] ~= Defs.KIND_TRIBE then -- (Core/SimCoalition)
+				trait_l *= SimCoalition.LOSS
+				trait_s *= SimCoalition.TIME
+			end
+			if ups then
+				trait_l *= (self.up_loss[at] or 1.0) * (self.up_guard[tg] or 1.0)
+				trait_s /= self.up_speed[at] or 1.0
 			end
 		end
 		local owner = self.owner
@@ -808,7 +865,8 @@ function SimAttacks.install(C: any)
 				return
 			end
 			local t = a.head
-			if t >= 0 and (readi32(owner, t * 4) ~= tg or not touches(self, t, at)) then
+			-- (CAMBIO PROPIO: `land` en 0, la tormenta se la comio con el ataque encima)
+			if t >= 0 and (readi32(owner, t * 4) ~= tg or readu8(land, t) == 0 or not touches(self, t, at)) then
 				a.head = -1
 				a.chew = 0.0
 				t = -1
@@ -854,7 +912,7 @@ function SimAttacks.install(C: any)
 				elseif v > Rules.TERRA_NULLIUS_MAX_COST then
 					v = Rules.TERRA_NULLIUS_MAX_COST
 				end
-				tf = v / (border1 * 2.0)
+				tf = v / (border1 * 2.0 * explore)
 			else
 				local dtroops = o_troops[tg]
 				dloss = dtroops / math.max(o_tiles[tg] * K_AREA, 1.0)

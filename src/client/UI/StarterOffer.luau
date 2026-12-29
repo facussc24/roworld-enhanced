@@ -50,7 +50,7 @@ local RED_DARK = Color3.fromRGB(150, 16, 34)
 local INK = Color3.fromRGB(52, 28, 2)
 local WHITE = Color3.new(1, 1, 1)
 local MUTED = Color3.fromRGB(168, 182, 214)
-local NIGHT = Color3.fromRGB(8, 12, 26)
+local NIGHT = Color3.fromRGB(20, 13, 15)
 local ROBUX = "rbxasset://textures/ui/common/robux@3x.png"
 local FONT_H = Font.fromId(UITheme.FONT_ID, Enum.FontWeight.Heavy)
 local FONT_B = Font.fromId(UITheme.FONT_ID, Enum.FontWeight.Bold)
@@ -149,7 +149,7 @@ function StarterOffer._build(self)
 		Name = "Dim",
 		Text = "",
 		AutoButtonColor = false,
-		BackgroundColor3 = Color3.fromRGB(2, 4, 12),
+		BackgroundColor3 = Color3.fromRGB(8, 5, 6),
 		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
@@ -164,7 +164,7 @@ function StarterOffer._build(self)
 		Name = "StarterWindow",
 		Active = true, -- (a press on the window doesn't reach the dim)
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Color3.fromRGB(16, 22, 44),
+		BackgroundColor3 = Color3.fromRGB(35, 24, 27),
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(D.X, D.Y),
 		ZIndex = 61,

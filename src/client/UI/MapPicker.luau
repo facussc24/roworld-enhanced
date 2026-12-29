@@ -10,6 +10,7 @@ local UITheme = require("./UITheme")
 local W = require("./Widgets")
 local GlassPanel = require("./GlassPanel")
 local UICtx = require("./UICtx")
+local UIMaps = require("./UIMaps") -- CAMBIO PROPIO
 local Signal = UITheme.core("Signal")
 
 local MapPicker = W.class(W.Control)
@@ -17,6 +18,7 @@ local MapPicker = W.class(W.Control)
 --- Tabs: { label, predicate on the categories set }.
 MapPicker.TABS = {
 	{ "Featured", { featured = true } },
+	{ "Invented", { invented = true } }, -- CAMBIO PROPIO (armador/mapas.js)
 	{ "World", { world = true, continental = true } },
 	{ "Europe", { europe = true } },
 	{ "Asia", { asia = true } },
@@ -41,7 +43,7 @@ function MapPicker.new(c: any)
 	self:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self:set_mouse_filter(W.MOUSE_STOP)
 	self:set_visible(false)
-	self._dim = W.ColorRect.new(UITheme.rgba(0.01, 0.015, 0.05, 0.6))
+	self._dim = W.ColorRect.new(UITheme.rgba(0.032, 0.022, 0.025, 0.6))
 	self._dim:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self._dim.gui_input:Connect(function(e)
 		-- (a press on the window's own ground reaches the dim too: only one outside it closes)
@@ -51,7 +53,7 @@ function MapPicker.new(c: any)
 	end)
 	self:add_child(self._dim)
 	self._panel = GlassPanel.new(22.0, 20.0, 18, true, 34)
-	self._panel:set_tint(UITheme.rgba(0.045, 0.065, 0.13, 0.95))
+	self._panel:set_tint(UITheme.rgba(0.102, 0.069, 0.080, 0.95))
 	self:add_child(self._panel)
 	local v = UITheme.vbox(12)
 	self._panel:add_child(v)
@@ -170,7 +172,7 @@ function MapPicker._card(self, e: any, order: number): TextButton
 	local img = Instance.new("ImageLabel")
 	img.Name = "Thumb"
 	img.BackgroundTransparency = 1
-	img.Image = e.thumb or ""
+	UIMaps.paint(img, e)
 	img.ScaleType = Enum.ScaleType.Fit
 	img.Position = UDim2.fromOffset(math.floor(8 * s), math.floor(8 * s))
 	img.Size = UDim2.new(1, -math.floor(16 * s), 1, -math.floor(46 * s))

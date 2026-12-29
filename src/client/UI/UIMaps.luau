@@ -99,4 +99,46 @@ function UIMaps.valid(id: string?): string
 	return if first then first.id else UIMaps.DEFAULT_ID
 end
 
+--- CAMBIO PROPIO (2026-12-28): la miniatura del mapa `e` en `img`. Se dibuja con nuestros
+--- colores (Data/OwnMapThumbs), una sola vez por mapa; sin dibujo, la imagen subida.
+local drawn: { [string]: any } = {}
+local TINTS = { ["0"] = { 22, 59, 76 }, ["1"] = { 236, 231, 208 }, ["2"] = { 226, 180, 112 }, ["3"] = { 180, 192, 214 } }
+function UIMaps.paint(img: ImageLabel, e: any)
+	if e == nil then
+		img.Image = ""
+		return
+	end
+	if drawn[e.id] == nil then
+		drawn[e.id] = false
+		local root = RS:FindFirstChild("Airfront")
+		local all = find(root and root:FindFirstChild("Data"), "OwnMapThumbs")
+		local rows = if type(all) == "table" then all[e.id] else nil
+		if rows ~= nil then
+			local w, h = #rows[1], #rows
+			local ok, made = pcall(function()
+				local ei = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(w, h) })
+				local px = buffer.create(w * h * 4)
+				for y = 1, h do
+					for x = 1, w do
+						local c = TINTS[string.sub(rows[y], x, x)]
+						local k = ((y - 1) * w + x - 1) * 4
+						buffer.writeu8(px, k, c[1])
+						buffer.writeu8(px, k + 1, c[2])
+						buffer.writeu8(px, k + 2, c[3])
+						buffer.writeu8(px, k + 3, 255)
+					end
+				end
+				ei:WritePixelsBuffer(Vector2.zero, Vector2.new(w, h), px)
+				return ei
+			end)
+			drawn[e.id] = if ok then made else false
+		end
+	end
+	if drawn[e.id] then
+		img.ImageContent = Content.fromObject(drawn[e.id])
+	else
+		img.Image = e.thumb or ""
+	end
+end
+
 return UIMaps

@@ -20,8 +20,11 @@
 
 local Defs = require("./Defs")
 local Rules = require("./Rules")
+local SimZone = require("./SimZone")
 local SimAIEconomy = require("./SimAIEconomy")
 local Coop = require("../Net/Coop")
+local SimRegions = require("./SimRegions") -- CAMBIO PROPIO
+local SimCoalition = require("./SimCoalition")
 
 local readu8 = buffer.readu8
 local readu16 = buffer.readu16
@@ -510,6 +513,7 @@ function SimAI:_consider_war(sim, id: number, fill: number, age: number): boolea
 		if
 			pk == KIND_HUMAN
 			and not at_war
+			and not (SimZone.hunted(sim, p) and not sim:shielded(p)) -- CAMBIO PROPIO (SimZone)
 			and (not self:_may_attack_human(sim, id, p, age) or sim.rng:randf() < HUMAN_SKIP[hd])
 		then
 			continue
@@ -536,6 +540,11 @@ function SimAI:_consider_war(sim, id: number, fill: number, age: number): boolea
 			s *= 1.5
 		end
 		s *= self.aggression[id] * (0.8 + 0.2 * math.min(sc_count[p] / (20.0 * L), 1.0))
+		s *= SimZone.pull(sim, p) -- CAMBIO PROPIO (SimZone)
+		s *= SimRegions.pull(sim, id, p) -- CAMBIO PROPIO (SimRegions)
+		if p == sim.coalition then -- CAMBIO PROPIO
+			s *= SimCoalition.PULL
+		end
 		if s > best_s then
 			best_s = s
 			best = p
@@ -599,6 +608,9 @@ function SimAI:_may_attack_human(sim, id: number, h: number, age: number): boole
 		-- (a late joiner's spawn shield: the AI's grace counts from the start of play)
 		return false
 	end
+	if SimZone.hunted(sim, h) then -- CAMBIO PROPIO (SimZone)
+		return true
+	end
 	local d = sim:human_difficulty(id)
 	local grace = Rules.human_grace_ticks(d) + self.grace_jitter[id]
 	if sim:is_novice_bot(id) then
@@ -654,8 +666,12 @@ function SimAI:_consider_boat(sim, id: number, age: number)
 	local tile_troops = 60.0 * sim.R.LEGACY_AREA
 	local best = -1
 	local best_s = 0.0
-	for _ = 1, 48 do
-		local c = readi32(ct, (sim.rng:randi() % nct) * 4)
+	-- CAMBIO PROPIO (SimZone): con la zona abierta, parte de las miradas van a su costa
+	local zone_coast = if sim.zone ~= nil and sim.zone.open and #sim.zone.coast > 0 then sim.zone.coast else nil
+	for look = 1, 48 do
+		local c = if zone_coast ~= nil and look <= 12
+			then zone_coast[sim.rng:randi() % #zone_coast + 1]
+			else readi32(ct, (sim.rng:randi() % nct) * 4)
 		if readu16(cb, c * 2) ~= water_body or readu8(land, c) == 0 or bit32.band(readu8(flags, c), 1) ~= 0 then
 			continue
 		end

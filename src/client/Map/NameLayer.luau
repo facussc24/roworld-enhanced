@@ -39,8 +39,9 @@ NameLayer.LERP_SPEED = 10.0
 --- A name whose line is shorter than this share of the view width hides (CULL_MIN_PX px at least).
 NameLayer.CULL_VW = 0.004
 NameLayer.CULL_MIN_PX = 6.0
-NameLayer.SHADE_NATION = 0.3
-NameLayer.SHADE_BOT = 0.4
+NameLayer.OWN_COLOR = Color3.fromRGB(255, 224, 138)
+NameLayer.TRIBE_COLOR = Color3.fromRGB(226, 224, 218)
+NameLayer.OUTLINE = Color3.fromRGB(12, 18, 28)
 NameLayer.OUTLINE_K = 0.085 -- outline px per text px
 NameLayer.REPLACE_TICKS = 30
 NameLayer.SPAWN_DIAMETER = 8 -- full-size tiles
@@ -518,15 +519,6 @@ function NameLayer._plate(self: any, id: number): Plate
 	return p
 end
 
-local function shade_of(kind: number): number
-	if kind == Defs.KIND_NATION then
-		return NameLayer.SHADE_NATION
-	elseif kind == Defs.KIND_TRIBE then
-		return NameLayer.SHADE_BOT
-	end
-	return 0.0
-end
-
 --- The crown goes to the alive owner (any kind) with the most tiles; ties to the lower id.
 function NameLayer.crown_of(st: any): number
 	local best, bt = 0, 0
@@ -613,11 +605,14 @@ function NameLayer.tick(self: any, dt: number)
 			p.text = text
 			p.name.Text = text
 			p.size_dirty = 3
-			local shade = shade_of(o.kind)
-			local c = Color3.new(shade, shade, shade)
+			-- CAMBIO PROPIO (V2): letra clara con borde oscuro del color del pais (en RoWorld es al reves:
+			-- gris oscuro con borde de color). La tuya, dorada
+			local c = if id == st.local_owner then NameLayer.OWN_COLOR
+				elseif o.kind == Defs.KIND_TRIBE then NameLayer.TRIBE_COLOR
+				else Color3.new(1, 1, 1)
 			p.name.TextColor3 = c
 			p.troops.TextColor3 = c
-			local col = st:owner_color(id)
+			local col = st:owner_color(id):Lerp(NameLayer.OUTLINE, 0.72)
 			p.name_stroke.Color = col
 			p.troop_stroke.Color = col
 		end

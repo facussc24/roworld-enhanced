@@ -94,9 +94,7 @@ end
 
 --- The shop has something to sell here: a flag whose product exists (Studio: always).
 function FlagShop.on_sale(): boolean
-	if IS_ROBLOX and game:GetService("RunService"):IsStudio() then
-		return #Shop.flags() > 0
-	end
+	-- (CAMBIO PROPIO: en Studio tampoco: sus banderas y productos eran de RoWorld)
 	for _, f in Shop.flags() do
 		local p = Products["shop_" .. f.key]
 		if p ~= nil and p.id ~= 0 then
@@ -124,7 +122,7 @@ function FlagShop.new(c: any)
 	self:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self:set_mouse_filter(W.MOUSE_STOP)
 	self:set_visible(false)
-	self._dim = W.ColorRect.new(UITheme.rgba(0.01, 0.015, 0.05, 0.78))
+	self._dim = W.ColorRect.new(UITheme.rgba(0.032, 0.022, 0.025, 0.78))
 	self._dim:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self._dim.gui_input:Connect(function(e)
 		-- (a press on the window's own ground reaches the dim too: only one outside it closes)
@@ -134,7 +132,7 @@ function FlagShop.new(c: any)
 	end)
 	self:add_child(self._dim)
 	self._panel = GlassPanel.new(22.0, 18.0, 18, true, 34)
-	self._panel:set_tint(UITheme.rgba(0.045, 0.065, 0.13, 0.96))
+	self._panel:set_tint(UITheme.rgba(0.102, 0.069, 0.080, 0.96))
 	self:add_child(self._panel)
 	local v = UITheme.vbox(10)
 	self._v = v
@@ -462,7 +460,7 @@ function FlagShop._bundle(self, order: number, sid: string)
 	}, row)
 	new("UICorner", { CornerRadius = UDim.new(0, px(10)) }, box)
 	new("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(120, 52, 10), Color3.fromRGB(40, 18, 60)),
+		Color = ColorSequence.new(Color3.fromRGB(120, 52, 10), Color3.fromRGB(50, 34, 39)),
 		Rotation = 0,
 	}, box)
 	local stroke =
@@ -579,7 +577,7 @@ function FlagShop._card(self, parent: Instance, key: string, pos: Vector2, size:
 		Thickness = if wearing or hero then 2 else 1,
 	}, card)
 	new("UIGradient", {
-		Color = ColorSequence.new(rc:Lerp(Color3.new(0, 0, 0), 0.55), Color3.fromRGB(14, 18, 34)),
+		Color = ColorSequence.new(rc:Lerp(Color3.new(0, 0, 0), 0.55), Color3.fromRGB(28, 19, 22)),
 		Rotation = 90,
 	}, card)
 	local fw = cs.X - 16
@@ -640,7 +638,7 @@ function FlagShop._card(self, parent: Instance, key: string, pos: Vector2, size:
 		Name = "Buy",
 		AutoButtonColor = false,
 		Text = "",
-		BackgroundColor3 = if owned then Color3.fromRGB(46, 54, 80) else Color3.fromRGB(46, 160, 92),
+		BackgroundColor3 = if owned then Color3.fromRGB(77, 52, 60) else Color3.fromRGB(46, 160, 92),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -px(8)),
 		Size = UDim2.fromOffset(px(cs.X - 16), px(bh)),
@@ -701,7 +699,7 @@ function FlagShop._card(self, parent: Instance, key: string, pos: Vector2, size:
 		btn.BackgroundColor3 = if owned then Color3.fromRGB(60, 70, 102) else Color3.fromRGB(58, 186, 110)
 	end)
 	btn.MouseLeave:Connect(function()
-		btn.BackgroundColor3 = if owned then Color3.fromRGB(46, 54, 80) else Color3.fromRGB(46, 160, 92)
+		btn.BackgroundColor3 = if owned then Color3.fromRGB(77, 52, 60) else Color3.fromRGB(46, 160, 92)
 	end)
 	btn.Activated:Connect(function()
 		self:_pressed(key)

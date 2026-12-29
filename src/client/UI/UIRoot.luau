@@ -43,6 +43,13 @@ local RadialMenu = require("./RadialMenu")
 local HoldRing = require("./HoldRing")
 local Tutorial = require("./Tutorial")
 local TutorialData = UICtx.data("Tutorial")
+local GameModes = UICtx.data("GameModes") -- CAMBIO PROPIO
+local EarlyGoals = require("./EarlyGoals")
+local ZoneStatus = require("./ZoneStatus") -- CAMBIO PROPIO
+local Headline = require("./Headline") -- CAMBIO PROPIO (V2)
+local RegionCard = require("./RegionCard")
+local UpgradePicker = require("./UpgradePicker")
+local Paint = require("./Paint")
 local StarterData = UICtx.data("Starter")
 local TargetCard = require("./TargetCard")
 local UnitCard = require("./UnitCard")
@@ -415,7 +422,6 @@ function UIRoot._on_settings_loaded(self)
 	for i, ch in ipairs(self.title._chips) do
 		ch:set_pressed_no_signal(i - 1 == self.title.difficulty)
 	end
-	self.title:_refresh_diff()
 	-- the saved solo map arrives with the settings: Play Solo uses it, so the title must show it
 	self.title:set_map_name(UIMaps.name_of(UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID))))
 	ctx:world_call("set_labels_visible", { self.labels_on and self._screen ~= "title" and self._screen ~= "" })
@@ -922,12 +928,17 @@ function UIRoot._build(self)
 			bar._place_chip,
 			alert.panel,
 			spawn.panel,
+			self.early_goals and self.early_goals._card,
 		}) do
 			if c ~= nil and c:is_visible_in_tree() then
 				table.insert(out, c:get_global_rect())
 			end
 		end
 		table.insert(out, self.feed:stack_rect())
+		local cards = self.upgrades:rect() -- CAMBIO PROPIO
+		if cards ~= nil then
+			table.insert(out, cards)
+		end
 		return out
 	end
 	coach.keepout = function()
@@ -939,6 +950,29 @@ function UIRoot._build(self)
 	end
 	hud:add_child(coach)
 	hud:add_child(tutorial)
+	-- CAMBIO PROPIO (2026-12-28): metas cortas despues del tutorial (UI/EarlyGoals, Data/EarlyGoals)
+	local zone_status = ZoneStatus.new(ctx, self)
+	zone_status.name = "ZoneStatus"
+	self.zone_status = zone_status
+	local goals = EarlyGoals.new(ctx, self)
+	goals.name = "EarlyGoals"
+	self.early_goals = goals
+	goals.reached:Connect(function(n: number)
+		local s = ctx.session
+		if s ~= nil and type(s.report) == "function" then
+			s:report("early_goal", n)
+		end
+	end)
+	hud:add_child(zone_status)
+	hud:add_child(goals)
+	-- CAMBIO PROPIO (2026-12-29, V2): regiones, mejoras a elegir y titulares
+	self.headline = Headline.new(ctx)
+	self.recorder = require("./Recorder").new()
+	self.region_card = RegionCard.new(ctx, self, self.headline)
+	self.upgrades = UpgradePicker.new(ctx, self)
+	hud:add_child(self:_host(self.region_card.canvas, "Regions"))
+	hud:add_child(self:_host(self.upgrades.canvas, "Upgrades"))
+	hud:add_child(self:_host(self.headline.canvas, "Headline"))
 	self.float_layer = self:_layer("Floats")
 	root:add_child(self.float_layer)
 	-- touch: the ring closing in around a finger held for the menu
@@ -1017,6 +1051,7 @@ function UIRoot._build(self)
 	local over = GameOver.new(ctx)
 	over.name = "GameOver"
 	self.over = over
+	over.recorder = self.recorder -- CAMBIO PROPIO (V2): UI/Recap
 	over.play_again:Connect(function()
 		over:close()
 		self:_restart_solo(
@@ -1632,7 +1667,11 @@ function UIRoot._on_play_solo(self, difficulty: number)
 	self._solo_msec = UICtx.msec()
 	ctx:set_setting("difficulty", difficulty)
 	ctx:sfx("click")
-	ctx:session_call("start_solo", { difficulty, UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)) })
+	ctx:session_call("start_solo", {
+		difficulty,
+		UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)),
+		{ zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone },
+	})
 end
 
 --- A fresh solo match from inside one: the results screen's "Play again", the game menu's "Restart
@@ -1657,7 +1696,11 @@ function UIRoot._restart_solo(self, difficulty: number)
 	ctx:set_setting("difficulty", difficulty)
 	ctx:sfx("click")
 	self._restart_pending = true
-	ctx:session_call("start_solo", { difficulty, UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)) })
+	ctx:session_call("start_solo", {
+		difficulty,
+		UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)),
+		{ zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone },
+	})
 	self:_update_pause()
 end
 
@@ -1696,6 +1739,9 @@ function UIRoot._bind_state(self, s: any)
 	ctx.state_mode = sm or ctx:mode()
 	W.guard("Telemetry.bind", self.telemetry.bind, self.telemetry, s)
 	self:_reset_match()
+	-- CAMBIO PROPIO (V2): si el servidor manda el estado de nuevo a mitad de partida, lo grabado sigue
+	local again = ctx.session ~= nil and ctx.session.state_is_resync == true
+	self.recorder:bind(if ctx.state_mode ~= UICtx.MODE_TITLE then s else nil, again)
 	-- a new match: the Attack bar starts at its default and the leaderboard closed (not the state a
 	-- resync hands over mid-match)
 	if not (ctx.session ~= nil and ctx.session.state_is_resync == true) then
@@ -1739,6 +1785,27 @@ function UIRoot._bind_state(self, s: any)
 			bar:refresh()
 		end
 		self.board:mark_dirty()
+	end)
+	-- CAMBIO PROPIO (V2)
+	c("region_changed", function(n, holder, before)
+		self.region_card:on_changed(n, holder, before)
+	end)
+	c("coalition_changed", function(id, before)
+		self.region_card:on_coalition(id, before)
+	end)
+	c("upgraded", function(id, i)
+		if id == ctx:me() and ctx:alive_player() then
+			local u = UICtx.data("Upgrades").LIST[i]
+			local what = if u.gold ~= nil then string.format("+%d gold every second", u.gold * (ctx.state.gold_mult or 1)) else u.text
+			self.headline:show(string.upper(u.name), what, Paint.UPGRADE[u.key])
+			bar:refresh_buttons()
+		end
+	end)
+	c("conquest", function(by, victim, gold)
+		local o = ctx.state:get_owner(victim)
+		if by == ctx:me() and by ~= 0 and o ~= nil and o.kind ~= Defs.KIND_TRIBE then
+			self.headline:show(string.upper(o.name) .. " CONQUERED", "+" .. UITheme.fmt_num(gold) .. " gold", Paint.TEAL)
+		end
 	end)
 	c("owner_eliminated", function(id, killer)
 		adv:on_owner_eliminated(id, killer)
@@ -1890,6 +1957,8 @@ end
 function UIRoot._reset_match(self)
 	local ctx = self.ctx
 	self.feed:clear()
+	self.headline:clear() -- CAMBIO PROPIO (V2)
+	self.upgrades:reset()
 	self.target_card:hide_card()
 	self.coach:clear()
 	self.advisor:reset()
@@ -2340,6 +2409,7 @@ function UIRoot._layout(self)
 	)
 	self.coach:apply_layout()
 	self.tutorial:apply_layout()
+	self.early_goals:apply_layout()
 	-- the territory notice sits top-left under the top bar, below panels reaching that corner
 	self.globe_notice:apply_layout({ self.top.panel, self.spawn.panel, self.title._head })
 	local bar_top = if bar.visible then bar:top_edge() else vp.Y - ctx.insets.w
@@ -2489,6 +2559,11 @@ function UIRoot._process(self, delta: number)
 		local e = comps[i]
 		guard(e[2], call_update, e[1], delta)
 	end
+	-- CAMBIO PROPIO (V2)
+	guard("Recorder.step", self.recorder.step, self.recorder)
+	guard("Headline.step", self.headline.step, self.headline, delta)
+	guard("RegionCard.step", self.region_card.step, self.region_card, delta)
+	guard("UpgradePicker.step", self.upgrades.step, self.upgrades, delta)
 	self._poll += delta
 	if self._poll >= 0.5 then
 		self._poll = 0.0
@@ -2508,7 +2583,8 @@ function UIRoot._process(self, delta: number)
 	end
 	-- Tips step aside while the player is placing something or using the radial menu.
 	local coach = self.coach
-	local target = if self.radial.is_open or self.interact.aim_kind ~= "" then 0.0 else 1.0
+	-- (CAMBIO PROPIO: y mientras hay un titular, que va en el mismo lugar)
+	local target = if self.radial.is_open or self.interact.aim_kind ~= "" or self.headline._card ~= nil then 0.0 else 1.0
 	local a = Defs.move_toward(coach.modulate_a, target, delta * 6.0)
 	if a ~= coach.modulate_a then
 		coach:set_modulate_a(a)

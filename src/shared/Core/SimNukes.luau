@@ -148,7 +148,8 @@ function SimNukes.install(C)
 		end
 		-- Team games: no atom or hydrogen bomb with a teammate's
 		-- structure inside its outer radius
-		if self.team_mode and (kind == N_ATOM or kind == N_HYDROGEN) then
+		-- CAMBIO PROPIO (2026-12-28), arreglo: la Mega y la Scattershot si rompian edificios de companieros
+		if self.team_mode and (kind == N_ATOM or kind == N_HYDROGEN or kind == Defs.N_MEGA or kind == N_SCATTER) then
 			local _, outer = self.R.nuke_radii(kind)
 			local r = math.ceil(outer)
 			local o2 = outer * outer
@@ -407,7 +408,8 @@ function SimNukes.install(C)
 			if n2.sam_sid ~= 0 or self:ready_missiles(s2, Rules.SAM_COOLDOWN_TICKS) <= 0 then
 				continue
 			end
-			table.insert(s2.shots, tick)
+			-- CAMBIO PROPIO (2026-12-28), arreglo: guardaba `tick`, y la recarga rapida comprada no aceleraba los antimisiles
+			table.insert(s2.shots, self:shot_stamp(s2))
 			self:ev({ Ev.STRUCT_SHOTS, s2.sid, table.clone(s2.shots) })
 			local k = n2.plan_k[s2.sid]
 			local t = n2.traj[k + 1]
@@ -647,6 +649,9 @@ function SimNukes.install(C)
 				writeu8(flags, t, f)
 				table.insert(d_flags, t * 256 + f)
 				self.fallout_count += 1
+			end
+			if self.sinks then -- CAMBIO PROPIO: hundida para siempre (nadie la vuelve a tomar)
+				writeu8(self.land, t, 0)
 			end
 		end
 		local o_killer = self.o_killer

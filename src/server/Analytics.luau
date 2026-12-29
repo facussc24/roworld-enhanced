@@ -599,6 +599,18 @@ function Analytics.report(player: any, kind: any, a: any, b: any, c: any)
 		end
 		m.tutorial[step] = true
 		call(deps.funnel, player, "Tutorial", m.key, step, names[step], { m.mode, m.exp })
+	elseif kind == "early_goal" then
+		-- CAMBIO PROPIO (2026-12-28): (client) una meta corta cumplida (Data/EarlyGoals), cada una una vez por partida
+		local n = tonumber(a)
+		if m == nil or n == nil or n % 1 ~= 0 or n < 1 or n > 5 then
+			return
+		end
+		m.early_goals = m.early_goals or {}
+		if m.early_goals[n] then
+			return
+		end
+		m.early_goals[n] = true
+		custom(player, "Early Goal", n, m, "Goal " .. n)
 	elseif kind == "tutorial_skip" then
 		-- (client) Skip was pressed; detail: the step it was on
 		local names = deps.tutorial_steps or {}

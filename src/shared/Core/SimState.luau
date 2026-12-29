@@ -197,6 +197,10 @@ local function set_owner(self: any, t: number, nw: number)
 	writei32(owner, t * 4, nw)
 	local d_tiles = self.d_tiles
 	d_tiles[#d_tiles + 1] = t * 1024 + nw
+	local rg = self.regions -- CAMBIO PROPIO (Core/SimRegions)
+	if rg ~= nil then
+		rg:move(t, old, nw)
+	end
 	local is_coast = readu8(self.coast, t) == 1
 	local W = self.W
 	local tx = t % W
@@ -1134,8 +1138,12 @@ function SimState.install(C: any)
 	--- `tile`: where it was earned (a bonus event: the "+ 25K" that
 	--- rises there on the earner's map). Only a person gets the event: nobody watches an AI's.
 	function C.add_bonus_gold(self: any, id: number, amount: number, tile: number?)
+		amount *= self.gold_mult or 1 -- CAMBIO PROPIO (modo de oro doble)
 		if id <= 0 or self.o_alive[id] == 0 then
 			return
+		end
+		if self.up ~= nil and self.up_trade[id] ~= nil then
+			amount *= self.up_trade[id]
 		end
 		self.o_gold[id] += amount
 		self.o_bonus_acc[id] += amount

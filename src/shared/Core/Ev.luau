@@ -45,7 +45,15 @@ Ev.REINFORCE = 33 -- id, troops, ready_tick  (Reinforcements arrived; the next c
 Ev.BONUS = 34 -- owner, tile, gold  (gold `owner` earned at `tile`, a train's
 --   stop at a station. Only for a person, and sent to that person alone)
 
+--- CAMBIO PROPIO (2026-12-28)
+Ev.ZONE = 35 -- holder (0: nadie), ticks sostenidos  (la zona central, Core/SimZone; una vez por segundo)
+Ev.REGION = 36 -- region (Data/Regions), nacion que la domina (0: nadie)  (Core/SimRegions)
+Ev.SPECIAL = 37 -- nacion, tipo (Data/Specials.ORDER), sid (0: ya no tiene)
+
 --- Number of event ids (ids are 0..COUNT-1).
-Ev.COUNT = 35
+Ev.UPGRADE = 38 -- nacion, mejora (Data/Upgrades.LIST)  (Core/SimUpgrades)
+Ev.OFFER = 39 -- nacion, ronda, y las tres mejoras para elegir (solo a esa persona)
+Ev.COALITION = 40 -- nacion contra la que es la coalicion (0: ya no hay)  (Core/SimCoalition)
+Ev.COUNT = 41
 
 return Ev

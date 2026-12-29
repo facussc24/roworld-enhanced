@@ -5,6 +5,7 @@
 -- (The GDScript's unused private helpers _site_ok / _nearest_own / _neighbours4 are left out.)
 
 local UICtx = require("./UICtx") :: any
+local Specials = UICtx.data("Specials") :: any -- CAMBIO PROPIO
 local Defs = UICtx.core("Defs")
 
 local _Rules: any = nil
@@ -88,7 +89,7 @@ UIRules.SHORT = {
 UIRules.BLURBS = {
 	city = "Raises your troop cap by {city}. Joins the road network.",
 	port = "Coastal. Sends trade ships for gold and builds warships.",
-	factory = "Road hub. Trucks pay gold at every stop they pass.",
+	factory = "Road hub. Trucks pay gold at every city and port they pass.",
 	defense = "Land within {def_r} tiles costs attackers {def_mag}x the troops and {def_cost}x the time.",
 	sam = "Shoots down bombs aimed within {sam_r} tiles. MIRV warheads can't be stopped.",
 	silo = "Required to launch nuclear weapons.",
@@ -691,8 +692,10 @@ function UIRules.bulk_cost(self: any, kind: string, amount: number): number
 	end
 	local count = if self.ctx.state then R.cost_count_of(self.ctx.state, self.ctx:me(), kind) else 0
 	local total = 0
+	local st = self.ctx.state -- CAMBIO PROPIO: la mejora "Engineers"
+	local k = if st ~= nil and st.up_cost ~= nil and kind ~= "warship" then st.up_cost[self.ctx:me()] or 1 else 1
 	for i = 0, amount - 1 do
-		total += R.build_cost(kind, count + i)
+		total += R.with_discount(R.build_cost(kind, count + i), k)
 	end
 	return total
 end
@@ -822,6 +825,14 @@ function UIRules.resolve_placement(self: any, kind: string, tile: number): { [st
 		out.upgrade = true
 		out.sid = sid
 		out.level = s.structures[sid].level + 1
+		-- CAMBIO PROPIO (Data/Specials): en que se convierte
+		if s.specials and out.level == Specials.LEVEL then
+			local st = s.structures[sid]
+			local sp = Specials.kind(UICtx.core("Defs"), st.kind, buffer.readu8(s.map.terrain, st.tile))
+			-- (solo si todavia no tiene una de ese tipo)
+			local have = s.specials[ctx:me()] or {}
+			out.special = if sp ~= nil and have[table.find(Specials.ORDER, sp)] == nil then Specials.INFO[sp] else nil
+		end
 	end
 	if code == "gold" then
 		out.ok = false

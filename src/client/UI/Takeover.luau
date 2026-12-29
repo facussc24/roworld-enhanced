@@ -224,6 +224,17 @@ function Takeover.on_result(self, kind: string, ok: boolean, reason: string?)
 	-- a public match's server already made it and said so with OWNER_CHANGED)
 	local multi = self.ctx:mode() == UICtx.MODE_MULTI
 	local took = ok and (multi or (s ~= nil and s:take_over(p.target)))
+	if ok and not took and not multi and s ~= nil then
+		-- CAMBIO PROPIO (2026-12-29), arreglo: esa nacion cayo mientras se cobraba y la compra se perdia. Se
+		-- toma la nacion viva mas grande
+		local best, tiles = 0, 0
+		for id, o in self.ctx.state.owners do
+			if (tonumber(o.tiles) or 0) > tiles and s:can_take_over(id) then
+				best, tiles = id, o.tiles
+			end
+		end
+		took = best ~= 0 and s:take_over(best)
+	end
 	if ok and not took then
 		self:_notice("That nation has fallen, so the takeover couldn't happen.", 1)
 	elseif not ok and reason == "gone" then

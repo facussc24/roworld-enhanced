@@ -690,7 +690,9 @@ function UIInteract._send_build(self: any, kind: string, tile: number, pl: { [st
 	local title = UIRules.TITLES[kind]
 	if pl.upgrade then
 		self:_float(
-			string.format("%s upgraded to Lv %d  ·  %s gold", title, tonumber(pl.level) or 2, T().fmt_cost(av.cost)),
+			if pl.special ~= nil
+				then string.format("%s built  ·  %s gold", pl.special.name, T().fmt_cost(av.cost))
+				else string.format("%s upgraded to Lv %d  ·  %s gold", title, tonumber(pl.level) or 2, T().fmt_cost(av.cost)),
 			kind,
 			T().GOLD,
 			pos
@@ -1379,7 +1381,9 @@ function UIInteract._aim_spec(self: any, tile: number): { [string]: any }
 	-- Your own structure under the cursor: the click upgrades it (same wording as the touch caption).
 	local upgrade = pl.ok and pl.upgrade == true and not nuke
 	if upgrade then
-		spec.title = string.format("Upgrade %s → Lv %d", title, tonumber(pl.level) or 2)
+		spec.title = if pl.special ~= nil
+			then string.format("Upgrade %s → %s", title, pl.special.name)
+			else string.format("Upgrade %s → Lv %d", title, tonumber(pl.level) or 2)
 	end
 	local rows = { { "Cost", Th.fmt_cost(av.cost) .. " gold", Th.GOLD } }
 	if nuke then

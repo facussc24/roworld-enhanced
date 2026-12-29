@@ -253,9 +253,9 @@ expect(Rules.troop_growth(Defs.KIND_HUMAN, 200000, 100000, 1) == -100000, "troop
 expect(Rules.NATION_GROWTH_MULT[0] == 0.9, "nation growth multipliers are exact doubles")
 expect(Rules.train_spawn_rate(1, 0) == math.floor(165 / Rules.train_saturation(0)), "train_spawn_rate")
 expect(Rules.trade_spawn_rate(0, 0) == math.floor(100 / Rules.trade_saturation(0)), "trade_spawn_rate")
-expect(near(Rules.trade_gold(0), 75000 / (1 + math.exp(9))), "trade_gold")
+expect(near(Rules.trade_gold(0), 0.5 * 75000 / (1 + math.exp(9))), "trade_gold")
 expect(
-	Rules.train_gold("self", 0) == 10000 and Rules.train_gold("ally", 12) == 20000 and Rules.train_gold("x", 40) == 5000,
+	Rules.train_gold("self", 0) == 12500 and Rules.train_gold("ally", 12) == 25000 and Rules.train_gold("x", 40) == 6250,
 	"train_gold"
 )
 expect(

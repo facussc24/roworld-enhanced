@@ -74,7 +74,7 @@ function PlaceConfirm._round_button(self, icon_name: string, primary: boolean)
 	b:set_min_size(Vector2.new(BTN, BTN))
 	local r = math.floor(BTN * 0.5)
 	local bg = UITheme.flat(
-		if primary then UITheme.AMBER else UITheme.rgba(0.08, 0.1, 0.16, 0.92),
+		if primary then UITheme.AMBER else UITheme.rgba(0.145, 0.097, 0.113, 0.92),
 		r,
 		if primary then UITheme.AMBER_LO else UITheme.LINE_2,
 		if not primary then 1 else 0,
@@ -86,7 +86,7 @@ function PlaceConfirm._round_button(self, icon_name: string, primary: boolean)
 		bg.border = UITheme.to_rgba(UITheme.AMBER_LO)
 	end
 	local hot = UITheme.dup(bg)
-	hot.bg = UITheme.to_rgba(if primary then UITheme.AMBER_HI else UITheme.rgba(0.14, 0.17, 0.25, 0.95))
+	hot.bg = UITheme.to_rgba(if primary then UITheme.AMBER_HI else UITheme.rgba(0.239, 0.161, 0.187, 0.95))
 	for _, st in ipairs({ "normal", "disabled" }) do
 		b:add_theme_stylebox_override(st, bg)
 	end

@@ -143,31 +143,33 @@ function UITheme.equal(a: any, b: any): boolean
 		and math.abs(UITheme.alpha(a) - UITheme.alpha(b)) < 1e-4
 end
 
--- --- colour tokens (same as ui_theme.gd) ------------------------------------------------------
-UITheme.GLASS = UITheme.rgba(0.051, 0.075, 0.149, 0.84) -- #0d1326 @ 84 %
-UITheme.GLASS_SOLID = UITheme.rgba(0.043, 0.062, 0.125, 0.96)
-UITheme.GLASS_RAISED = UITheme.rgba(0.1, 0.13, 0.24, 0.94)
+-- --- colour tokens. CAMBIO PROPIO (2026-12-28): paleta "Carta nocturna" de Conquistia. AMBER es el
+-- color de los botones principales (turquesa); conserva el nombre para no tocar todo el codigo.
+-- --- (same as ui_theme.gd) ------------------------------------------------------
+UITheme.GLASS = UITheme.rgba(0.165, 0.118, 0.141, 0.88)
+UITheme.GLASS_SOLID = UITheme.rgba(0.129, 0.090, 0.110, 0.97)
+UITheme.GLASS_RAISED = UITheme.rgba(0.231, 0.169, 0.200, 0.95)
 UITheme.LINE = UITheme.rgba(1.0, 1.0, 1.0, 0.1)
 UITheme.LINE_2 = UITheme.rgba(1.0, 1.0, 1.0, 0.18)
 UITheme.FILL = UITheme.rgba(1.0, 1.0, 1.0, 0.06)
 UITheme.FILL_2 = UITheme.rgba(1.0, 1.0, 1.0, 0.11)
-UITheme.TEXT = Color3.new(0.94, 0.955, 1.0)
-UITheme.TEXT_2 = Color3.new(0.68, 0.73, 0.86)
-UITheme.TEXT_3 = Color3.new(0.48, 0.53, 0.67)
-UITheme.AMBER = Color3.new(1.0, 0.71, 0.278) -- #ffb547 primary actions
-UITheme.AMBER_HI = Color3.new(1.0, 0.8, 0.47)
-UITheme.AMBER_LO = Color3.new(0.8, 0.49, 0.13)
-UITheme.CYAN = Color3.new(0.31, 0.82, 1.0) -- info
-UITheme.GREEN = Color3.new(0.37, 0.89, 0.6)
-UITheme.RED = Color3.new(1.0, 0.33, 0.39)
+UITheme.TEXT = Color3.fromRGB(251, 243, 228)
+UITheme.TEXT_2 = Color3.fromRGB(220, 203, 180)
+UITheme.TEXT_3 = Color3.fromRGB(188, 168, 147)
+UITheme.AMBER = Color3.fromRGB(63, 217, 194)
+UITheme.AMBER_HI = Color3.fromRGB(124, 235, 218)
+UITheme.AMBER_LO = Color3.fromRGB(31, 143, 128)
+UITheme.CYAN = Color3.fromRGB(199, 184, 255)
+UITheme.GREEN = Color3.fromRGB(110, 195, 255)
+UITheme.RED = Color3.fromRGB(255, 128, 102)
 --- the solid SurrenderButton's fill, hover and lip
-UITheme.SURRENDER_RED = Color3.fromRGB(222, 48, 60)
-UITheme.SURRENDER_RED_HI = Color3.fromRGB(240, 72, 82)
-UITheme.SURRENDER_RED_LO = Color3.fromRGB(140, 20, 32)
+UITheme.SURRENDER_RED = Color3.fromRGB(179, 38, 30)
+UITheme.SURRENDER_RED_HI = Color3.fromRGB(204, 58, 48)
+UITheme.SURRENDER_RED_LO = Color3.fromRGB(111, 20, 16)
 UITheme.ORANGE = Color3.new(1.0, 0.58, 0.36)
 UITheme.VIOLET = Color3.new(0.72, 0.62, 1.0)
-UITheme.GOLD = Color3.new(1.0, 0.84, 0.4)
-UITheme.INK = Color3.new(0.1, 0.066, 0.02) -- text on amber
+UITheme.GOLD = Color3.fromRGB(255, 209, 102)
+UITheme.INK = Color3.fromRGB(15, 31, 29)
 UITheme.WHITE = Color3.new(1, 1, 1)
 UITheme.BLACK = Color3.new(0, 0, 0)
 UITheme.CLEAR = UITheme.rgba(0, 0, 0, 0)
@@ -180,9 +182,9 @@ UITheme.S4 = 16
 UITheme.S5 = 24
 UITheme.S6 = 32
 UITheme.S7 = 48
-UITheme.R_SM = 6
-UITheme.R_MD = 10
-UITheme.R_LG = 14
+UITheme.R_SM = 3
+UITheme.R_MD = 5
+UITheme.R_LG = 7
 
 --- No backdrop blur in Roblox: glass panels take the GDScript no-frost path (tint alpha + 0.08,
 --- "a slightly more opaque tint reads just as well" -- what the original used on phones) plus the

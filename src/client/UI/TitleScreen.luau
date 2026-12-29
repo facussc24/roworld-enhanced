@@ -12,6 +12,7 @@ local UITheme = require("./UITheme")
 local W = require("./Widgets")
 local GlassPanel = require("./GlassPanel")
 local UIMaps = require("./UIMaps")
+local GameModes = require("./UICtx").data("GameModes") -- CAMBIO PROPIO
 local UICtx = require("./UICtx")
 local CrateButton = require("./CrateButton")
 local ArsenalButton = require("./ArsenalButton")
@@ -19,6 +20,9 @@ local StarterButton = require("./StarterButton")
 local GeneralButton = require("./GeneralButton")
 local ShopButton = require("./ShopButton")
 local PartyPanel = require("./PartyPanel")
+local ModeCards = require("./ModeCards") -- CAMBIO PROPIO (V2)
+local RankCard = require("./RankCard")
+local Paint = require("./Paint")
 local Signal = UITheme.core("Signal")
 
 local TitleScreen = W.class(W.Control)
@@ -37,9 +41,9 @@ TitleScreen.WORD_MAX_W = 0.35
 --- The credits line under the dock (desktop, phones). It points at the help window by its top-bar name
 --- (2026-10-25: "See Help & Credits" instead of "see How to play"; 2026-10-26: no map credit, the World
 --- map is RoWorld's own, made from public-domain data).
-TitleScreen.CREDITS = "© OpenFront and Contributors  ·  Music by Rodrigo Flores  ·  "
+TitleScreen.CREDITS = "© OpenFront and Contributors  ·  Music: APM Music, via Roblox  ·  "
 	.. "GNU AGPL v3, no warranty: See Help & Credits"
-TitleScreen.CREDITS_SHORT = "© OpenFront and Contributors  ·  Music: Rodrigo Flores  ·  GNU AGPL v3"
+TitleScreen.CREDITS_SHORT = "© OpenFront and Contributors  ·  Music: APM Music  ·  GNU AGPL v3"
 
 local SHINE_HALF = 70.0 -- smoothstep(0, 70, |x - sweep - (y - y0) * 0.35|)
 
@@ -57,7 +61,7 @@ function GradientText.new(text: string, px: number, weight: number?)
 	self.span = 100.0
 	self.sweep = -10000.0 -- shine centre x (logical px), off by default
 	self.shine = 0.4
-	self.shadow = { color = Color3.new(0.0, 0.02, 0.08), alpha = 0.55, offset_y = 6, outline = 14 }
+	self.shadow = { color = Color3.new(0.06, 0.02, 0.03), alpha = 0.55, offset_y = 6, outline = 14 }
 	local canvas = UICtx.canvas(self.gui, "Word")
 	canvas.ZIndex = 1
 	self._canvas = canvas
@@ -286,13 +290,8 @@ end
 --- LobbyRules.JOIN_CLOSE_S = 6 s; the card's whole seconds round up).
 TitleScreen.JOIN_CLOSE_S = 5
 TitleScreen.DIFFS = { [0] = "Relaxed", "Standard", "Brutal" }
-TitleScreen.DIFF_BLURB = {
-	[0] = "Gentle AI: slower growth and a long early peace.",
-	"A fair fight: nations respect a short early peace.",
-	"Aggressive AI that grows fast and hunts you early.",
-}
 
-local INK = Color3.new(0.01, 0.015, 0.05)
+local INK = Color3.new(0.055, 0.03, 0.04)
 
 --- Full-rect image node (radial gradient textures), alpha follows modulate.
 local function image_node(image: string, color: Color3?, alpha: number?)
@@ -396,7 +395,6 @@ function TitleScreen.new(c: any)
 	self:_build_head()
 	self:_build_dock()
 	self:_build_queue()
-	self:_build_solo_menu()
 	-- credits: the copyright notice the code's licence asks to keep visible, Rodrigo Flores'
 	-- soundtrack (Orchestral Ambients) and the licence (2026-10-25: the full
 	-- notices are in How to play, HelpOverlay.LEGAL); phones get the short line (apply_layout)
@@ -448,6 +446,13 @@ function TitleScreen.new(c: any)
 	--- in a party, and whether this player leads it (only the leader picks a public match)
 	self._in_party = false
 	self._party_leader = true
+	--- CAMBIO PROPIO (V2)
+	self._rank = RankCard.new(c)
+	local rank_host = W.Control.new()
+	rank_host:set_mouse_filter(W.MOUSE_IGNORE)
+	rank_host:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
+	self._rank.canvas.Parent = rank_host.gui
+	self:add_child(rank_host)
 	self:set_process(true)
 	return self
 end
@@ -469,10 +474,10 @@ function TitleScreen._build_backdrop(self)
 	self._bottom_shade = vgrad_node(INK, { { 0, 0.0 }, { 1, 0.8 } })
 	self._bottom_shade:set_anchors(0, 0.5, 1, 1)
 	self:add_child(self._bottom_shade)
-	self._top_shade = vgrad_node(Color3.new(0.005, 0.01, 0.035), { { 0, 0.92 }, { 0.55, 0.6 }, { 1, 0.0 } })
+	self._top_shade = vgrad_node(Color3.new(0.05, 0.025, 0.035), { { 0, 0.92 }, { 0.55, 0.6 }, { 1, 0.0 } })
 	self._top_shade:set_anchors(0, 0, 1, 0.5)
 	self:add_child(self._top_shade)
-	self._fade = W.ColorRect.new(UITheme.rgba(0.005, 0.008, 0.03, 0.72))
+	self._fade = W.ColorRect.new(UITheme.rgba(0.05, 0.025, 0.035, 0.72))
 	self._fade:set_mouse_filter(W.MOUSE_IGNORE)
 	self._fade:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self._fade:set_modulate_a(0.0)
@@ -484,7 +489,7 @@ function TitleScreen._build_head(self)
 	self._head = UITheme.vbox(0)
 	self._head:set_alignment(W.ALIGN_CENTER)
 	self:add_child(self._head)
-	self._emblem = UITheme.icon_rect("app_icon", 64.0, Color3.new(1, 1, 1))
+	self._emblem = require("./Emblem").new(64.0)
 	self._emblem.size_flags_horizontal = W.SHRINK_CENTER
 	self._head:add_child(self._emblem)
 	-- Warm glow behind the wordmark (placed after the shades, before the fade).
@@ -492,10 +497,10 @@ function TitleScreen._build_head(self)
 	self:add_child(self._glow)
 	self:move_child(self._glow, 3)
 
-	local word = GradientText.new("ROWORLD", 120, 900)
+	local word = GradientText.new("CONQUISTIA", 120, 900)
 	word.spacing = 14
-	word.shadow = { color = Color3.new(0.0, 0.02, 0.08), alpha = 0.55, offset_y = 6, outline = 14 }
-	word:set_colors(Color3.new(1, 1, 1), Color3.new(1.0, 0.8, 0.52))
+	word.shadow = { color = Color3.new(0.06, 0.02, 0.03), alpha = 0.55, offset_y = 6, outline = 14 }
+	word:set_colors(Color3.new(1, 0.98, 0.92), Color3.new(0.4, 0.9, 0.81))
 	word.size_flags_horizontal = W.SHRINK_CENTER
 	self._word = word
 	self._head:add_child(word)
@@ -504,7 +509,7 @@ function TitleScreen._build_head(self)
 	self._tag_row:set_alignment(W.ALIGN_CENTER)
 	self._tag_l = tag_line(false)
 	self._tag_r = tag_line(true)
-	self._tag = UITheme.label("CONQUER THE REAL WORLD", 15, 600, Color3.new(0.86, 0.89, 0.97), 6)
+	self._tag = UITheme.label("CLAIM EVERY TILE", 15, 600, Color3.new(0.95, 0.89, 0.79), 6)
 	self._tag_row:add_child(self._tag_l)
 	self._tag_row:add_child(self._tag)
 	self._tag_row:add_child(self._tag_r)
@@ -514,6 +519,7 @@ end
 function TitleScreen._build_dock(self)
 	local ctx = self.ctx
 	self._dock = GlassPanel.new(20.0, 18.0, 18, true, 28)
+	self._dock:set_tint(UITheme.c(Paint.NIGHT, 0.9)) -- CAMBIO PROPIO (V2)
 	self:add_child(self._dock)
 	local v = UITheme.vbox(12)
 	self._dock_v = v
@@ -521,11 +527,10 @@ function TitleScreen._build_dock(self)
 	self._greet = UITheme.label("", 13, 500, UITheme.TEXT_2)
 	self._greet:set_alignment(W.ALIGN_CENTER)
 
-	self._solo = UITheme.button("PLAY SOLO", "PrimaryButton", "play", 58.0)
-	self._solo:add_theme_constant_override("icon_max_width", 18)
-	self._solo:set_font_size(19)
-	self._solo.pressed:Connect(function()
-		self:open_solo_menu()
+	-- CAMBIO PROPIO (V2): las fichas de los modos en el lugar de PLAY SOLO y su menu
+	self._modes = ModeCards.new(ctx, function(id: string)
+		ctx:set_setting("game_mode", id)
+		self.play_solo:Fire(self.difficulty)
 	end)
 
 	-- the solo map (from the map list; UIRoot.set_map_name keeps the label current)
@@ -556,16 +561,15 @@ function TitleScreen._build_dock(self)
 				ch:set_pressed_no_signal(j - 1 == i)
 			end
 			ctx:set_setting("difficulty", i)
-			self:_refresh_diff()
 		end)
 		table.insert(self._chips, chip)
 		dr:add_child(chip)
 	end
-	self._diff_desc = UITheme.label("", 12, 500, UITheme.TEXT_2)
-	self._diff_desc:set_alignment(W.ALIGN_CENTER)
-	self._diff_desc:set_autowrap(true)
-	self._diff_desc:set_min_size(Vector2.new(360, 0))
-	self:_refresh_diff()
+	self._opts = UITheme.hbox(10)
+	self._opts:add_child(mb)
+	mb.size_flags_horizontal = W.EXPAND_FILL
+	dr.size_flags_horizontal = W.EXPAND_FILL
+	self._opts:add_child(dr)
 	-- desktop: "PUBLIC MATCHES" between two rules, above the lobby cards
 	local sec = UITheme.hbox(10)
 	local l1 = UITheme.hdivider()
@@ -599,30 +603,11 @@ function TitleScreen._build_dock(self)
 	self._mp_join_l = c1.pill_l
 	self._mp_content = c1.content
 	self._mp2 = self._cards[2].btn
-	--- phones: the two next public matches, one above the other, between PLAY SOLO and the buttons
-	self._mp_col = UITheme.vbox(6)
 	self._mp3 = self._cards[3].btn
 	self._mp3:set_visible(false)
-	row:add_child(mp)
 
-	self._help = UITheme.button("HOW TO PLAY", "GlassButton", "help", 62.0)
-	self._help:set_font_size(13)
-	self._help.pressed:Connect(function()
-		self.show_help:Fire()
-	end)
-	row:add_child(self._help)
 	-- The dock children are placed by _reflow_dock.
-	self._dock_nodes = {
-		self._greet,
-		self._solo,
-		self._dock_div,
-		self._mp_row,
-		self._mp,
-		self._mp2,
-		self._mp3,
-		self._help,
-		self._mp_col,
-	}
+	self._dock_nodes = { self._greet, self._modes.node, self._opts, self._dock_div, self._mp_row, self._mp, self._mp2, self._mp3 }
 end
 
 --- The solo map's name on the map button.
@@ -683,7 +668,7 @@ function TitleScreen._lobby_card(self, index: number): { [string]: any }
 	local mv = UITheme.vbox(1)
 	mv.size_flags_vertical = W.SHRINK_CENTER
 	mv.size_flags_horizontal = W.EXPAND_FILL
-	card.title = UITheme.label("PUBLIC MATCH", 15, 800, UITheme.TEXT, 2)
+	card.title = UITheme.label("PUBLIC MATCH", 13, 800, UITheme.TEXT, 1) -- (CAMBIO PROPIO: era 15 y 2; tres en una fila)
 	card.title.text_overrun_behavior = W.OVERRUN_ELLIPSIS
 	card.title.clip_text = true
 	mv:add_child(card.title)
@@ -883,54 +868,27 @@ function TitleScreen.apply_layout(self)
 
 	self:_reflow_dock(compact)
 	self._diff_caption:set_visible(not compact)
-	local dock_w = if not compact then 560.0 else math.min(760.0, vp.X - ctx.insets.x - ctx.insets.z - 16.0)
+	local dock_w = math.min(if compact then 760.0 else 940.0, vp.X - ctx.insets.x - ctx.insets.z - (if compact then 16.0 else 48.0))
 	self._dock:set_min_size(Vector2.new(dock_w, 0))
 	if compact then
 		self._dock:set_padding(10.0, 8.0, 10.0, 8.0)
 	else
-		self._dock:set_padding(20.0, 18.0, 20.0, 18.0)
+		self._dock:set_padding(16.0, 14.0, 16.0, 16.0)
 	end
-	local pv = if compact then self:_phone_dock() else ""
-	local grid = pv == "grid" or pv == "grid2"
-	self._solo:set_min_size(
-		Vector2.new(if compact and not grid then 150 else 0, if grid then 44 elseif compact then 52 else 50)
-	)
-	self._solo:set_font_size(if compact then 15 else 17)
-	self._solo_panel:set_min_size(Vector2.new(dock_w, 0))
-	if compact then
-		self._solo_panel:set_padding(12.0, 10.0, 12.0, 10.0)
-		self._solo_v:set_separation(8)
-	else
-		self._solo_panel:set_padding(20.0, 18.0, 20.0, 18.0)
-		self._solo_v:set_separation(12)
-	end
-	self._start:set_min_size(Vector2.new(0, if compact then 48 else 58))
-	self._start:set_font_size(if compact then 16 else 19)
-	self._mp:set_min_size(
-		Vector2.new(
-			if compact and pv ~= "stack"
-				then 0
-				else math.max(if compact then 250.0 else 0.0, self._mp_content:get_combined_minimum_size().X + 28.0),
-			if compact then 52 else 62
-		)
-	)
-	self._mp2:set_min_size(Vector2.new(0, if compact then 52 else 62))
-	self._mp3:set_min_size(Vector2.new(0, if compact then 52 else 62))
-	-- icon-only everywhere: the lobby card beside it needs the width for its status line
-	self._help:set_min_size(Vector2.new(if compact then 56 else 62, if compact then 56 else 62))
-	self._help:set_text("")
-	self._help.icon_alignment = W.ALIGN_CENTER
+	self._modes:layout(dock_w - (if compact then 20.0 else 32.0), compact)
+	self._mp:set_min_size(Vector2.new(0, if compact then 46 else 62))
+	self._mp2:set_min_size(Vector2.new(0, if compact then 46 else 62))
+	self._mp3:set_min_size(Vector2.new(0, if compact then 46 else 62))
+	self._map_btn:set_min_size(Vector2.new(if compact then 150 else 250, if ctx.touch then 44 else 38))
+	self._map_btn:set_font_size(if compact then 12 else 14)
 	for _, ch in ipairs(self._chips) do
 		ch:set_min_size(Vector2.new(if compact then 64 else 0, if ctx.touch then 44 else 34))
 		ch:set_font_size(if compact then 12 else 13)
 	end
-	self._diff_desc:set_font_size(if compact then 11 else 12)
-	self._diff_desc:set_min_size(Vector2.new(if compact then 0 else 360, 0))
-	self._diff_desc:set_autowrap(not compact)
 	self._greet:set_visible(not compact)
 	-- (phones: room under the dock for the credits line)
 	local bottom = (if not compact then 40.0 else 20.0) + ctx.insets.w
-	for _, cn in ipairs({ self._dock, self._queue, self._solo_panel }) do
+	for _, cn in ipairs({ self._dock, self._queue }) do
 		cn.anchor_left, cn.anchor_right, cn.anchor_top, cn.anchor_bottom = 0.5, 0.5, 1.0, 1.0
 		cn.grow_horizontal = W.GROW_BOTH
 		cn.grow_vertical = W.GROW_BEGIN
@@ -946,7 +904,16 @@ function TitleScreen.apply_layout(self)
 	self._credits:set_anchors(0, 1, 1, 1)
 	self._credits:set_offsets(0, -(cb + ctx.insets.w + 14.0), 0, -(cb + ctx.insets.w))
 	self:_place_crate_button(compact, head_top)
+	self:_place_rank(compact)
 	self._party:apply_layout()
+end
+
+--- CAMBIO PROPIO (V2): el rango, a la derecha debajo de los botones.
+function TitleScreen._place_rank(self, compact: boolean)
+	local w = RankCard.size(compact)
+	local x = self._crate_btn.offset_right - w
+	local y = self._crate_btn.offset_bottom + (if compact then 7.0 else 22.0)
+	self._rank:refresh(math.floor(x), math.floor(y), compact)
 end
 
 --- The crate button, top right: level with the wordmark's top on desktop; on phones up in the
@@ -1033,34 +1000,14 @@ function TitleScreen._refresh_greeting(self)
 	self._greet:set_text(text)
 end
 
---- Phones' dock layout: "grid2" (shipped 2026-09-27) the public-match cards side by side over PLAY
---- SOLO; also "grid" (those rows swapped), "row" (one cramped row) and "stack"
---- (v35: the matches stacked between PLAY SOLO and the buttons). Studio: workspace attribute
---- AF_PHONE_DOCK overrides it.
-TitleScreen.PHONE_DOCK = "grid2"
 --- World's own kind of public match (LobbyRules.MODE_WORLD, on LobbyRules.WORLD_ID): its card always
 --- shows it.
 TitleScreen.WORLD_MAP = "world"
 
-function TitleScreen._phone_dock(_self): string
-	local v = TitleScreen.PHONE_DOCK
-	pcall(function()
-		if game:GetService("RunService"):IsStudio() then
-			local a = workspace:GetAttribute("AF_PHONE_DOCK")
-			if type(a) == "string" and a ~= "" then
-				v = a
-			end
-		end
-	end)
-	return v
-end
-
---- Desktop: a stacked card (PLAY SOLO, then the public matches). Phones: one row
---- [PLAY SOLO | ? | the public matches], so most of the globe stays visible. The solo map and
---- difficulty live in the PLAY SOLO menu (_build_solo_menu).
+--- CAMBIO PROPIO (V2): lo mismo en PC y en telefono, de arriba a abajo: los modos, el mapa y la dificultad con
+--- que se juegan, y las partidas publicas en una fila.
 function TitleScreen._reflow_dock(self, compact: boolean)
-	local variant = if compact then self:_phone_dock() else ""
-	local want = if compact then "c:" .. variant else "d"
+	local want = if compact then "c" else "d"
 	if want == self._dock_compact then
 		return
 	end
@@ -1070,161 +1017,19 @@ function TitleScreen._reflow_dock(self, compact: boolean)
 			n:get_parent():remove_child(n)
 		end
 	end
-	for _, ch in ipairs(self._dock_v:get_children()) do
-		self._dock_v:remove_child(ch)
-		ch:queue_free()
-	end
 	local v = self._dock_v
-	self._dock_variant = variant
-	if compact and variant ~= "stack" then
-		v:set_separation(6)
-		self._mp.size_flags_horizontal = W.EXPAND_FILL
-		self._mp2.size_flags_horizontal = W.EXPAND_FILL
-		self._mp3.size_flags_horizontal = W.EXPAND_FILL
-		self._solo.size_flags_vertical = W.FILL
-		if variant == "row" then
-			-- [PLAY SOLO | match | match | match]
-			local line = UITheme.hbox(8)
-			self._solo.size_flags_horizontal = W.FILL
-			line:add_child(self._solo)
-			line:add_child(self._mp)
-			line:add_child(self._mp2)
-			line:add_child(self._mp3)
-			v:add_child(line)
-		else
-			-- two rows: [PLAY SOLO] and [match | match | match]
-			local top = UITheme.hbox(8)
-			self._solo.size_flags_horizontal = W.EXPAND_FILL
-			top:add_child(self._solo)
-			local bottom = UITheme.hbox(8)
-			bottom:add_child(self._mp)
-			bottom:add_child(self._mp2)
-			bottom:add_child(self._mp3)
-			if variant == "grid2" then
-				v:add_child(bottom)
-				v:add_child(top)
-			else
-				v:add_child(top)
-				v:add_child(bottom)
-			end
-		end
-	elseif compact then
-		-- [PLAY SOLO | ? | the public matches, stacked (the widest)]
-		v:set_separation(6)
-		local line = UITheme.hbox(8)
-		line:add_child(self._solo)
-		line:add_child(self._help)
-		self._solo.size_flags_horizontal = W.FILL
-		local col = self._mp_col
-		col.size_flags_horizontal = W.EXPAND_FILL
-		col:add_child(self._mp)
-		col:add_child(self._mp2)
-		col:add_child(self._mp3)
-		self._mp.size_flags_horizontal = W.EXPAND_FILL
-		self._mp2.size_flags_horizontal = W.EXPAND_FILL
-		self._mp3.size_flags_horizontal = W.EXPAND_FILL
-		line:add_child(col)
-		for _, b in { self._solo, self._help } do
-			b.size_flags_vertical = W.SHRINK_CENTER
-		end
-		v:add_child(line)
-	else
-		v:set_separation(12)
-		-- [PLAY SOLO | ?], then the public matches (2026-10-19: the "?" button moved from beside the
-		-- public match to beside PLAY SOLO)
-		self._solo.size_flags_horizontal = W.EXPAND_FILL
-		for _, b in { self._solo, self._help } do
-			b.size_flags_vertical = W.FILL
-		end
-		for _, c2 in ipairs({ self._greet, self._mp_row, self._dock_div }) do
-			v:add_child(c2)
-		end
-		self._mp_row:add_child(self._solo)
-		self._mp_row:add_child(self._help)
-		v:add_child(self._mp)
-		v:add_child(self._mp2)
-		v:add_child(self._mp3)
+	v:set_separation(if compact then 6 else 10)
+	v:add_child(self._modes.node)
+	v:add_child(self._opts)
+	if not compact then
+		v:add_child(self._dock_div)
 	end
-end
-
---- The PLAY SOLO menu: map, difficulty and START (it takes the dock's place while open).
-function TitleScreen._build_solo_menu(self)
-	local T = UITheme
-	local p = GlassPanel.new(20.0, 18.0, 18, true, 28)
-	self._solo_panel = p
-	self._solo_open = false
-	self:add_child(p)
-	local v = T.vbox(12)
-	self._solo_v = v
-	p:add_child(v)
-	local head = T.hbox(10)
-	local ic = T.icon_rect("play", 18.0, T.AMBER)
-	ic.size_flags_vertical = W.SHRINK_CENTER
-	head:add_child(ic)
-	local title = T.label("PLAY SOLO", 17, 800, T.TEXT, 2)
-	title.size_flags_horizontal = W.EXPAND_FILL
-	title.size_flags_vertical = W.SHRINK_CENTER
-	head:add_child(title)
-	local close = T.button("", "GhostButton", "close", 44.0)
-	close.expand_icon = true
-	close.icon_alignment = W.ALIGN_CENTER
-	close:add_theme_constant_override("icon_max_width", 16)
-	close:set_min_size(Vector2.new(44, 44))
-	close.pressed:Connect(function()
-		self:close_solo_menu()
-	end)
-	head:add_child(close)
-	v:add_child(head)
-	self._map_btn.size_flags_horizontal = W.FILL
-	v:add_child(self._map_btn)
-	self._diff_row.size_flags_horizontal = W.FILL
-	v:add_child(self._diff_row)
-	v:add_child(self._diff_desc)
-	local start = T.button("START", "PrimaryButton", "play", 58.0)
-	start:add_theme_constant_override("icon_max_width", 18)
-	start:set_font_size(19)
-	start.pressed:Connect(function()
-		self.play_solo:Fire(self.difficulty)
-	end)
-	self._start = start
-	v:add_child(start)
-	p:set_visible(false)
-end
-
-function TitleScreen.open_solo_menu(self)
-	if self._solo_open then
-		return
+	self._mp_row:set_separation(if compact then 6 else 10)
+	for _, b in { self._mp, self._mp2, self._mp3 } do
+		b.size_flags_horizontal = W.EXPAND_FILL
+		self._mp_row:add_child(b)
 	end
-	self._solo_open = true
-	self._dock:set_visible(false)
-	self._solo_panel:set_visible(true)
-	UICtx.pop_in(self._solo_panel, 0.0, 0.96, 0.25)
-	self.ctx:sfx("open", -6.0)
-end
-
---- Back to the dock (`quiet`: no sound, e.g. when the title hides).
-function TitleScreen.close_solo_menu(self, quiet: boolean?)
-	if not self._solo_open then
-		return
-	end
-	self._solo_open = false
-	self._solo_panel:set_visible(false)
-	self._dock:set_visible(not self.ctx:mp_waiting())
-	if not quiet then
-		self.ctx:sfx("close", -6.0)
-	end
-end
-
-function TitleScreen._refresh_diff(self)
-	local txt = TitleScreen.DIFF_BLURB[self.difficulty]
-	local grace = self.ctx:rules_call("human_grace_ticks", { self.difficulty })
-	if type(grace) == "number" then
-		local secs = grace / 10.0
-		if secs > 0.0 then
-			txt ..= "  Nations leave you alone for " .. UITheme.fmt_time(secs) .. "."
-		end
-	end
-	self._diff_desc:set_text(txt)
+	v:add_child(self._mp_row)
 end
 
 function TitleScreen._size_word(self, px: number)
@@ -1245,7 +1050,8 @@ function TitleScreen.on_show(self)
 	self:_refresh_queue_mode()
 	self:_refresh_mp()
 	self:set_modulate_a(1.0)
-	self:_refresh_diff()
+	self._modes.canvas.Visible = true
+	self._rank.canvas.Visible = true
 	-- Entrance, timed against the attract sim's ~4 s time-lapse bloom: the shades lift as the world
 	-- fills in, the wordmark lands mid-bloom, the menu rises, and a shine crosses the logo as the
 	-- bloom settles.
@@ -1283,9 +1089,7 @@ end
 
 --- Play Solo was pressed: the new world is being built in the background.
 function TitleScreen.set_building(self, on: boolean)
-	self._solo:set_disabled(on)
-	self._start:set_disabled(on)
-	self._start:set_text(if on then "DEPLOYING…" else "START")
+	self._modes:set_busy(on)
 	for _, ch in ipairs(self._chips) do
 		ch:set_disabled(on)
 	end
@@ -1295,13 +1099,13 @@ function TitleScreen.hide_animated(self)
 	if not self.visible or (self._hide_tween ~= nil and self._hide_tween:is_running()) then
 		return
 	end
+	self._modes.canvas.Visible = false -- CAMBIO PROPIO (V2): lo dibujado a mano no se funde con el resto
+	self._rank.canvas.Visible = false
 	self._hide_tween = self:create_tween()
 	self._hide_tween:tween_property(self, "modulate:a", 0.0, 0.3):set_trans(W.TRANS_CUBIC):set_ease(W.EASE_IN)
 	self._hide_tween:tween_callback(function()
 		self:set_visible(false)
 		self:set_modulate_a(1.0)
-		-- next time the title shows, it opens on the dock again
-		self:close_solo_menu(true)
 	end)
 end
 
@@ -1317,11 +1121,8 @@ function TitleScreen._refresh_queue_mode(self)
 		self.ctx:sfx("queue_start") -- (Airship BedWars' queue sound: the waiting room opens)
 	end
 	self._was_waiting = waiting
-	if waiting then
-		self:close_solo_menu(true)
-	end
 	self._queue:set_visible(waiting)
-	self._dock:set_visible(not waiting and not self._solo_open)
+	self._dock:set_visible(not waiting)
 end
 
 function TitleScreen._countdown(self): number
@@ -1370,7 +1171,7 @@ function TitleScreen._refresh_lobby_cards(self)
 	local kinds = self._kinds or (if has_team then { "ffa", "team" } else { "ffa" })
 	-- phones with three kinds side by side: each card is only its title and status line (the whole
 	-- card is the button), or the titles and lines were cut to "GIANT W", "World ·…" (2026-10-19)
-	self._tight = ctx.compact and self._dock_variant ~= "stack" and #kinds >= 3
+	self._tight = ctx.compact and #kinds >= 3
 	for i, card in self._cards do
 		local kind = kinds[i]
 		card.mode = kind
@@ -1389,7 +1190,7 @@ end
 --- One Quick Play card: the kind's soonest lobby with room (`l`, nil: none listed — JOIN still puts
 --- the player in line), or what the player's ask is doing.
 function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: string, l: any?, elapsed: number)
-	local ctx = self.ctx
+	-- CAMBIO PROPIO (V2): las tres van en una fila, tambien en PC: solo el texto corto
 	local pub = self._public
 	local mine = pub.state ~= "idle" and pub.mode == kind
 	local busy_other = pub.state ~= "idle" and not mine
@@ -1427,7 +1228,7 @@ function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: str
 		card.icon:set_visible(false)
 		card.thumb_node:set_visible(true)
 		local e = UIMaps.get(map)
-		card.thumb.Image = if e and e.thumb then e.thumb else ""
+		UIMaps.paint(card.thumb, e)
 		card.title:set_text(string.upper(tostring(map_name or map)))
 	else
 		card.icon:set_visible(true)
@@ -1439,33 +1240,34 @@ function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: str
 		then (
 			if type(l.teams) == "number"
 				then string.format("%d Teams", l.teams)
-				elseif l.teams == "Humans Vs Nations" and ctx.compact then "H vs N"
+				elseif l.teams == "Humans Vs Nations" then "H vs N"
 				else tostring(l.teams)
 		)
 		else nil
 	local text
 	if mine and pub.state == "line" then
 		local w = UITheme.fmt_time(math.max(0, math.floor((UICtx.msec() - self._public_since) / 1000)))
-		text = if ctx.compact then ("In line  ·  " .. w) else ("Waiting for a free seat  ·  " .. w)
+		text = "In line  ·  " .. w
 	elseif mine then
 		text = if pub.state == "going" then "Joining…" else "Finding a seat…"
 	elseif l ~= nil then
 		local left = math.max(0, math.ceil((tonumber(l.starts_in) or 0) - elapsed))
-		local players = string.format("%d / %d players", tonumber(l.players) or 0, tonumber(l.max) or 0)
+		local seats = string.format("%d/%d", tonumber(l.players) or 0, tonumber(l.max) or 0)
 		if teams ~= nil then
-			text = if ctx.compact and self._dock_variant ~= "stack"
-				then string.format("%s · %d/%d · %s", teams, tonumber(l.players) or 0, tonumber(l.max) or 0, UITheme.fmt_time(left))
-				else string.format("%s  ·  %s  ·  %s", teams, players, UITheme.fmt_time(left))
+			text = string.format("%s · %s · %s", teams, seats, UITheme.fmt_time(left))
 		else
-			text = if ctx.compact and self._dock_variant ~= "stack"
-				then string.format("%d/%d  ·  %s", tonumber(l.players) or 0, tonumber(l.max) or 0, UITheme.fmt_time(left))
-				else string.format("%s  ·  starts in %s", players, UITheme.fmt_time(left))
+			text = string.format("%s  ·  %s", seats, UITheme.fmt_time(left))
 			if next_map ~= nil then
-				text = (if ctx.compact then "" else "Next: ") .. tostring(next_map) .. "  ·  " .. text
+				local gm = GameModes.get(l.game_mode)
+				-- CAMBIO PROPIO (V2): el modo va de titulo; en la linea entran el mapa, los lugares y el reloj
+				if gm.zone ~= nil then
+					card.title:set_text(string.upper(gm.name))
+				end
+				text = tostring(next_map) .. "  ·  " .. text
 			end
 		end
 	else
-		text = if ctx.compact then "Next match soon" else "Next match opening soon"
+		text = "Next match soon"
 	end
 	if tight and mine and pub.state == "line" then
 		-- (no CANCEL pill here: a press on the card leaves the line, and the line says so)
@@ -1479,7 +1281,6 @@ function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: str
 			then "LEADER"
 			elseif mine and pub.state == "line" then "CANCEL"
 			elseif mine then "…"
-			elseif teams ~= nil and not ctx.compact then "JOIN TEAMS"
 			else "JOIN"
 	)
 	local ready = not follower and not busy_other and (pub.state == "idle" or (mine and pub.state == "line"))
@@ -1568,7 +1369,12 @@ function TitleScreen._refresh_mp(self)
 		-- a team game says so: "TEAM GAME · 4 TEAMS · FOUR ISLANDS"
 		local tm = self._lobby.teams
 		local kind = if tm == nil
-			then "PUBLIC MATCH"
+			then (
+				-- CAMBIO PROPIO: el modo de la sala, si no es el clasico
+				if GameModes.get(self._lobby.game_mode).zone ~= nil
+					then string.upper(GameModes.get(self._lobby.game_mode).name)
+					else "PUBLIC MATCH"
+			)
 			elseif type(tm) == "number" then string.format("TEAM GAME  ·  %d TEAMS", tm)
 			else "TEAM GAME  ·  " .. string.upper(tostring(tm))
 		self._q_title:set_text(kind .. "  ·  " .. string.upper(if e then e.name else "World"))
@@ -1661,6 +1467,7 @@ function TitleScreen._process(self, delta: number)
 		self:_refresh_queue_mode()
 		self:_refresh_mp()
 		self:_refresh_greeting()
+		self:_place_rank(self.ctx.compact)
 		-- the party: on the title itself, not over the waiting room
 		local party_on = self._party.state ~= nil and not self.ctx:mp_waiting()
 		if self._party.visible ~= party_on then

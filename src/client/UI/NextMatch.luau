@@ -19,7 +19,8 @@ local Signal = UITheme.core("Signal")
 local NextMatch = W.class(W.Control)
 
 --- Seconds after the results screen opens.
-NextMatch.DELAY_S = 2.5
+--- (CAMBIO PROPIO, V2: era 2.5; espera a que la partida se repita entera una vez, UI/Recap)
+NextMatch.DELAY_S = 11.0
 
 function NextMatch.new(c: any)
 	local self = setmetatable({}, NextMatch.__mt)
@@ -33,11 +34,11 @@ function NextMatch.new(c: any)
 	self:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self:set_mouse_filter(W.MOUSE_STOP)
 	self:set_visible(false)
-	self._dim = W.ColorRect.new(T.rgba(0.01, 0.015, 0.05, 0.62))
+	self._dim = W.ColorRect.new(T.rgba(0.032, 0.022, 0.025, 0.62))
 	self._dim:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self:add_child(self._dim)
 	self._panel = GlassPanel.new(24.0, 22.0, 18, true, 34)
-	self._panel:set_tint(T.rgba(0.045, 0.065, 0.13, 0.95))
+	self._panel:set_tint(T.rgba(0.102, 0.069, 0.080, 0.95))
 	self:add_child(self._panel)
 	local v = T.vbox(16)
 	self._panel:add_child(v)

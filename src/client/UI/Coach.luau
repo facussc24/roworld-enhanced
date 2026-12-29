@@ -37,8 +37,8 @@ Coach.TIPS = {
 	},
 	contact = {
 		icon = "alliance",
-		desktop = "You now border %s. Click their land to attack, or right-click it to propose an alliance.",
-		touch = "You now border %s. Tap their land to size them up, tap again to attack. Long-press for more.",
+		desktop = "You now border %s. Click the spot you want: your attack pushes toward it. Right-click to propose an alliance.",
+		touch = "You now border %s. Tap the spot you want, tap again: your attack pushes toward it. Long-press for more.",
 	},
 	boat = {
 		icon = "boat",

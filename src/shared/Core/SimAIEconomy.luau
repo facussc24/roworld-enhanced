@@ -73,7 +73,8 @@ SimAIEconomy.SILO_TOP_RANK = 12
 --     ocean), where no trade ship could ever call, at any difficulty.
 SimAIEconomy.PORT_PER_CITY = 0.75
 SimAIEconomy.FACTORY_PER_CITY = 0.75
-SimAIEconomy.FACTORY_COASTAL_MULT = 0.33
+-- CAMBIO PROPIO (2026-12-28): era 0.33. Con trenes y barcos parejos, a una nacion con costa tambien le conviene la fabrica.
+SimAIEconomy.FACTORY_COASTAL_MULT = 0.8
 SimAIEconomy.SAM_PER_CITY = zt({ f32(0.15), f32(0.2), f32(0.25) }) -- PackedFloat32Array
 SimAIEconomy.SILO_PER_CITY = 0.2
 SimAIEconomy.FIRST_SILO_PER_CITY = 0.4
@@ -283,7 +284,7 @@ function SimAIEconomy.install(C)
 	-- has its perceived cost and a place for it. True when something was ordered.
 	function C:_spawn_structure(sim, id: number, kind: number, cities: number, threat: number): boolean
 		local gold = sim.o_gold[id]
-		local cost = Rules.build_cost_kind(kind, sim:cost_count(id, kind))
+		local cost = sim:_kind_cost(id, kind)
 		-- Perceived cost: inflate by owned count until the MIRV + hydrogen stockpile is reached
 		-- (never before the third city).
 		local perceived = cost
@@ -346,7 +347,7 @@ function SimAIEconomy.install(C)
 			local coastal = sim.o_coast[id] > 0
 			if (coastal and E.PORT_FIRST) or self:_crowded_map(sim) then
 				local first = if coastal then S_PORT else S_FACTORY
-				if sim.o_gold[id] >= Rules.build_cost_kind(first, sim:cost_count(id, first)) then
+				if sim.o_gold[id] >= sim:_kind_cost(id, first) then
 					-- (with the gold and still nothing built: there is no place for it, cities then)
 					self.crowded_first[id] = 1
 					if self:_spawn_structure(sim, id, first, cities, threat) then

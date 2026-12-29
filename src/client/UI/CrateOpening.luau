@@ -168,9 +168,9 @@ function CrateOpening._build(self)
 	}, stage)
 	new("UIGradient", {
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(4, 6, 18)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(22, 32, 84)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(4, 6, 18)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(12, 8, 9)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(59, 40, 46)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 8, 9)),
 		}),
 		Rotation = 90,
 	}, self._dim)
@@ -223,7 +223,7 @@ function CrateOpening._build(self)
 	new("UICorner", { CornerRadius = UDim.new(0.08, 0) }, back)
 	self._back_stroke = new("UIStroke", { Color = Color3.fromRGB(242, 190, 75), Thickness = 4 }, back)
 	new("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(62, 80, 176), Color3.fromRGB(20, 26, 70)),
+		Color = ColorSequence.new(Color3.fromRGB(62, 80, 176), Color3.fromRGB(49, 33, 39)),
 		Rotation = 90,
 	}, back)
 	new("ImageLabel", {
@@ -332,7 +332,7 @@ function CrateOpening._build(self)
 	-- "TAP TO OPEN" in a pill
 	local hint = new("Frame", {
 		Name = "Hint",
-		BackgroundColor3 = Color3.fromRGB(12, 16, 36),
+		BackgroundColor3 = Color3.fromRGB(27, 18, 21),
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		ZIndex = 14,
@@ -1005,7 +1005,7 @@ function CrateOpening._reveal(self, gen: number)
 	self._back.Visible = false
 	self._front.Visible = true
 	self._front_stroke.Color = col
-	self._front_grad.Color = ColorSequence.new(col:Lerp(Color3.fromRGB(20, 24, 48), 0.35), col:Lerp(Color3.fromRGB(10, 12, 30), 0.8))
+	self._front_grad.Color = ColorSequence.new(col:Lerp(Color3.fromRGB(39, 26, 31), 0.35), col:Lerp(Color3.fromRGB(22, 15, 17), 0.8))
 	self:_show_item(it)
 	tween(card, 0.22, { Size = w }, Enum.EasingStyle.Back)
 	self._card_scale.Scale = 1.12

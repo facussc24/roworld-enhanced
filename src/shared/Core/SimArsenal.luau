@@ -109,6 +109,7 @@ function SimArsenal.install(C)
 			return
 		end
 		s.level -= 1
+		self:_special_changed(s) -- CAMBIO PROPIO
 		s.hp = full
 		local b = owner * STRUCT_KINDS + s.kind
 		self.o_slevel[b] -= 1

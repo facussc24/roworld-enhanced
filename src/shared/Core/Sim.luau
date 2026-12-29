@@ -34,10 +34,15 @@ local SimNaval = require("./SimNaval")
 local SimWarships = require("./SimWarships")
 local SimNukes = require("./SimNukes")
 local SimArsenal = require("./SimArsenal")
+local SimZone = require("./SimZone")
 local SimAI = require("./SimAI")
 local Teams = require("./Teams")
 local WorldMap = require("./WorldMap")
 local Nations = require("../Data/Nations")
+local GameModes = require("../Data/GameModes") :: any -- CAMBIO PROPIO
+local SimRegions = require("./SimRegions") -- CAMBIO PROPIO
+local SimUpgrades = require("./SimUpgrades") -- CAMBIO PROPIO
+local SimCoalition = require("./SimCoalition") -- CAMBIO PROPIO
 local Coop = require("../Net/Coop")
 
 local STRUCT_KINDS = SimState.STRUCT_KINDS
@@ -150,6 +155,38 @@ function Sim.new(p_map: any, config: { [string]: any }?): any
 		self.defense_posts_shoot = cfg.defense_posts_shoot
 	else
 		self.defense_posts_shoot = Rules.DEFENSE_POST_SHOOTS
+	end
+	-- CAMBIO PROPIO (2026-12-29): ciudades y puertos especiales (Data/Specials). Solo en Double Gold: en la partida
+	-- normal subian los cambios de lider mas de lo que admitia la regla (docs/propuesta.md)
+	if cfg.specials ~= nil then
+		self.specials = cfg.specials == true
+	else
+		self.specials = cfg.zone == "double"
+	end
+	--- CAMBIO PROPIO (2026-12-29): prorroga (Rules.win_share), oro doble y bombas que hunden la tierra (Data/GameModes)
+	self.overtime = cfg.overtime ~= false
+	self.mode_zone = cfg.zone
+	self.gold_mult = if cfg.zone == "double" then 2 else 1
+	self.sinks = cfg.zone == "sink"
+	if self.sinks then
+		-- (la tierra de esta partida se borra: una copia, el mapa lo comparten otras)
+		local land = buffer.create(buffer.len(self.land))
+		buffer.copy(land, 0, self.land)
+		self.land = land
+	end
+	-- CAMBIO PROPIO (2026-12-28): la zona central (Core/SimZone), solo en sus modos
+	self.zone = nil
+	if SimZone.MODES[cfg.zone] then
+		SimZone.attach(self, cfg.zone)
+		Coop.check()
+	end
+	--- CAMBIO PROPIO (2026-12-29): regiones y mejoras a elegir; `false` en la configuracion las apaga
+	self.regions = if cfg.regions ~= false then SimRegions.new(self.map) else nil
+	self.region_held = {}
+	self.coalition = if cfg.coalition ~= false then 0 else nil
+	Coop.check()
+	if cfg.upgrades ~= false then
+		SimUpgrades.attach(self, seed)
 	end
 	self:_make_human_palette()
 	-- Nations turned off in the config (nations = false): no manifest nations.
@@ -420,6 +457,10 @@ function Sim.step(self: any): { [string]: any }
 				self:nukes_tick()
 				self:_diplomacy_tick()
 				self:_process_eliminations()
+				SimZone.tick(self)
+				SimRegions.tick(self) -- CAMBIO PROPIO
+				SimUpgrades.tick(self)
+				SimCoalition.tick(self)
 				if tick % 10 == 0 then
 					self:_check_victory()
 				end
@@ -471,6 +512,10 @@ function Sim._step_profiled(self: any)
 	t = self:_lap(8, t)
 	self:_diplomacy_tick()
 	self:_process_eliminations()
+	SimZone.tick(self)
+	SimRegions.tick(self) -- CAMBIO PROPIO
+	SimUpgrades.tick(self)
+	SimCoalition.tick(self)
 	if self.tick % 10 == 0 then
 		self:_check_victory()
 	end
@@ -499,7 +544,7 @@ function Sim.snapshot(self: any): { [string]: any }
 			Defs.trunc(self.o_troops[id]),
 			self:_gold_int(id),
 			Defs.trunc(self.o_cap[id]),
-			Defs.trunc(self.o_income[id] + self.o_bonus_rate[id]),
+			Defs.trunc(self.o_income[id] * self.gold_mult + self.o_bonus_rate[id]),
 			self.o_traitor_until[id],
 			if self.o_spawned[id] == 1 then self.o_spawn_tile[id] else -1,
 		})
@@ -543,6 +588,25 @@ function Sim.snapshot(self: any): { [string]: any }
 		attacks = self:attack_rows(),
 		allies = allies,
 		requests = reqs,
+		-- CAMBIO PROPIO: quien domina cada region, y las mejoras elegidas y por elegir
+		regions = if self.regions ~= nil then table.clone(self.regions.holder) else nil,
+		coalition = self.coalition,
+		gold_mult = self.gold_mult, -- (para que los carteles digan lo que de verdad se cobra)
+		upgrades = if self.up ~= nil then SimUpgrades.rows(self) else nil,
+		offers = if self.up ~= nil then SimUpgrades.offers(self) else nil,
+		-- CAMBIO PROPIO (SimZone): el area sale del mapa; aca va solo el modo y el reloj
+		specials = if self.specials then self:special_rows() else nil,
+		sinks = self.sinks or nil, -- (modo en que las bombas hunden la tierra)
+		zone = if self.zone ~= nil
+			then {
+				mode = self.zone.mode,
+				center = self.zone.center,
+				radius = self.zone.radius,
+				since = self.playing_since,
+				holder = self.zone.holder,
+				held = if self.zone.holder ~= 0 then self.zone.held[self.zone.holder] or 0 else 0,
+			}
+			else nil,
 	}
 end
 
@@ -955,7 +1019,9 @@ function Sim._apply_intent(self: any, id: number, it: { [string]: any })
 		return
 	end
 	if kind == "attack" then
+		self._order_aim = tile -- CAMBIO PROPIO: el ataque avanza hacia donde toco (SimAttacks._aim_delay)
 		self:intent_attack(id, tile, _num(it, "ratio", Rules.DEFAULT_ATTACK_RATIO))
+		self._order_aim = nil
 	elseif kind == "boat" then
 		self:launch_boat(id, tile, _num(it, "ratio", Rules.DEFAULT_ATTACK_RATIO))
 	elseif kind == "build" then
@@ -996,6 +1062,8 @@ function Sim._apply_intent(self: any, id: number, it: { [string]: any })
 		self:donate(id, _int(it, "target", 0), _int(it, "troops", 0))
 	elseif kind == "reinforce" then
 		self:reinforce(id)
+	elseif kind == "upgrade" then -- CAMBIO PROPIO: `amount` 1 a 3, cual de las ofrecidas
+		SimUpgrades.pick(self, id, _int(it, "amount", 0))
 	end
 end
 
@@ -1475,7 +1543,8 @@ function Sim._spawn_phase_tick(self: any)
 	end
 	-- Humans that never picked get a random start (multiplayer).
 	for _, h in self.humans do
-		if self.o_spawned[h] == 0 and self.o_alive[h] == 1 and self.o_left[h] == 0 then
+		-- CAMBIO PROPIO (2026-12-28), arreglo: en el ultimo instante pisaba el lugar que la persona ya habia elegido
+		if self.o_spawned[h] == 0 and self.o_alive[h] == 1 and self.o_left[h] == 0 and self._pending_spawn[h] == nil then
 			local t = if self.team_mode then self:_team_start(h) else self:_random_start(h)
 			if t >= 0 then
 				self:_recolor_human(h, t)
@@ -1490,6 +1559,11 @@ end
 function Sim._start_playing(self: any)
 	self.phase = Defs.PHASE_PLAYING
 	self.playing_since = self.tick
+	for _, m in GameModes.LIST do -- CAMBIO PROPIO: que se juega, si no es el clasico
+		if m.zone ~= nil and m.zone == self.mode_zone then
+			self:msg(-1, Defs.MSG_ALERT, m.name .. ": " .. m.blurb)
+		end
+	end
 	self.spawn_left = 0
 	table.clear(self.pending_out)
 	if self.time_limit_s > 0 and not self.solo then
@@ -1533,6 +1607,10 @@ function Sim._economy_tick(self: any)
 	local o_bot = self.o_bot
 	local o_skill = self.o_skill
 	local NOVICE = Sim.NOVICE_SKILL
+	-- CAMBIO PROPIO: regiones y mejoras (vacias si estan apagadas)
+	local up = self.up ~= nil
+	local up_cap, up_growth, up_gold = self.up_cap, self.up_growth, self.up_gold
+	local region_held = self.region_held
 	for id = 1, self.owner_total do
 		if o_alive[id] == 0 or o_spawned[id] == 0 then
 			continue
@@ -1545,14 +1623,23 @@ function Sim._economy_tick(self: any)
 		end
 		-- maxTroops: + cityTroopIncrease per level of each finished city.
 		local cap = max_troops(tkind, o_tiles[id], o_alevel[id * STRUCT_KINDS + Defs.S_CITY], tdiff)
+		if up and up_cap[id] ~= nil then
+			cap = math.floor(cap * up_cap[id])
+		end
 		o_cap[id] = cap
 		-- Per-tick player update: + troopIncreaseRate troops (whole troops: truncated) and
 		-- + goldAdditionRate gold every tick, never during the spawn phase.
-		o_troops[id] += troop_growth_applied(tkind, o_troops[id], cap, tdiff)
+		local grow = troop_growth_applied(tkind, o_troops[id], cap, tdiff)
+		if up and grow > 0 and up_growth[id] ~= nil then
+			grow = math.min(math.floor(grow * up_growth[id]), math.max(cap - o_troops[id], 0))
+		end
+		o_troops[id] += grow
 		if (tick + id) % 10 == 0 then
 			o_income[id] = Rules.passive_income(kind, o_tiles[id])
+				+ SimRegions.pay(region_held[id])
+				+ (if up then up_gold[id] or 0 else 0)
 		end
-		o_gold[id] += o_income[id] / TICK_RATE
+		o_gold[id] += o_income[id] / TICK_RATE * self.gold_mult
 		if second then
 			o_bonus_rate[id] = o_bonus_rate[id] * 0.9 + o_bonus_acc[id] * 0.1
 			o_bonus_acc[id] = 0.0
@@ -1696,8 +1783,18 @@ function Sim._check_victory(self: any)
 		end
 		bt = tt
 	end
-	if best > 0 and bt >= Rules.WIN_SHARE * (self.map.contestable_count - self.fallout_count) then
+	if self.overtime and self.tick - self.playing_since >= Rules.OVERTIME_FROM and not self._overtime_said then
+		self._overtime_said = true
+		self:msg(-1, Defs.MSG_ALERT, "Overtime! The land needed to win now drops every minute")
+	end
+	local need = if self.overtime then Rules.win_share(self.tick - self.playing_since) else Rules.WIN_SHARE -- CAMBIO PROPIO
+	if best > 0 and bt >= need * (self.map.contestable_count - self.fallout_count) then
 		self:_game_over(best, Defs.OVER_DOMINATION, team)
+		return
+	end
+	local crowned = SimZone.winner(self)
+	if crowned ~= 0 then
+		self:_game_over(crowned, Defs.OVER_CROWN)
 		return
 	end
 	if self.time_limit_ticks > 0 and self.tick >= self.time_limit_ticks then
@@ -1752,7 +1849,10 @@ function Sim._game_over(self: any, w: number, reason: number, team: number?)
 				else "Time is up — " .. string.lower(string.sub(who, 1, 1)) .. string.sub(who, 2) .. " holds the most land and wins"
 		)
 	elseif w > 0 and reason == Defs.OVER_DOMINATION then
-		self:msg(-1, Defs.MSG_ALERT, self.o_name[w] .. " has conquered the world")
+		self:msg(-1, Defs.MSG_ALERT, self.o_name[w]
+			.. (if self.tick - self.playing_since > Rules.OVERTIME_FROM then " wins in overtime" else " has conquered the world"))
+	elseif w > 0 and reason == Defs.OVER_CROWN then
+		self:msg(-1, Defs.MSG_ALERT, self.o_name[w] .. " held the Crown and wins")
 	elseif w > 0 and reason == Defs.OVER_TIME then
 		self:msg(-1, Defs.MSG_ALERT, "Time is up — " .. self.o_name[w] .. " holds the most land and wins")
 	end
@@ -1784,7 +1884,7 @@ function Sim._stats_rows(self: any): { number }
 		s[n + 3] = trunc(self.o_troops[id])
 		s[n + 4] = self:_gold_int(id)
 		s[n + 5] = trunc(self.o_cap[id])
-		s[n + 6] = trunc(self.o_income[id] + self.o_bonus_rate[id])
+		s[n + 6] = trunc(self.o_income[id] * self.gold_mult + self.o_bonus_rate[id])
 		n += 6
 	end
 	return s

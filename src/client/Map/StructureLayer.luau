@@ -377,7 +377,10 @@ function StructureLayer._style(self: any, p: Plate, s: any, building: boolean)
 	if lv >= 2 then
 		local l = level_label(p)
 		l.Visible = true
-		l.Text = tostring(lv)
+		-- CAMBIO PROPIO: una especial (Data/Specials) lleva estrella dorada
+		local special = self._state ~= nil and self._state.special_sid ~= nil and self._state.special_sid[s.sid] == true
+		l.Text = if special then "★" .. lv else tostring(lv)
+		l.TextColor3 = if special then Color3.fromRGB(255, 209, 102) else Color3.new(1, 1, 1)
 	elseif p.level ~= nil then
 		p.level.Visible = false
 	end

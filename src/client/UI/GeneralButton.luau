@@ -121,7 +121,7 @@ function GeneralButton._build(self)
 	}, body)
 	new("UICorner", { CornerRadius = UDim.new(0, 14) }, card)
 	new("UIGradient", {
-		Color = ColorSequence.new(Color3.fromRGB(34, 48, 92), Color3.fromRGB(8, 12, 30)),
+		Color = ColorSequence.new(Color3.fromRGB(34, 48, 92), Color3.fromRGB(21, 14, 17)),
 		Rotation = 90,
 	}, card)
 	-- a gold edge with a highlight that travels round it
@@ -190,7 +190,7 @@ function GeneralButton._build(self)
 	}, card)
 	-- the words
 	text(card, {
-		Text = "ROWORLD",
+		Text = "CONQUISTIA",
 		FontFace = FONT_B,
 		TextSize = 11,
 		TextColor3 = GOLD_LIGHT,

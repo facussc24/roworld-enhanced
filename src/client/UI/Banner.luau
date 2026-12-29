@@ -8,7 +8,7 @@ local W = require("./Widgets")
 
 local Banner = W.class(W.Control)
 
-local BAND = Color3.new(0.01, 0.015, 0.05)
+local BAND = Color3.new(0.055, 0.03, 0.04)
 -- vertical gradient: alpha 0 -> 0.62 -> 0
 local BAND_SEQ = NumberSequence.new({
 	NumberSequenceKeypoint.new(0.0, 1.0),

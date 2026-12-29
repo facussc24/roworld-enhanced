@@ -85,7 +85,7 @@ function Row.new(c: any)
 	-- a person's Roblox head shot (the cosmetics map's `face`; 2026-10-04): a small profile picture
 	-- next to each name
 	local himg = Instance.new("ImageLabel")
-	himg.BackgroundColor3 = Color3.fromRGB(40, 52, 82)
+	himg.BackgroundColor3 = Color3.fromRGB(74, 50, 58)
 	himg.BorderSizePixel = 0
 	local hc = Instance.new("UICorner")
 	hc.CornerRadius = UDim.new(0.5, 0)

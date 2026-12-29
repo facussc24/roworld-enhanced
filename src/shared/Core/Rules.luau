@@ -449,13 +449,20 @@ local function build(K_LIN: number): any
 		return n
 	end
 
+	--- CAMBIO PROPIO: un precio con descuento, en oro entero.
+	function Rules.with_discount(cost: number, k: number): number
+		return if k == 1 then cost else math.floor(cost * k)
+	end
+
 	--- Gold the next `kind_name` (structure, level or warship) costs `id` right now (nukes:
 	--- nuke_cost with the match's MIRV count).
 	function Rules.cost_of(state: any, id: number, kind_name: string): number
 		if Defs.nuke_kind_from_name(kind_name) >= 0 then
 			return Rules.nuke_cost(kind_name, state.mirvs_launched)
 		end
-		return Rules.build_cost(kind_name, Rules.cost_count_of(state, id, kind_name))
+		-- CAMBIO PROPIO: la mejora "Engineers" (Data/Upgrades) abarata los edificios, no los barcos
+		local k = if kind_name ~= "warship" and state.up_cost ~= nil then state.up_cost[id] or 1 else 1
+		return Rules.with_discount(Rules.build_cost(kind_name, Rules.cost_count_of(state, id, kind_name)), k)
 	end
 
 	--- Build preview on client data, using exactly the Sim's algorithm (place_site). Returns
@@ -564,6 +571,8 @@ local function build(K_LIN: number): any
 	--- trainGold(rel, citiesVisited): self 10k / ally 35k / other 25k, minus 5k per stop beyond the
 	--- 9th, at least 5k. Paid to the train's owner and (if different) to the station's owner, at city
 	--- and port stops only.
+	--- CAMBIO PROPIO (2026-12-28): se multiplica por TRAIN_GOLD_SCALE, para que la tierra rinda como el mar.
+	Rules.TRAIN_GOLD_SCALE = 1.25
 	function Rules.train_gold(rel: string, stops_visited: number): number
 		local base = 25000.0
 		if rel == "self" then
@@ -571,7 +580,7 @@ local function build(K_LIN: number): any
 		elseif rel == "ally" then
 			base = 35000.0
 		end
-		return math.max(5000.0, base - 5000.0 * math.max(0, stops_visited - 9))
+		return math.max(5000.0, base - 5000.0 * math.max(0, stops_visited - 9)) * Rules.TRAIN_GOLD_SCALE
 	end
 
 	function Rules.sigmoid(value: number, decay_rate: number, midpoint: number): number
@@ -760,9 +769,11 @@ local function build(K_LIN: number): any
 	end
 
 	--- tradeShipGold(dist): 75000 / (1 + e^(-0.03 (dist - 300))) + 50 dist, dist = full-size tiles sailed.
+	--- CAMBIO PROPIO (2026-12-28): se multiplica por TRADE_GOLD_SCALE. Sin esto el mar daba el 90 % del oro.
+	Rules.TRADE_GOLD_SCALE = 0.5
 	function Rules.trade_gold(path_tiles: number): number
 		local d = path_tiles * K_LIN
-		return 75000.0 / (1.0 + math.exp(-0.03 * (d - 300.0))) + 50.0 * d
+		return (75000.0 / (1.0 + math.exp(-0.03 * (d - 300.0))) + 50.0 * d) * Rules.TRADE_GOLD_SCALE
 	end
 
 	--- tradeShipSaturation(ships): world-wide spawn throttle.
@@ -1056,6 +1067,14 @@ local function build(K_LIN: number): any
 	Rules.AI_MAX_ALLIES = 3
 	--- Win share: 80 % of the land that is not fallout.
 	Rules.WIN_SHARE = 0.8
+	--- CAMBIO PROPIO (2026-12-29): prorroga. Desde OVERTIME_FROM lo que hace falta para ganar baja OVERTIME_DROP por
+	--- minuto: el que va primero siempre termina ganando, salvo que lo frenen. En OpenFront es la regla de todas las
+	--- partidas publicas desde 2026 (alla baja 2 puntos desde el minuto 25; aca antes: las nuestras tienen reloj de 40).
+	Rules.OVERTIME_FROM = 9000
+	Rules.OVERTIME_DROP = 0.03
+	function Rules.win_share(age_ticks: number): number
+		return math.max(0.05, Rules.WIN_SHARE - math.max(0, age_ticks - Rules.OVERTIME_FROM) / 600 * Rules.OVERTIME_DROP)
+	end
 
 	-- ---------------------------------------------------------------------------------------------
 	-- Human protection (our AI behaviour layer; index = difficulty)

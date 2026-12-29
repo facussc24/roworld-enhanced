@@ -43,7 +43,18 @@ end)()
 
 local Locker = W.class(W.Control)
 
-Locker.TABS = { { "Skins", "skin" }, { "Flags", "flag" } }
+--- CAMBIO PROPIO (2026-12-29): el producto de Robux de una skin premium, y si ya se puede comprar.
+local function robux_product(it: any): (any, boolean)
+	local p = if it ~= nil and it.premium and it.product ~= nil then Products[it.product] else nil
+	return p, p ~= nil and (tonumber(p.id) or 0) > 0
+end
+
+--- Lo que se consigue de a uno: con estrellas, o solo con Robux.
+local function for_sale(it: any): boolean
+	return it ~= nil and (Cosmetics.star_price(it) ~= nil or robux_product(it) ~= nil)
+end
+
+Locker.TABS = if Cosmetics.FLAGS_READY then { { "Skins", "skin" }, { "Flags", "flag" } } else { { "Skins", "skin" } }
 Locker.SKIN_CARD = Vector2.new(116, 128)
 Locker.FLAG_CARD = Vector2.new(104, 96)
 Locker.GRID_SIZE = Vector2.new(560, 430)
@@ -102,6 +113,9 @@ local function skin_preview(skin: any): any
 				end
 				if kr ~= nil then
 					cr, cg, cb, a = kr, kg :: number, kb :: number, Cosmetics.skin_alpha(skin) / 255
+				elseif k ~= 0 and skin.flow then
+					cr, cg, cb = Cosmetics.flow_color((x + y) / n)
+					a = Cosmetics.skin_alpha(skin) / 255
 				elseif k ~= 0 and skin.colors == nil then
 					cr, cg, cb, a = sr, sg, sb, a2
 				else
@@ -165,6 +179,7 @@ function Locker.new(c: any)
 	self:_connect(Prices.changed:Connect(function()
 		if self.is_open then
 			self:_refresh_crate()
+			self:_rebuild() -- (CAMBIO PROPIO: las skins con Robux muestran su precio)
 		end
 	end))
 	self._tab = 1
@@ -173,7 +188,7 @@ function Locker.new(c: any)
 	self:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self:set_mouse_filter(W.MOUSE_STOP)
 	self:set_visible(false)
-	self._dim = W.ColorRect.new(UITheme.rgba(0.01, 0.015, 0.05, 0.78))
+	self._dim = W.ColorRect.new(UITheme.rgba(0.032, 0.022, 0.025, 0.78))
 	self._dim:set_anchors_and_offsets_preset(W.PRESET_FULL_RECT)
 	self._dim.gui_input:Connect(function(e)
 		-- (a press on the window's own ground reaches the dim too: only one outside it closes)
@@ -187,7 +202,7 @@ function Locker.new(c: any)
 	end)
 	self:add_child(self._dim)
 	self._panel = GlassPanel.new(22.0, 20.0, 18, true, 34)
-	self._panel:set_tint(UITheme.rgba(0.045, 0.065, 0.13, 0.96))
+	self._panel:set_tint(UITheme.rgba(0.102, 0.069, 0.080, 0.96))
 	self:add_child(self._panel)
 	local v = UITheme.vbox(12)
 	self._v = v
@@ -439,7 +454,18 @@ function Locker._refresh_crate(self)
 	local inv = self:_inv()
 	local total = #Cosmetics.all()
 	local owned = Cosmetics.crate_owned(inv.owned)
-	self._count:set_text(string.format("%d of %d unlocked", owned, total))
+	-- CAMBIO PROPIO: solo lo que se puede conseguir
+	local n, of = 0, 0
+	for _, l in { Cosmetics.all(), Cosmetics.premiums() } do
+		for _, it in l do
+			if for_sale(it) then
+				of += 1
+				n += if inv.owned[it.id] == true then 1 else 0
+			end
+		end
+	end
+	self._count:set_text(string.format("%d of %d unlocked", n, of))
+	self._foot:set_visible(Cosmetics.FLAGS_READY and not self.ctx.compact)
 	for _, e in Cosmetics.odds(inv.owned) do
 		local l = self._odds[e.rarity.id]
 		if l then
@@ -451,6 +477,8 @@ function Locker._refresh_crate(self)
 	local busy = self._pending ~= nil
 	local prod = self:_product()
 	local allowed = inv.crates_allowed == true
+	-- CAMBIO PROPIO: sin cajas a la venta ni guardadas, su tarjeta no esta
+	self._crate:set_visible(allowed or waiting > 0)
 	self._buy:set_visible(allowed and not all_owned)
 	self._odds_box:set_visible(allowed and not all_owned)
 	self._buy:set_disabled(busy)
@@ -690,6 +718,56 @@ function Locker._equipped(self, slot: string): string?
 	return inv.equipped and inv.equipped[slot] or nil
 end
 
+--- CAMBIO PROPIO (2026-12-28): una skin sin comprar: su precio en estrellas o en Robux.
+function Locker._premium_text(self, it: any): string
+	local _, ready = robux_product(it)
+	if it.premium then
+		return if ready then UICtx.commas(Prices.robux(it.product)) .. " ROBUX" else "ROBUX  ·  SOON"
+	end
+	local have = tonumber(self:_inv().stars) or 0
+	local price = Cosmetics.star_price(it) or 0
+	if have >= price then
+		return "GET: " .. UICtx.commas(price) .. " STARS"
+	end
+	return UICtx.commas(price) .. " STARS"
+end
+
+--- Con estrellas, dos toques: el primero pregunta, el segundo compra. Con Robux pregunta el cartel de Roblox.
+function Locker._premium_pressed(self, it: any, sub: any)
+	local se = self.ctx.session
+	if se == nil then
+		return
+	end
+	local p, ready = robux_product(it)
+	if ready and IS_ROBLOX then
+		self.ctx:sfx("click")
+		game:GetService("MarketplaceService"):PromptProductPurchase(game:GetService("Players").LocalPlayer, p.id)
+		return
+	end
+	local have = tonumber(self:_inv().stars) or 0
+	if have >= (Cosmetics.star_price(it) or math.huge) then
+		if self._premium_ask ~= it.id then
+			self._premium_ask = it.id
+			sub.Text = "TAP AGAIN TO CONFIRM"
+			self.ctx:sfx("click")
+			task.delay(4, function()
+				if self._premium_ask == it.id then
+					self._premium_ask = nil
+					if sub.Parent ~= nil then
+						sub.Text = self:_premium_text(it)
+					end
+				end
+			end)
+			return
+		end
+		self._premium_ask = nil
+		sub.Text = "..."
+		se:buy_unlock("skin:" .. it.id)
+		return
+	end
+	self.ctx:sfx("deny", -6.0)
+end
+
 function Locker._card(self, it: any, order: number, slot: string): TextButton
 	local s = UITheme.scale
 	local inv = self:_inv()
@@ -741,7 +819,7 @@ function Locker._card(self, it: any, order: number, slot: string): TextButton
 		then UITheme.color3(UITheme.to_rgba(UITheme.AMBER))
 		elseif rar and owned then c3(rar.color)
 		else Color3.fromRGB(150, 158, 180)
-	sub.Text = if equipped then "WEARING" elseif not owned then "LOCKED" elseif rar then string.upper(rar.name) else ""
+	sub.Text = if equipped then "WEARING" elseif not owned and for_sale(it) then self:_premium_text(it) elseif not owned then "LOCKED" elseif rar then string.upper(rar.name) else ""
 	sub.Position = UDim2.new(0, math.floor(8 * s), 1, -math.floor(18 * s))
 	sub.Size = UDim2.new(1, -math.floor(16 * s), 0, math.floor(12 * s))
 	sub.ZIndex = 42
@@ -749,8 +827,10 @@ function Locker._card(self, it: any, order: number, slot: string): TextButton
 	local host = self._host
 	host:_part(b, "BackgroundTransparency", 0.06)
 	host:_part(stroke, "Transparency", 1 - stroke.Transparency)
-	host:_part(img, "ImageTransparency", if owned then 1.0 else 0.3)
-	host:_part(name, "TextTransparency", if owned then 1.0 else 0.45)
+	-- (CAMBIO PROPIO: lo que se puede comprar se ve bien)
+	local seen = if owned then 1.0 elseif for_sale(it) then 0.8 else 0.3
+	host:_part(img, "ImageTransparency", seen)
+	host:_part(name, "TextTransparency", if seen > 0.5 then 1.0 else 0.45)
 	host:_part(sub, "TextTransparency", 1.0)
 	b.MouseEnter:Connect(function()
 		host:_part(b, "BackgroundTransparency", 0.12)
@@ -759,6 +839,10 @@ function Locker._card(self, it: any, order: number, slot: string): TextButton
 		host:_part(b, "BackgroundTransparency", 0.06)
 	end)
 	b.Activated:Connect(function()
+		if not owned and for_sale(it) then
+			self:_premium_pressed(it, sub)
+			return
+		end
 		if not owned then
 			self.ctx:sfx("deny", -6.0)
 			return
@@ -816,7 +900,13 @@ function Locker._rebuild(self)
 			table.insert(list, it)
 		end
 	end
-	local rank = { exclusive = 0, general = 0, legendary = 1, epic = 2, rare = 3, common = 4 }
+	-- CAMBIO PROPIO: las premium se ven siempre, con su precio en Robux
+	for _, it in Cosmetics.premiums() do
+		if it.kind == slot then
+			table.insert(list, it)
+		end
+	end
+	local rank = { exclusive = 0, general = 0, premium = 0, legendary = 1, epic = 2, rare = 3, common = 4 }
 	table.sort(list, function(a, b)
 		local oa, ob = inv.owned[a.id] == true, inv.owned[b.id] == true
 		if oa ~= ob then
@@ -896,7 +986,7 @@ function Locker.apply_layout(self)
 	-- window ran past the screen's foot): no line under the title (the odds name the rarities), no
 	-- footer (the title screen credits the flags), slimmer edges, tighter odds, a one-line note
 	self._crate_sub:set_visible(not compact)
-	self._foot:set_visible(not compact)
+	self._foot:set_visible(Cosmetics.FLAGS_READY and not compact)
 	self._panel:set_padding(if compact then 14 else 22, if compact then 10 else 20, if compact then 14 else 22, if compact then 10 else 20)
 	self._v:set_separation(if compact then 8 else 12)
 	self._odds_box:set_separation(if compact then 1 else 3)

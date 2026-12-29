@@ -52,7 +52,7 @@ MapView.SPAWN_MIN_RAD = 10
 MapView.SPAWN_MAX_RAD = 30
 
 local function report(site: string, err: any)
-	warn(string.format("[RoWorld] map view %s: %s", site, tostring(err)))
+	warn(string.format("[Conquistia] map view %s: %s", site, tostring(err)))
 end
 
 local _reported: { [string]: boolean } = {}
@@ -143,7 +143,7 @@ function MapView.new(): MapView
 	local backdrop = Instance.new("Frame")
 	backdrop.Name = "Backdrop"
 	backdrop.Size = UDim2.fromScale(1, 1)
-	backdrop.BackgroundColor3 = Color3.fromRGB(0x3c, 0x3c, 0x3c)
+	backdrop.BackgroundColor3 = Color3.fromRGB(0x0e, 0x0a, 0x0c)
 	backdrop.BorderSizePixel = 0
 	backdrop.ClipsDescendants = true
 	backdrop.Parent = gui
@@ -224,8 +224,12 @@ function MapView.new(): MapView
 		{
 			{ "glow", "FalloutGlow", overlay },
 			{ "roads", "RoadLayer", overlay },
+			{ "zone", "ZoneLayer", overlay }, -- CAMBIO PROPIO
+			{ "regions", "RegionLayer", overlay }, -- CAMBIO PROPIO
 			{ "ranges", "RangeLayer", overlay },
 			{ "structures", "StructureLayer", overlay },
+			{ "clash", "ClashLayer", moving }, -- CAMBIO PROPIO
+			{ "aims", "AimLayer", moving }, -- CAMBIO PROPIO
 			{ "units", "UnitLayer", moving },
 			{ "fx", "FxLayer", moving },
 			{ "labels", "NameLayer", labels },
@@ -655,6 +659,11 @@ function MapView.unit_at_screen(self: any, screen_pos: Vector2, radius_px: numbe
 	end
 	local v = call(self.layers.units, "unit_at_screen", screen_pos, r)
 	return if type(v) == "number" then v else -1
+end
+
+--- CAMBIO PROPIO: el jugador mando un ataque hacia `tile` (Map/AimLayer).
+function MapView.mark_attack(self: any, tile: number)
+	call(self.layers.aims, "mark", tile)
 end
 
 --- Aim preview: kind "nuke" / "boat" / "build" / "" (clear); see WorldView.set_aim.

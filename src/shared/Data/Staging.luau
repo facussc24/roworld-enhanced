@@ -5,7 +5,7 @@
 local Staging = {}
 
 --- Rofront Staging's universe id.
-Staging.UNIVERSE = 10769439627
+Staging.UNIVERSE = -1 -- CAMBIO PROPIO (2026-12-28): era la de RoWorld
 
 --- True in the Rofront Staging experience.
 function Staging.here(): boolean
