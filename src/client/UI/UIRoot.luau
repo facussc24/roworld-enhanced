@@ -282,6 +282,26 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 				self.quests_panel:refresh()
 			end
 		end)
+		self:_sig(session, "streak_changed", function()
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
+		end)
+		self:_sig(session, "streak_claimed", function(ok, reward)
+			if ok and type(reward) == "table" then
+				ctx:sfx("unlock")
+				local day_n = tonumber(reward.day) or 1
+				local st_n = tonumber(reward.stars) or 0
+				local mt_n = tonumber(reward.merit) or 0
+				local msg = if mt_n > 0
+					then Locale.t("streak_claimed_full", day_n, st_n, mt_n)
+					else Locale.t("streak_claimed_stars", day_n, st_n)
+				self:_on_notice(msg, 0)
+			end
+			if self.quests_panel ~= nil then
+				self.quests_panel:refresh()
+			end
+		end)
 		self:_sig(session, "building_started", function(mode)
 			self:_on_building(mode)
 		end)

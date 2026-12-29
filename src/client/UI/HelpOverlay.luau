@@ -257,16 +257,19 @@ HelpOverlay.SECTIONS = {
 --- (2026-10-25: the AGPL licence and its notices and the copyright notice; the flags, map icons, sprites
 --- and effects are RoWorld's own or public domain since that day, and the World map since 2026-10-26).
 --- NOTICE.md and LICENSE in the source have the full text.
+local _GameConfig: any = if typeof(game) == "Instance"
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameConfig)
+	else (require :: any)("../../shared/Data/GameConfig")
+
 HelpOverlay.LEGAL = {
-	"RoWorld is a modified version of OpenFront. © OpenFront and Contributors. Changes © 2026 Snick Co.",
-	"RoWorld is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, with the additional terms in its LICENSE file. It comes with ABSOLUTELY NO WARRANTY. The licence comes with RoWorld's source code.",
-	"Maps made with Natural Earth and NOAA ETOPO1 data (public domain). Country flags from Wikimedia Commons (public domain). Music by Rodrigo Flores.",
-	"RoWorld is not affiliated with or endorsed by OpenFront.",
+	(_GameConfig.GAME_NAME or "RoWorld Enhanced")
+		.. " is a modified version of RoWorld and OpenFront. © OpenFront and Contributors. RoWorld changes © 2026 Snick Co.",
+	"This game is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, with the additional terms in its LICENSE file. It comes with ABSOLUTELY NO WARRANTY. The licence comes with the source code.",
+	"Maps made with Natural Earth and NOAA ETOPO1 data (public domain). Country flags from Wikimedia Commons (public domain).",
+	"Not affiliated with or endorsed by OpenFront.",
 }
---- Where the source lives, under the credits: plain text with the GitHub mark, since Roblox games
---- can't link off-platform (2026-10-25: "Source <github logo> <repo>" at the bottom; the public repo is
---- lukechatton/roworld, lukechatton/rofront is private).
-HelpOverlay.SOURCE_REPO = "lukechatton/roworld"
+--- Where the source lives, under the credits: plain text with the GitHub mark (configured in Data/GameConfig).
+HelpOverlay.SOURCE_REPO = _GameConfig.SOURCE_REPO or "facussc24/roworld-enhanced"
 --- The card that pops up over the repo name when it's pressed (2026-10-25), and how long it stays.
 HelpOverlay.SOURCE_TIP = {
 	title = "Source code",

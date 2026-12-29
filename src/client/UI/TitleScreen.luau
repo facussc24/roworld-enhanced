@@ -19,6 +19,7 @@ local StarterButton = require("./StarterButton")
 local GeneralButton = require("./GeneralButton")
 local ShopButton = require("./ShopButton")
 local PartyPanel = require("./PartyPanel")
+local GameConfig = UICtx.data("GameConfig")
 local Signal = UITheme.core("Signal")
 
 local TitleScreen = W.class(W.Control)
@@ -37,9 +38,9 @@ TitleScreen.WORD_MAX_W = 0.35
 --- The credits line under the dock (desktop, phones). It points at the help window by its top-bar name
 --- (2026-10-25: "See Help & Credits" instead of "see How to play"; 2026-10-26: no map credit, the World
 --- map is RoWorld's own, made from public-domain data).
-TitleScreen.CREDITS = "© OpenFront and Contributors  ·  Music by Rodrigo Flores  ·  "
-	.. "GNU AGPL v3, no warranty: See Help & Credits"
-TitleScreen.CREDITS_SHORT = "© OpenFront and Contributors  ·  Music: Rodrigo Flores  ·  GNU AGPL v3"
+TitleScreen.CREDITS = (GameConfig.CREDITS_LINE or "© OpenFront and Contributors  ·  GNU AGPL v3")
+	.. "  ·  No warranty: See Help & Credits"
+TitleScreen.CREDITS_SHORT = GameConfig.CREDITS_LINE or "© OpenFront and Contributors  ·  GNU AGPL v3"
 
 local SHINE_HALF = 70.0 -- smoothstep(0, 70, |x - sweep - (y - y0) * 0.35|)
 
@@ -492,7 +493,7 @@ function TitleScreen._build_head(self)
 	self:add_child(self._glow)
 	self:move_child(self._glow, 3)
 
-	local word = GradientText.new("ROWORLD", 120, 900)
+	local word = GradientText.new(GameConfig.TITLE_WORDMARK or "ROWORLD", 120, 900)
 	word.spacing = 14
 	word.shadow = { color = Color3.new(0.0, 0.02, 0.08), alpha = 0.55, offset_y = 6, outline = 14 }
 	word:set_colors(Color3.new(1, 1, 1), Color3.new(1.0, 0.8, 0.52))

@@ -538,10 +538,11 @@ function Locker._refresh_crate(self)
 	local busy = self._pending ~= nil
 	local prod = self:_product()
 	local allowed = inv.crates_allowed == true
-	self._buy:set_visible(allowed and not all_owned)
+	local has_paid_prod = prod ~= nil and (tonumber(prod.id) or 0) > 0
+	self._buy:set_visible(allowed and not all_owned and (waiting > 0 or has_paid_prod))
 	self._odds_box:set_visible(allowed and not all_owned)
 	self._buy:set_disabled(busy)
-	local packs = allowed and not busy and waiting <= 0
+	local packs = allowed and not busy and waiting <= 0 and has_paid_prod
 	local save = if packs then self:_pack_saving(total - owned, "crate3") else nil
 	local save10 = if packs then self:_pack_saving(total - owned, "crate10") else nil
 	self._buy3:set_visible(save ~= nil and (self._tight or 0) < 2)
@@ -569,6 +570,8 @@ function Locker._refresh_crate(self)
 		self._note:set_text("Crates aren't available in your country. What you own stays yours.")
 	elseif all_owned then
 		self._note:set_text("You own every skin and flag.")
+	elseif waiting <= 0 and not has_paid_prod then
+		self._note:set_text(Locale.t("locker_free_only_note"))
 	elseif waiting <= 0 and prod == Products.crate_first then
 		self._note:set_text(string.format("Your first crate: %d instead of %d", self:_price(), Prices.robux("crate")))
 	elseif save ~= nil then

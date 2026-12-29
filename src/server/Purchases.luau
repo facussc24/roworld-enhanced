@@ -72,6 +72,12 @@ local FairCrates: any = if IS_ROBLOX
 local DailyQuests: any = if IS_ROBLOX
 	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.DailyQuests)
 	else require("../shared/Data/DailyQuests")
+local DailyStreak: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.DailyStreak)
+	else require("../shared/Data/DailyStreak")
+local GameConfig: any = if IS_ROBLOX
+	then require((game :: any):GetService("ReplicatedStorage"):WaitForChild("Airfront").Data.GameConfig)
+	else require("../shared/Data/GameConfig")
 
 local Purchases = {}
 
@@ -112,6 +118,9 @@ type Record = {
 	daily_day: number,
 	daily_prog: { [string]: number },
 	daily_claimed: { [string]: boolean },
+	--- 7-Day Daily Login Streak (Data/DailyStreak): last claimed step (0..7) and UTC day id
+	streak_day: number,
+	streak_last_day: number,
 }
 
 --- Reading a player's record when they join: GetAsync attempts and the waits between them. Roblox
@@ -335,6 +344,8 @@ local function clean(v: any, user_id: number?): Record
 		daily_day = 0,
 		daily_prog = {},
 		daily_claimed = {},
+		streak_day = 0,
+		streak_last_day = 0,
 	}
 	if type(v) ~= "table" then
 		v = {}
@@ -408,6 +419,8 @@ local function clean(v: any, user_id: number?): Record
 			end
 		end
 	end
+	rec.streak_day = math.clamp(math.floor(tonumber(v.streak_day) or 0), 0, DailyStreak.DAYS)
+	rec.streak_last_day = math.max(0, math.floor(tonumber(v.streak_last_day) or 0))
 	if type(v.payouts) == "table" then
 		for _, id in v.payouts do
 			if type(id) == "string" and #id <= 24 then
@@ -502,6 +515,8 @@ local function remember(player: any, rec: Record)
 		daily_day = rec.daily_day,
 		daily_prog = rec.daily_prog,
 		daily_claimed = rec.daily_claimed,
+		streak_day = rec.streak_day,
+		streak_last_day = rec.streak_last_day,
 	}
 end
 
@@ -522,8 +537,11 @@ local function now_s(): number
 	return if type(deps.now) == "function" then deps.now() else os.time()
 end
 
---- The starter pack's product exists here (Studio: always, its prompt is a test purchase).
+--- The starter pack's product exists here (disabled under Fair Play Zero-P2W).
 local function starter_on_sale(): boolean
+	if GameConfig.FAIR_PLAY then
+		return false
+	end
 	local p = Products[Starter.PRODUCT]
 	return p ~= nil and (p.id ~= 0 or deps.studio == true)
 end
@@ -571,6 +589,9 @@ local function notify(player: any)
 	end
 	if player ~= nil and deps.quests then
 		pcall(deps.quests, player, Purchases.quests_view(player))
+	end
+	if player ~= nil and deps.streak then
+		pcall(deps.streak, player, Purchases.streak_view(player))
 	end
 end
 
@@ -1711,6 +1732,80 @@ function Purchases.claim_quest(player: any, quest_id: any): (boolean, any)
 				end
 			end
 			reward = { id = quest_id, stars = target.stars, merit = target.merit, earned_crate = earned_crate }
+			return rec
+		end)
+	end)
+	if not ok then
+		return false, "store unavailable: " .. tostring(err)
+	end
+	if stored ~= nil then
+		remember(player, stored :: Record)
+		notify(player)
+	end
+	if reward == nil then
+		return false, why
+	end
+	return true, reward
+end
+
+--- Build the client-facing 7-Day Daily Login Streak payload for `player`.
+function Purchases.streak_view(player: any): any
+	local today = DailyStreak.day_id(now_s())
+	local i = inv[player]
+	local sday = if i ~= nil then (i.streak_day or 0) else 0
+	local last = if i ~= nil then (i.streak_last_day or 0) else 0
+	return DailyStreak.status(sday, last, today)
+end
+
+--- Claim today's 7-Day Daily Login Streak reward (Stars on Days 1-6, Stars + 50 Crate Shards on Day 7).
+--- Atomic DataStore update prevents double-claims across rapid clicks or multiple servers. Yields.
+function Purchases.claim_streak(player: any): (boolean, any)
+	local today = DailyStreak.day_id(now_s())
+	local known = settled_record(player)
+	if known ~= nil and known.streak_last_day == today and today > 0 then
+		return false, "already claimed"
+	end
+	local cur_week = FairCrates.week_id(now_s())
+	local reward: any = nil
+	local why = "already claimed"
+	local stored: Record? = nil
+	local ok, err = pcall(function()
+		update(player.UserId, function(old: any): any
+			reward = nil
+			local rec = clean(old, player.UserId)
+			stored = rec
+			local st = DailyStreak.status(rec.streak_day, rec.streak_last_day, today)
+			if not st.can_claim then
+				why = "already claimed"
+				return nil
+			end
+			local rew = st.reward
+			rec.streak_day = st.next_day
+			rec.streak_last_day = today
+			rec.stars = math.min(rec.stars + rew.stars, Purchases.MAX_STARS)
+			rec.stars_earned = math.min(rec.stars_earned + rew.stars, Purchases.MAX_STARS)
+			local earned_crate = false
+			if rew.merit > 0 then
+				if rec.merit_week ~= cur_week then
+					rec.merit_week = cur_week
+					rec.merit_week_crates = 0
+				end
+				if rec.merit_week_crates < FairCrates.WEEKLY_CAP then
+					rec.merit_pts += rew.merit
+					if rec.merit_pts >= FairCrates.POINTS_PER_CRATE then
+						rec.merit_pts -= FairCrates.POINTS_PER_CRATE
+						rec.merit_week_crates += 1
+						rec.credits.merit_crate = math.min((rec.credits.merit_crate or 0) + 1, Purchases.MAX_CREDITS)
+						earned_crate = true
+					end
+				end
+			end
+			reward = {
+				day = st.next_day,
+				stars = rew.stars,
+				merit = rew.merit,
+				earned_crate = earned_crate,
+			}
 			return rec
 		end)
 	end)

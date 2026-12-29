@@ -53,6 +53,7 @@ local General = require(script.Parent.General) :: any
 local Subscription = require(Shared.Data.Subscription) :: any
 local FairCrates = require(Shared.Data.FairCrates) :: any
 local DailyQuests = require(Shared.Data.DailyQuests) :: any
+local GameConfig = require(Shared.Data.GameConfig) :: any
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -63,9 +64,8 @@ local ServerMain = {}
 ServerMain.server = nil :: any
 --- Messages a client may send per second before the rest is ignored (intents have their own 30/s).
 ServerMain.MAX_MESSAGES_PER_SEC = 90
---- The production experience (Rofront; build/publish.json). Other experiences running this code
---- (Rofront Staging) stay off the services production shares.
-ServerMain.PROD_UNIVERSE = 10768172922
+--- The production experience (configured in Data/GameConfig.UNIVERSE_ID; 0 = MemoryStore only).
+ServerMain.PROD_UNIVERSE = GameConfig.UNIVERSE_ID
 --- Team games and parties in production (docs/teams-and-parties.md; always on in Staging and Studio).
 ServerMain.TEAM_GAMES_LIVE = true
 --- SETTING messages per second per client (clients throttle each section to 2/s).
@@ -265,7 +265,12 @@ function ServerMain.start()
 	if RunService:IsStudio() then
 		local u = workspace:GetAttribute("AF_LOBBY_URL")
 		lobby_url = if type(u) == "string" and u ~= "" then u else nil
-	elseif LobbyHttp.ENABLED and game.GameId == ServerMain.PROD_UNIVERSE then
+	elseif
+		GameConfig.USE_EXTERNAL_LOBBY_SERVICE
+		and LobbyHttp.ENABLED
+		and ServerMain.PROD_UNIVERSE > 0
+		and game.GameId == ServerMain.PROD_UNIVERSE
+	then
 		-- (only the production experience: the service is one shared lobby list, and another
 		-- experience, like Rofront Staging, must not show up in it; MemoryStore is its own per experience)
 		lobby_url = LobbyHttp.BASE_URL
@@ -799,6 +804,7 @@ function ServerMain.start()
 			send(player, OP.CREDITS, Purchases.credits(player))
 			send(player, OP.INVENTORY, inventory_of(player))
 			send(player, OP.QUESTS, Purchases.quests_view(player))
+			send(player, OP.STREAK, Purchases.streak_view(player))
 			if Subscription.id() ~= "" then
 				send(player, OP.GENERAL, General.state(player))
 			end
@@ -1043,6 +1049,19 @@ function ServerMain.start()
 			task.spawn(function()
 				local ok, res = Purchases.claim_quest(player, qid)
 				send(player, OP.QUEST_CLAIMED, ok, if ok then qid else tostring(res), if ok then res else nil)
+				if ok and type(res) == "table" and res.earned_crate then
+					send(player, OP.NOTICE, "¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.", 0)
+				end
+			end)
+		elseif op == OP.CLAIM_STREAK then
+			local c_used = credit_budget[player] or 0
+			if c_used >= ServerMain.MAX_CREDIT_USES_PER_SEC then
+				return
+			end
+			credit_budget[player] = c_used + 1
+			task.spawn(function()
+				local ok, res = Purchases.claim_streak(player)
+				send(player, OP.STREAK_CLAIMED, ok, res)
 				if ok and type(res) == "table" and res.earned_crate then
 					send(player, OP.NOTICE, "¡Cofre Gratis desbloqueado! (100/100 Fragmentos) Abrilo en el Locker.", 0)
 				end
@@ -1426,6 +1445,9 @@ function ServerMain.start()
 		end,
 		quests = function(player: Player, qview: any)
 			send(player, OP.QUESTS, qview)
+		end,
+		streak = function(player: Player, sview: any)
+			send(player, OP.STREAK, sview)
 		end,
 		bought = function(player: Player, kind: string, count: number?, spent: number?)
 			if kind == "starter" then

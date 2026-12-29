@@ -290,23 +290,27 @@ function CrateButton.refresh(self)
 	local s = self.ctx.session
 	local inv = if s ~= nil and s.inventory ~= nil then s.inventory else nil
 	local credits = if s ~= nil and type(s.credits) == "table" then (tonumber(s.credits.crate) or 0) else 0
+	local free_crates = if s ~= nil and type(s.credits) == "table" then (tonumber(s.credits.merit_crate) or 0) else 0
 	local owned = Cosmetics.crate_owned(inv and inv.owned or {})
 	local allowed = inv ~= nil and inv.crates_allowed == true
 	local all_owned = owned >= #Cosmetics.all()
+	local has_paid_crate = (Products.crate ~= nil and (tonumber(Products.crate.id) or 0) > 0)
+		or (Products.crate_first ~= nil and (tonumber(Products.crate_first.id) or 0) > 0)
 	-- (Studio diag "crate_btn": a forced look for screenshots)
 	local fake = self._fake
 	if fake == "waiting" then
 		allowed, credits = true, 2
 	elseif fake == "first" or fake == "offer" then
-		allowed, credits, all_owned = true, 0, false
+		allowed, credits, all_owned, has_paid_crate = true, 0, false, true
 		inv = { crates_bought = if fake == "first" then 0 else 1 }
 	elseif fake == "calm" then
-		allowed = false
+		allowed, free_crates = false, 0
 	end
+	local open_n = (if allowed then credits else 0) + free_crates
 	local state, text, badge, icon = "calm", "LOCKER", nil, false
-	if allowed and credits > 0 then
-		state, text, badge = "waiting", "OPEN", tostring(credits)
-	elseif allowed and not all_owned then
+	if open_n > 0 then
+		state, text, badge = "waiting", "OPEN", tostring(open_n)
+	elseif allowed and has_paid_crate and not all_owned then
 		state, text = "offer", "CRATES"
 		local first = Products.crate_first
 		if (inv.crates_bought or 0) <= 0 and first and first.id ~= 0 then

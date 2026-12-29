@@ -127,6 +127,9 @@ Protocol.OP = {
 	QUESTS = 49, -- server → client: ({ day, quests = { { id, metric, goal, progress, claimed, stars, merit } } })
 	CLAIM_QUEST = 50, -- client → server: (quest_id: string)
 	QUEST_CLAIMED = 51, -- server → client: (ok: boolean, quest_id_or_err: string, reward: any?)
+	STREAK = 52, -- server → client: ({ today, streak_day, last_claim_day, next_day, can_claim, claimed_today, reward })
+	CLAIM_STREAK = 53, -- client → server: claim today's 7-day login streak reward (Data/DailyStreak)
+	STREAK_CLAIMED = 54, -- server → client: (ok: boolean, reward_or_err: any)
 }
 
 Protocol.INTENT_TYPES = {

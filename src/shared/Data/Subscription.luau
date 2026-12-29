@@ -14,6 +14,9 @@
 -- dashboard when the build that offers it goes to prod.
 local IS_ROBLOX = typeof(game) == "Instance"
 local Staging: any = if IS_ROBLOX then require((script :: any).Parent.Staging) else (require :: any)("./Staging")
+local GameConfig: any = if IS_ROBLOX
+	then require((script :: any).Parent.GameConfig)
+	else (require :: any)("./GameConfig")
 
 local Subscription = {}
 
@@ -31,7 +34,14 @@ Subscription.SKINS = {
 }
 
 --- The subscription's id in this experience ("" where there is none).
+--- Uses GameConfig.SUBSCRIPTION_ID first; neutralizes upstream Snick IDs when USE_UPSTREAM_IDS=false.
 function Subscription.id(): string
+	if type(GameConfig.SUBSCRIPTION_ID) == "string" and GameConfig.SUBSCRIPTION_ID ~= "" then
+		return GameConfig.SUBSCRIPTION_ID
+	end
+	if not GameConfig.USE_UPSTREAM_IDS then
+		return ""
+	end
 	return if Staging.here() then Subscription.STAGING else Subscription.ID
 end
 

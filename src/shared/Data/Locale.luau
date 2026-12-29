@@ -41,6 +41,10 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	},
 	merit_won_stars = { es = "¡Cofre Gratis: +%d Stars!", en = "Free Crate: +%d Stars!" },
 	merit_won_item = { es = "¡Cofre Gratis: %s (%s)!", en = "Free Crate: %s (%s)!" },
+	locker_free_only_note = {
+		es = "Juntá 100 Fragmentos jugando para abrir Cofres Gratis",
+		en = "Collect 100 Shards by playing to open Free Crates",
+	},
 
 	-- Daily Quests
 	quests_btn = { es = "★ Misiones", en = "★ Quests" },
@@ -62,6 +66,20 @@ local STRINGS: { [string]: { es: string, en: string } } = {
 	quest_wins = { es = "Ganá %d partida", en = "Win %d match" },
 	quest_nukes = { es = "Interceptá o lanzá %d nukes", en = "Intercept or launch %d nukes" },
 	quest_bounties = { es = "Cobrá o sobreviví %d Bounty", en = "Claim or survive %d Bounty" },
+
+	-- 7-Day Daily Login Streak
+	streak_title = { es = "RACHA DIARIA (7 DÍAS)", en = "7-DAY LOGIN STREAK" },
+	streak_claim_btn = { es = "Cobrar Día %d", en = "Claim Day %d" },
+	streak_claimed_today = { es = "✓ Cobrado hoy", en = "✓ Claimed today" },
+	streak_day_prefix = { es = "D%d", en = "D%d" },
+	streak_claimed_stars = {
+		es = "¡Racha Día %d: +%d Stars!",
+		en = "Day %d Streak: +%d Stars!",
+	},
+	streak_claimed_full = {
+		es = "¡Racha Día %d: +%d Stars · +%d Fragmentos de Cofre!",
+		en = "Day %d Streak: +%d Stars · +%d Crate Shards!",
+	},
 
 	-- Bounty System (Anti-Snowball)
 	bounty_lvl_1 = { es = "Amenaza", en = "Threat" },
