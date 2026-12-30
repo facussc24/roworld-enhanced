@@ -1025,16 +1025,19 @@ function Sim._apply_intent(self: any, id: number, it: { [string]: any })
 	end
 	if kind == "attack" then
 		self._order_aim = tile -- CAMBIO PROPIO: el ataque avanza hacia donde toco (SimAttacks._aim_delay)
-		self:intent_attack(id, tile, _num(it, "ratio", Rules.DEFAULT_ATTACK_RATIO))
+		local sent = self:intent_attack(id, tile, _num(it, "ratio", Rules.DEFAULT_ATTACK_RATIO))
+		if sent and self._ranked then self._ranked:action(id, self.tick) end
 		self._order_aim = nil
 	elseif kind == "boat" then
-		self:launch_boat(id, tile, _num(it, "ratio", Rules.DEFAULT_ATTACK_RATIO))
+		local sent = self:launch_boat(id, tile, _num(it, "ratio", Rules.DEFAULT_ATTACK_RATIO))
+		if sent and self._ranked then self._ranked:action(id, self.tick) end
 	elseif kind == "build" then
 		-- `amount`: a bulk upgrade (level after level, each at the
 		-- next price, until one can't be afforded); only ever more than one level on an existing
 		-- structure
 		local kname = _str(it, "kind")
 		local ok, upgraded = self:try_build(id, kname, tile)
+		if ok and self._ranked then self._ranked:action(id, self.tick) end
 		local n = math.clamp(_int(it, "amount", 1), 1, Sim.MAX_INTENT_AMOUNT)
 		for _ = 2, n do
 			if not ok or not upgraded then
@@ -1050,6 +1053,7 @@ function Sim._apply_intent(self: any, id: number, it: { [string]: any })
 			if not self:launch_nuke(id, kname, tile) then
 				break
 			end
+			if self._ranked then self._ranked:action(id, self.tick) end
 		end
 	elseif kind == "retreat" then
 		self:retreat(id, _int(it, "attack_id", 0))

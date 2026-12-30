@@ -42,6 +42,8 @@ La configuración de publicación va en **`src/shared/Data/GameConfig.luau`**. N
 - [ ] En el teléfono, comprobar que entren las tres opciones. En Solo cambiar mapa y dificultad, terminar una partida y volver al menú. Comprobar que la tarjeta de rango abra y cierre.
 - [ ] Con dos cuentas, entrar a Multiplayer en el mismo servidor. Probar todos contra todos y equipos. Verificar nombres, contador de personas, aviso de bots, cancelación de cola y grupo.
 - [ ] Entrar a Competitive desde las dos cuentas. Confirmar World, súper y armas avanzadas. Revisar que una sala casual llena no mande a World.
+- [ ] En Competitive con una cuenta y bots, verificar que diga Practice y que el Elo no cambie aunque ganes. La carrera por estrellas sigue aparte.
+- [ ] Con dos cuentas fuera de un grupo, verificar el filtro HUMANS. Jugar más de un minuto, dar dos órdenes válidas por cuenta separadas por 10 segundos y conquistar terreno de la otra persona. Al abandonar una cuenta, verificar los dos puntajes y volver a entrar en un servidor nuevo. Ver [casos de Elo](./docs/elo.md).
 - [ ] Probar un puerto súper desde el mar, el ataque dirigido y una bomba contra un aliado. Revisar el mapa, los íconos y la consola en el cliente real.
 - [ ] Ganar estrellas, equipar una skin, salir y volver. Confirmar saldo, rango y equipamiento. Studio usa un almacén distinto con sufijo _studio.
 - [ ] Revisar el producto Rainbow y el flujo de recibos en Roblox antes de dar la tienda por validada. Una compra real consume Robux.

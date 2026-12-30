@@ -12,7 +12,7 @@ La versión candidata está armada para probar. La lista de abajo describe el c�
 6. Competitive abre una sala pública de World. Su cola está separada de las dos colas casuales. Se avisa que los bots completan los lugares vacíos.
 7. Hay tres opciones principales. Solo permite configurar mapa y dificultad. Multiplayer agrupa todos contra todos y equipos. Competitive agrega armas avanzadas y edificios súper. Double Gold, Sinking Bombs y Crown quedan fuera del menú.
 8. Arsenal y Skins tienen accesos nuevos. Skins muestra el saldo. Se conservaron Party e Invite.
-9. La tarjeta de rango abre la lista de rangos y muestra el progreso.
+9. La tarjeta distingue la carrera por estrellas del [Elo competitivo](./docs/elo.md). Se puede filtrar por humanos en la tabla de Competitive. Falta probar con dos cuentas en Roblox.
 
 ## Decisiones de diseño abiertas
 

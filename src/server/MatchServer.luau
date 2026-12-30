@@ -39,6 +39,7 @@ local Stars: any = if Net then require(Net.Parent.Data.Stars) else require("../s
 local Emotes: any = if Net then require(Net.Parent.Data.Emotes) else require("../shared/Data/Emotes")
 
 
+local CompetitiveElo = if Net then require(script.Parent.CompetitiveElo) else require("./CompetitiveElo")
 local MatchServer = {}
 MatchServer.__index = MatchServer
 --- Bot players dress like players (they must look like people): this share wears a flag, this share a
@@ -660,7 +661,7 @@ end
 --- The peer's connection went away (Roblox PlayerRemoving).
 function MatchServer.peer_disconnected(self: any, peer: any)
 	self._pending_join[peer] = nil
-	self:_drop_participant(peer)
+	self:_drop_participant(peer, true)
 	self._last_join_msec[peer] = nil
 	self._last_resync_msec[peer] = nil
 	self._last_ping_msec[peer] = nil
@@ -1069,14 +1070,29 @@ function MatchServer.cosmetics_map(self: any): { [number]: any }
 	return map
 end
 
+-- Competitive only. Nation IDs let the leaderboard locate other players
+-- without sending account IDs, rating history or the admin bot list.
+function MatchServer._competitive_roster(self: any): { number }?
+	if not self._mp_sim or self._mp_sim.game_mode ~= "competitive" then return nil end
+	local ids = {}
+	for _, peer in self._order do
+		local part = self._participants[peer]
+		if part and not part.spectator and part.owner > 0 and self._mp_sim.o_bot[part.owner] ~= 1
+			and self.deps.elo and self.deps.elo:is_player(peer) then
+			table.insert(ids, part.owner)
+		end
+	end
+	return ids
+end
+
 --- Everyone (and every watcher) gets the whole map again.
 function MatchServer._broadcast_cosmetics(self: any)
 	if self._mp_sim == nil then
 		return
 	end
-	local map = self:cosmetics_map()
+	local map, humans = self:cosmetics_map(), self:_competitive_roster()
 	for _, peer in self._order do
-		self:_send(peer, OP.COSMETICS, map)
+		self:_send(peer, OP.COSMETICS, map, humans)
 	end
 end
 
@@ -1149,6 +1165,9 @@ function MatchServer._ensure_owner(self: any, peer: any): number
 			end
 			-- the Arsenal the player has unlocked, and their Stars for this match
 			self:_apply_unlocks(peer)
+			if sim._ranked then
+				sim._ranked:reconnect(part.owner, tonumber(part.uid), sim.tick)
+			end
 			part.paid = false
 			if self._tracker ~= nil then
 				self._tracker:watch(part.owner)
@@ -1185,7 +1204,7 @@ function MatchServer._send_snapshot(self: any, peer: any)
 	self.stats.bytes_sent += buffer.len(snap)
 	self:_send(peer, OP.SNAPSHOT, part.owner, snap)
 	-- (outside the Sim: who wears what, for this mirror)
-	self:_send(peer, OP.COSMETICS, self:cosmetics_map())
+	self:_send(peer, OP.COSMETICS, self:cosmetics_map(), self:_competitive_roster())
 end
 
 --- Adds a participant to the running match and sends them the full state (late join). Joiners added
@@ -1254,6 +1273,48 @@ function MatchServer._abort_match(self: any, reason: string)
 	self:_set_stage(STAGE_IDLE, 0.0)
 end
 
+-- Freeze the field once, after the server assigns starts. Existing accounts can
+-- reconnect to their original nation. Late joins and spectators cannot score.
+function MatchServer._begin_elo(self: any, sim: any)
+	if not self.deps.elo or not self.deps.lobby or sim.game_mode ~= "competitive" then return end
+	local seats = {}
+	for _, peer in self._order do
+		local p = self._participants[peer]
+		if p and not p.spectator and p.owner > 0 then
+			local profile = self.deps.elo:profile(peer)
+			if profile then
+				table.insert(seats, {
+					uid = tonumber(p.uid), owner = p.owner, rating = profile.rating, party = self:_party_of(p),
+				})
+			end
+		end
+	end
+	sim._ranked = CompetitiveElo.new(sim, seats)
+	for _, peer in self._order do
+		local p = self._participants[peer]
+		if p and not p.spectator then
+			local eligible = sim._ranked and sim._ranked.byOwner[p.owner]
+			self:_send(peer, OP.NOTICE, if eligible then "Elo requires direct PvP and 1 minute of play. Bots never count."
+				else "Practice · No eligible human rival or rating unavailable. No Elo change.", MatchServer.NOTICE_INFO)
+		end
+	end
+end
+
+function MatchServer._step_elo(self: any, sim: any)
+	local field = sim._ranked
+	if not field then return end
+	local results = field:step(sim, sim.phase == PHASE_OVER)
+	if not results then return end
+	sim._ranked = nil
+	for _, peer in self._order do
+		local p = self._participants[peer]
+		if p and field.byOwner[p.owner] and not results[tonumber(p.uid)] then
+			self:_send(peer, OP.NOTICE, "No qualifying PvP result · Elo unchanged", MatchServer.NOTICE_INFO)
+		end
+	end
+	if next(results) then self.deps.elo:settle(results) end
+end
+
 function MatchServer._step_once(self: any)
 	local sim = self._mp_sim
 	local t0 = os.clock()
@@ -1299,7 +1360,9 @@ function MatchServer._step_once(self: any)
 	end
 	if self._stage == STAGE_SPAWN and sim.phase == PHASE_PLAYING then
 		self:_set_stage(STAGE_PLAYING, 0.0)
+		self:_begin_elo(sim)
 	end
+	if sim._ranked then self:_step_elo(sim) end
 	if sim.phase == PHASE_OVER and self._stage ~= STAGE_OVER then
 		self:_set_stage(STAGE_OVER, MatchServer.RESULTS_SEC)
 	end
@@ -1339,12 +1402,16 @@ function MatchServer._remove(self: any, peer: any)
 	self._intent_budget[peer] = nil
 end
 
-function MatchServer._drop_participant(self: any, peer: any)
+function MatchServer._drop_participant(self: any, peer: any, disconnected: boolean?)
 	local part = self._participants[peer]
 	if part == nil then
 		return
 	end
 	local owner = part.owner
+	if self._mp_sim and self._mp_sim._ranked then
+		self._mp_sim._ranked:leave(owner, self._mp_sim.tick, disconnected == true)
+		self:_step_elo(self._mp_sim)
+	end
 	-- walking away from a running match: Stars for what was done so far
 	self:_pay(peer, true)
 	-- CAMBIO PROPIO (2026-12-28), arreglo: al volver a entrar cobraba otra vez lo mismo. Lo ya pagado no cuenta mas
@@ -1354,6 +1421,7 @@ function MatchServer._drop_participant(self: any, peer: any)
 	self:_remove(peer)
 	if self._mp_sim ~= nil and owner ~= 0 then
 		self._mp_sim:remove_human(owner)
+		if self._mp_sim.game_mode == "competitive" then self:_broadcast_cosmetics() end
 	end
 	local st = self._stage
 	if #self._order == 0 and (st == STAGE_SPAWN or st == STAGE_PLAYING or st == STAGE_OVER) then

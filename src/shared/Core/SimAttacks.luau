@@ -948,6 +948,7 @@ function SimAttacks.install(C: any)
 				end
 				a.chew = 0.0
 				a.head = -1
+				if taken == 0 and not neutral and self._ranked then self._ranked:contact(at, tg) end
 				conquer(self, t, at, a)
 				a.last_tile = t
 				taken += 1

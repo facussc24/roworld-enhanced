@@ -240,6 +240,7 @@ function Session.new(env: { [string]: any }?)
 	--- The Arsenal (Data/Arsenal): `stars` = the Stars balance (Data/Stars), `unlocks` = the items
 	--- unlocked (set), `loaded` once the server's inventory arrived. `starter`: the starter pack's offer
 	--- (Session._starter_of; false = none).
+	self.elo = nil :: any
 	self.inventory = {
 		owned = {},
 		equipped = {},
@@ -275,6 +276,7 @@ function Session.new(env: { [string]: any }?)
 	--- the last party state (nil: parties are off on this server)
 	self.party = nil :: any
 	--- the last COSMETICS map of the public match (who wears what), applied to every rebuilt mirror
+	self.competitive_players = nil :: { [number]: boolean }?
 	self._cosmetics_map = {} :: { [any]: any }
 
 	self.mode = MODE_TITLE
@@ -1523,6 +1525,11 @@ function Session._on_net(self: any, op: number, ...: any)
 		end
 		self.credits = clean
 		self:_emit("credits_changed", clean)
+	elseif op == OP.ELO then
+		local v = ...
+		if v == false or (type(v) == "table" and type(v.rating) == "number" and type(v.games) == "number") then
+			self.elo = v
+		end
 	elseif op == OP.INVENTORY then
 		local inv = ...
 		if type(inv) == "table" then
@@ -1630,7 +1637,13 @@ function Session._on_net(self: any, op: number, ...: any)
 			self:_emit("party_changed", st)
 		end
 	elseif op == OP.COSMETICS then
-		local map = ...
+		local map, ids = ...
+		self.competitive_players = nil
+		if type(ids) == "table" then
+			local players = {}
+			for _, id in ids do players[id] = true end
+			self.competitive_players = players
+		end
 		if type(map) == "table" then
 			self._cosmetics_map = map
 			if self.mode == MODE_MULTI and self.state_mode == MODE_MULTI and self.state ~= nil then

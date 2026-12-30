@@ -7,6 +7,7 @@ local UITheme = require("./UITheme")
 local UICtx = require("./UICtx")
 local Paint = require("./Paint")
 local GameModes = UICtx.data("GameModes")
+local CompetitiveRanks = UICtx.data("CompetitiveRanks")
 
 local ModeCards = {}
 ModeCards.__index = ModeCards
@@ -104,6 +105,13 @@ function ModeCards.layout(self, w: number, compact: boolean)
 		if lineWidth > room then
 			line.TextSize = math.max(9, math.floor(line.TextSize * room / lineWidth))
 		end
+		if m.id == "competitive" then
+			self._eloLine = line
+			self._short = compact or cw < 255
+			self._eloSize, self._room = if compact then 10 else 14, room
+			self._eloKey = nil
+			self:refresh_rating()
+		end
 		local play = Paint.box(b, if compact then 10 else 16, if compact then 9 else 16, if compact then 56 else 78, if compact then 18 else 26, Color3.new(1, 1, 1), 13)
 		play.ZIndex = 4
 		local pt = Paint.text(play, look.tag, 0, 0, if compact then 56 else 78, if compact then 18 else 26, if compact then 10 else 13, Paint.INK, 900, Enum.TextXAlignment.Center)
@@ -145,6 +153,17 @@ function ModeCards.set_busy(self, on: boolean)
 	for _, b in self.cards do
 		b.BackgroundTransparency = if on then 0.5 else 0
 	end
+end
+
+function ModeCards.refresh_rating(self)
+	if not self._eloLine then return end
+	local ses = self.ctx.session
+	local s = CompetitiveRanks.label(if ses then ses.elo else nil, self._short)
+	if s == self._eloKey then return end
+	self._eloKey = s
+	local width = UITheme.text_width(s, self._eloSize, 600)
+	self._eloLine.TextSize = math.max(9, math.floor(self._eloSize * math.min(1, self._room / math.max(1, width))))
+	self._eloLine.Text = s
 end
 
 function ModeCards.online_status(self, id: string, label: string)

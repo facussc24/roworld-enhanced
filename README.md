@@ -7,7 +7,7 @@ es una versión modificada de **OpenFront** (© OpenFront and Contributors). Lic
 ## Qué tiene que RoWorld no tiene
 - **Solo** permite elegir mapa y dificultad para jugar contra la computadora con reglas Classic.
 - **Multiplayer** ofrece todos contra todos o equipos con reglas Classic en salas públicas.
-- **Competitive** tiene su propia cola en World con edificios súper, coaliciones y armas avanzadas. No hay puntuación competitiva separada.
+- **Competitive** tiene su propia cola en World con edificios súper, coaliciones y armas avanzadas. El [Elo competitivo](./docs/elo.md) depende del combate real entre personas. Las estrellas son progreso de carrera.
 - En los dos modos online se ven los lugares reservados antes de entrar. En la sala se ve cuánta gente llegó. Al terminar la cuenta, los bots completan los lugares libres aunque haya una sola persona.
 - **Partida** con ataques dirigidos, regiones con nombre, prórroga y metas cortas para el jugador nuevo. The Ring y Eight Realms son mapas propios.
 - **Con otros jugadores:** avisos en el mapa (atacar, defender, bomba, tregua) y gestos sobre tu nación.
@@ -32,6 +32,8 @@ Desde la raíz, con Node y Lune, se puede armar y revisar el lugar sin abrir Stu
 node armador/armar.js Conquistia.rbxlx publicar
 lune run armador/verificar.luau Conquistia.rbxlx
 lune run tests/conquistia_menu.luau
+lune run tests/competitive_elo.luau
+lune run tests/competitive_match.luau
 lune run tests/classic_mode.luau
 lune run tests/lobbies.luau
 lune run tests/quick_play.luau

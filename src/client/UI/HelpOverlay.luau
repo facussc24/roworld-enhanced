@@ -280,6 +280,12 @@ HelpOverlay.SECTIONS = {
 		text = "Solo lets you choose a map and difficulty against bots. Multiplayer offers free-for-all and team games with Classic rules. Competitive plays on World. In both online modes, bots fill empty seats when the countdown ends. You may be the only human. Competitive adds all weapons, coalitions and super buildings.",
 	},
 	{
+		icon = "crown",
+		color = "gold",
+		title = "Competitive Elo",
+		text = "Start at 1000 Elo. Open the leaderboard, tap HUMANS and select a rival to find them. Fight a human outside your party and outlast them. Both must play for a minute, give two successful orders at least 10 seconds apart and fight over land. Bots, Stars and practice never affect Elo. Against the same rival in 24 hours, games count 100%, 50%, 25%, then zero. Leaving counts as a loss after qualifying. A dropped connection has 30 seconds to return.",
+	},
+	{
 		icon = "city",
 		color = "gold",
 		title = "Super buildings (Competitive)",

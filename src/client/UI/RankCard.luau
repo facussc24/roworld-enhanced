@@ -6,6 +6,7 @@ local UICtx = require("./UICtx")
 local UITheme = require("./UITheme")
 local Paint = require("./Paint")
 local Ranks = UICtx.data("Ranks")
+local CompetitiveRanks = UICtx.data("CompetitiveRanks")
 
 local RankCard = {}
 RankCard.__index = RankCard
@@ -23,6 +24,8 @@ function RankCard.refresh(self, x: number, y: number, compact: boolean)
 	local inv = if ses ~= nil then ses.inventory else nil
 	local earned = if type(inv) == "table" then tonumber(inv.stars_earned) or 0 else 0
 	local key = string.format("%d %d %s %d %.2f", x, y, tostring(compact), earned, UITheme.scale)
+	local elo = if ses then ses.elo else nil
+	key ..= CompetitiveRanks.label(elo) .. tostring(if elo then elo.games else 0)
 	if key == self._key then
 		return
 	end
@@ -59,7 +62,7 @@ function RankCard.refresh(self, x: number, y: number, compact: boolean)
 		end
 		-- Two columns so the whole ladder fits a landscape phone. Tap anywhere on it to close.
 		local width = if compact then 304 else 372
-		local height = 192
+		local height = 232
 		local panel = UICtx.make("TextButton", {
 			Name = "RankList", Text = "", AutoButtonColor = false, BorderSizePixel = 0,
 			Position = UDim2.fromOffset(math.max(0, x + w - width), math.max(0, math.min(y, self.ctx.vp.Y - height - 6))),
@@ -71,7 +74,7 @@ function RankCard.refresh(self, x: number, y: number, compact: boolean)
 			local t = Paint.text(panel, str, dx, dy, len, 19, size, color, weight)
 			t.TextWrapped, t.ZIndex = false, 11
 		end
-		label("RANKS   /   " .. UICtx.commas(earned) .. " STARS", 12, 8, width-42, 13, Paint.INK, 900)
+		label("CAREER   /   " .. UICtx.commas(earned) .. " STARS", 12, 8, width-42, 13, Paint.INK, 900)
 		label("×", width-26, 7, 20, 19, Paint.INK, 900)
 		label(if nx then UICtx.commas(left) .. " Stars to " .. nx else "Top rank", 12, 29, width-24, 12, Paint.INK_2, 700)
 		local rows = math.ceil(#Ranks.LIST / 2)
@@ -86,6 +89,12 @@ function RankCard.refresh(self, x: number, y: number, compact: boolean)
 			label(r[1], dx+5, dy, column-62, 11, color, 700)
 			label(UICtx.commas(r[2]), dx+column-54, dy, 53, 11, color, 800)
 		end
+		label("COMPETITIVE   /   " .. CompetitiveRanks.label(elo), 12, 186, width-24, 12, Paint.INK, 900)
+		local note = "Fight another player to earn Elo"
+		if elo and elo.games > 0 then
+			note = string.format("Rated matches %d   ·   Last change %+d", elo.games, elo.last or 0)
+		end
+		label(note, 12, 206, width-24, 11, Paint.INK_2, 700)
 		panel.Activated:Connect(function() self:close() end)
 	end)
 end

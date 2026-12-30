@@ -107,7 +107,7 @@ function Row.new(c: any)
 	self.mark = T.icon_rect("alliance", 13.0, T.GREEN)
 	self.mark.size_flags_vertical = W.SHRINK_CENTER
 	h:add_child(self.mark)
-	-- game admins only: a person icon on real players' rows (Session.admin_bots; nobody else gets it)
+	-- A person icon in Competitive and in admin diagnostics.
 	self.human = T.icon_rect("users", 13.0, T.CYAN)
 	self.human.size_flags_vertical = W.SHRINK_CENTER
 	self.human:set_visible(false)
@@ -234,8 +234,15 @@ end
 -- Leaderboard
 -- ---------------------------------------------------------------------------------------------
 
---- Game admins only (Session.admin_bots): a real player, not a bot filling the lobby.
+local function competitive_players(ctx)
+	local ses = ctx.session
+	return if ses and ses.mode == ses.MODE_MULTI then ses.competitive_players else nil
+end
+
+--- The competitive roster is independent of the admin diagnostics.
 function Leaderboard.is_real_player(ctx: any, o: any): boolean
+	local players = competitive_players(ctx)
+	if players then return players[o.id] == true end
 	local bots = if ctx.session ~= nil then ctx.session.admin_bots else nil
 	return bots ~= nil and o.kind == UITheme.core("Defs").KIND_HUMAN and not bots[o.id]
 end
@@ -274,7 +281,7 @@ function Leaderboard.new(c: any)
 	sp.size_flags_horizontal = W.EXPAND_FILL
 	sp:set_mouse_filter(W.MOUSE_IGNORE)
 	self._header:add_child(sp)
-	-- game admins only: show just the real players
+	-- Filter for humans in Competitive, including when a lobby has many bots.
 	self.humans_only = false
 	local hf = T.button("HUMANS", "ChipButton", "", 22.0)
 	hf.toggle_mode = true
@@ -486,9 +493,9 @@ function Leaderboard.refresh(self)
 	if s == nil then
 		return
 	end
-	local admin = ctx.session ~= nil and ctx.session.admin_bots ~= nil
-	self._humans_btn:set_visible(admin)
-	local humans_only = admin and self.humans_only
+	local showFilter = competitive_players(ctx) ~= nil or (ctx.session ~= nil and ctx.session.admin_bots ~= nil)
+	self._humans_btn:set_visible(showFilter)
+	local humans_only = showFilter and self.humans_only
 	-- Closed (every match starts so): only the pill can show (not on a phone); the rows and the panel
 	-- are filled when it opens (set_open). (2026-10-27: a closed board sorted the ranking, filled its
 	-- hidden rows and laid its hidden panel out every second.)
@@ -522,7 +529,7 @@ function Leaderboard.refresh(self)
 			r:set_row(ranking[i], i)
 		end
 	end
-	-- pinned below the top: your own row, and for admins the real players (up to a cap)
+	-- pinned below the top: your own row, and eligible views of real players (up to a cap)
 	local cap = if ctx.compact then Leaderboard.ADMIN_PINS_COMPACT else Leaderboard.ADMIN_PINS
 	local pins, humans, more = {}, 0, 0
 	for i = shown + 1, #ranking do

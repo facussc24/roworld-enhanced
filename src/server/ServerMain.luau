@@ -47,6 +47,7 @@ local Analytics = require(script.Parent.Analytics) :: any
 local ServerPerf = require(script.Parent.ServerPerf) :: any
 local AdminCheck = require(script.Parent.AdminCheck) :: any
 local DsGate = require(script.Parent.DsGate) :: any
+local EloStore = require(script.Parent.EloStore) :: any
 local Handoff = require(script.Parent.Handoff) :: any
 local Purchases = require(script.Parent.Purchases) :: any
 local Rewards = require(script.Parent.Rewards) :: any
@@ -518,7 +519,67 @@ function ServerMain.start()
 	end
 
 	local paying = 0 -- CAMBIO PROPIO: pagos de estrellas en curso
+	-- Elo is independent of inventory and solo reports. Only this server can
+	-- establish a real Player's ID and send a competitive outcome to the store.
+	local elo: any = { records = {} }
+	local okDB, eloDB = pcall(function()
+		local suffix = if RunService:IsStudio() then "_studio" else ""
+		return DsGate.wrap(DataStoreService:GetDataStore("ConquistiaElo1" .. suffix))
+	end)
+	function elo:load(player: Player)
+		local ok, value = false, nil :: any
+		if okDB then
+			for attempt = 1, 3 do
+				ok, value = pcall(EloStore.read, eloDB, player.UserId)
+				if ok then break end
+				if attempt < 3 then task.wait(attempt) end
+			end
+		end
+		if player.Parent ~= Players then return end
+		if not ok then report_once("Elo.load", value or eloDB) end
+		-- A late read cannot overwrite a newer result.
+		if self.records[player] == nil then
+			self.records[player] = if ok then value else false
+			send(player, OP.ELO, self.records[player])
+		end
+	end
+	function elo:is_player(peer: any): boolean
+		return typeof(peer) == "Instance" and peer:IsA("Player") and peer.Parent == Players
+			and (peer.UserId > 0 or RunService:IsStudio())
+	end
+	function elo:profile(peer: any): any
+		if not self:is_player(peer) then return nil end
+		return self.records[peer] or nil
+	end
+	function elo:settle(results: any)
+		local id, time = HttpService:GenerateGUID(false), os.time()
+		for uid, duels in results do
+			paying += 1
+			task.spawn(function()
+				local ok, value, capped
+				for attempt = 1, 3 do
+					ok, value, capped = pcall(EloStore.save, eloDB, uid, id, time, duels)
+					if ok then break end
+					if attempt < 3 then task.wait(attempt * 2) end
+				end
+				paying -= 1
+				if not ok then report_once("Elo.save", value) end
+				local player = Players:GetPlayerByUserId(uid)
+				if player then
+					if ok then
+						self.records[player] = value
+						send(player, OP.ELO, value)
+						send(player, OP.NOTICE, if capped then "Repeat opponent limit · Elo unchanged"
+							else string.format("Competitive · %d Elo (%+d)", value.rating, value.last), 0)
+					else
+						send(player, OP.NOTICE, "Could not confirm your Elo save. Check your rank on rejoin.", 1)
+					end
+				end
+			end)
+		end
+	end
 	local server = MatchServer.new({
+		elo = elo,
 		lobby = if is_match_server then lobby_hooks() else nil,
 		-- the head shots bot players wear beside their names (Roblox user ids; server only)
 		bot_faces = BotFaces,
@@ -801,6 +862,7 @@ function ServerMain.start()
 			SettingsStore.replay(player, function(data: any)
 				send(player, OP.SETTINGS, data)
 			end)
+			if elo.records[player] ~= nil then send(player, OP.ELO, elo.records[player]) end
 			send(player, OP.CREDITS, Purchases.credits(player))
 			send(player, OP.INVENTORY, inventory_of(player))
 			if Subscription.id() ~= "" then
@@ -1512,6 +1574,7 @@ function ServerMain.start()
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	Players.PlayerAdded:Connect(function(player: Player)
+		task.spawn(elo.load, elo, player)
 		task.spawn(Purchases.load, player)
 		task.spawn(check_policy, player)
 		task.spawn(General.joined, player)
@@ -1527,6 +1590,7 @@ function ServerMain.start()
 		end
 	end)
 	for _, p in Players:GetPlayers() do
+		task.spawn(elo.load, elo, p)
 		task.spawn(Purchases.load, p)
 		task.spawn(check_policy, p)
 		task.spawn(General.joined, p)
@@ -1538,6 +1602,7 @@ function ServerMain.start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		server:peer_disconnected(player)
+		elo.records[player] = nil
 		listening[player] = nil
 		hop_at[player] = nil
 		local i = table.find(listening_list, player)

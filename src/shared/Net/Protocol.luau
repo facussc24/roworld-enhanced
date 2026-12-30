@@ -101,7 +101,7 @@ Protocol.OP = {
 	INVENTORY = 32, -- ({ owned = { id }, equipped = { skin?, flag? }, crates_bought, crates_allowed, stars,
 	-- unlocks = { key }, starter = false | { state = "ready" } | { state = "active", left = s } })
 	CRATE_RESULT = 33, -- (ok: boolean, item_id_or_reason: string) an OPEN_CRATE's answer
-	COSMETICS = 34, -- ({ [owner_id] = { skin?, flag?, face? } }) the match's equipped cosmetics, whole map
+	COSMETICS = 34, -- ({ [owner_id] = { skin?, flag?, face? } }) whole map, plus competitive player nation IDs
 	STARS = 35, -- ({ lines = { {key, amount} }, total, balance, double }) Stars paid for a match
 	UNLOCK_RESULT = 36, -- (key: string, ok: boolean, reason: string?) a BUY_UNLOCK's answer
 	HOP_RESULT = 37, -- (going: boolean) a SOLO_HOP's answer: true = the teleport is on its way, false =
@@ -121,6 +121,7 @@ Protocol.OP = {
 	SEND_PING = 43, -- client → server: (kind: "attack"|"defend"|"nuke_warn"|"truce", tile: number)
 	PING = 44, -- server → client: ({ kind, tile, owner, name })
 	SEND_EMOTE = 45, -- client → server: (emote_id: string)
+	ELO = 47, -- server -> client only. Rating summary or false if unavailable.
 	EMOTE = 46, -- server → client: ({ emote_id, owner, name })
 }
 

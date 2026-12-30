@@ -51,6 +51,12 @@ end
 local Cards = loadUI("ModeCards")
 local Title = loadUI("TitleScreen")
 local Rank = loadUI("RankCard")
+local Board = loadUI("Leaderboard")
+ctx.session.mode, ctx.session.MODE_MULTI = 2, 2
+ctx.session.competitive_players = { [1] = true, [4] = true }
+assert(Board.is_real_player(ctx, { id = 4 }) and not Board.is_real_player(ctx, { id = 3 }))
+ctx.session.mode = 1
+assert(not Board.is_real_player(ctx, { id = 4 }))
 local Shortcut = loadUI("TitleShortcut")
 local joined, cancelled, solo = {}, 0, 0
 local t = setmetatable({
@@ -86,6 +92,9 @@ ctx.compact = true
 menu:layout(440, true)
 t:_refresh_mp()
 assert(#menu.cards == 3 and not t._mp_row.visible)
+ctx.session.elo = { rating = 1008, games = 1, last = 8 }
+t:_refresh_mp()
+assert(menu._eloLine.Text == "1008 Elo")
 nodes.Mode_classic.Activated:Fire()
 nodes.Mode_multiplayer.Activated:Fire()
 assert(t._mp_row.visible and t._cards[1].mode == "ffa" and t._cards[2].mode == "team")
@@ -108,6 +117,7 @@ t:_quick_play(t._cards[1].mode)
 assert(joined[3] == "world")
 t:set_public({ state = "line", mode = "world" })
 menu:layout(900, false)
+assert(menu._eloLine.Text == "Silver · 1008 Elo")
 assert(menu._tags.competitive.Text == "CANCEL")
 nodes.Mode_competitive.Activated:Fire()
 assert(cancelled == 3)

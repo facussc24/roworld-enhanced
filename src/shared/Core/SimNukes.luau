@@ -656,6 +656,7 @@ function SimNukes.install(C)
 		end
 		local o_killer = self.o_killer
 		for _, o in order do
+			if self._ranked then self._ranked:contact(n.owner, o) end
 			self:_nuke_troops(o, n.kind, lost[o], before[o])
 			if o_tiles[o] <= 0 then
 				o_killer[o] = n.owner

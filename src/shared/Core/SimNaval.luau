@@ -216,6 +216,7 @@ function SimNaval.install(C)
 		-- On landing, the tile is taken for free and every soldier
 		-- on board starts an attack from it.
 		local troops = u.troops
+		if tg ~= 0 and self._ranked then self._ranked:contact(id, tg) end
 		self:conquer(t, id, nil)
 		if tg ~= 0 then
 			self:msg(id, Defs.MSG_GOOD, string.format("Your transport landed in %s", self.o_name[tg]))
