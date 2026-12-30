@@ -128,53 +128,6 @@ function UIAdvisor.check_threats(self: any)
 	end
 end
 
---- First-match coach marks driven by what is happening.
-function UIAdvisor.check_tips(self: any)
-	local ctx = self.ctx
-	local ui = self.ui
-	local s = ctx.state
-	local o = ctx:my()
-	if s == nil or o == nil or not ctx:alive_player() or s.phase ~= Defs.PHASE_PLAYING or ui:screen() ~= "play" then
-		return
-	end
-	local secs = ctx:match_seconds()
-	if secs > 3.4 then -- after "THE WAR BEGINS" has faded
-		ui.coach:offer("expand", function()
-			return self:frontier_point()
-		end)
-	end
-	if secs > 22.0 then
-		ui.coach:offer("ratio", function()
-			local sl = ui.bar._slider
-			if sl ~= nil and sl:is_visible_in_tree() then
-				return UICtx.rect_center(sl:get_global_rect())
-			end
-			return Vector2.new(-1, -1)
-		end)
-	end
-	local city_cost = ctx.rules:cost("city")
-	if secs > 25.0 and o.gold >= city_cost and city_cost > 0 then
-		ui.coach:offer("city", function()
-			local cb = ui.bar:button("city")
-			local b = if cb ~= nil and cb:is_visible_in_tree() then cb else ui.bar._tray_btn
-			if b ~= nil and b:is_visible_in_tree() then
-				return UICtx.rect_center(b:get_global_rect())
-			end
-			return Vector2.new(-1, -1)
-		end)
-	end
-	local ns = ctx.borders:neighbour_ids()
-	if #ns > 0 and secs > 8.0 then
-		local first = ns[1]
-		ui.coach:offer("contact", function()
-			return if s:get_owner(first) ~= nil then ctx:tile_screen_pos(s:label_tile(first)) else Vector2.new(-1, -1)
-		end, s:owner_name(first))
-	end
-	if ctx.borders:has_coast() and secs > 40.0 then
-		ui.coach:offer("boat")
-	end
-end
-
 --- A new player's floor under the army outside the tutorial (which keeps its own while it runs):
 --- in the player's first Data/Tutorial.ROOKIE_MATCHES matches an order leaves ROOKIE_FLOOR of the
 --- army's cap at home, from the time it arms (Data/Tutorial.floor_armed: FLOOR_ARM of the cap, or
@@ -195,22 +148,6 @@ function UIAdvisor.check_floor(self: any)
 	if Tut.floor_armed(o.troops or 0, o.max_troops or 0, played) then
 		ctx.troop_floor = Tut.ROOKIE_FLOOR
 	end
-end
-
---- The floor held an order back (UICtx.floor_held): the first time in a match, and then at most
---- once a minute, a tip on the Attack bar says why (the tutorial's card does while it runs).
-function UIAdvisor.on_floor_held(self: any)
-	local ui = self.ui
-	if (ui.tutorial ~= nil and ui.tutorial.active) or not self:cooldown("floor", 60000) then
-		return
-	end
-	ui.coach:offer("floor", function()
-		local sl = ui.bar._slider
-		if sl ~= nil and sl:is_visible_in_tree() then
-			return UICtx.rect_center(sl:get_global_rect())
-		end
-		return Vector2.new(-1, -1)
-	end)
 end
 
 --- Screen point of a neutral tile on our frontier (for the "expand" tip), or (-1, -1).

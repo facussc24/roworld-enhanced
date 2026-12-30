@@ -229,7 +229,6 @@ function MapView.new(): MapView
 			{ "ranges", "RangeLayer", overlay },
 			{ "structures", "StructureLayer", overlay },
 			{ "clash", "ClashLayer", moving }, -- CAMBIO PROPIO
-			{ "aims", "AimLayer", moving }, -- CAMBIO PROPIO
 			{ "units", "UnitLayer", moving },
 			{ "fx", "FxLayer", moving },
 			{ "labels", "NameLayer", labels },
@@ -673,9 +672,9 @@ function MapView.unit_at_screen(self: any, screen_pos: Vector2, radius_px: numbe
 	return if type(v) == "number" then v else -1
 end
 
---- CAMBIO PROPIO: el jugador mando un ataque hacia `tile` (Map/AimLayer).
-function MapView.mark_attack(self: any, tile: number)
-	call(self.layers.aims, "mark", tile)
+--- Hit-test only the plates actually on screen, including the part over water.
+function MapView.structure_at_screen(self: any, pos: Vector2): number?
+	return call(self.layers.structures, "structure_at_screen", pos)
 end
 
 --- Aim preview: kind "nuke" / "boat" / "build" / "" (clear); see WorldView.set_aim.

@@ -276,6 +276,7 @@ function SimAI:tick(sim)
 		end
 		if self.started[id] == 0 then
 			self:_first_attack(sim, id)
+			Coop.check()
 			continue
 		end
 		next_think[id] = t + NATION_THINK + rng:randi_range(-3, 3)

@@ -123,7 +123,7 @@ do
 			end
 		end
 		expect(good, "the soundtrack manifest fills every mood with uploaded tracks")
-		expect(st.credit == "Music by Rodrigo Flores", "and carries the credit")
+		expect(st.credit == "Music: APM Music, via Roblox", "and carries the credit")
 	else
 		print("  skip the soundtrack manifest (not generated yet)")
 	end

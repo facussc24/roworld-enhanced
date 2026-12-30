@@ -90,7 +90,7 @@ function NextMatch.new(c: any)
 		return l
 	end
 	self._solo_text = card("troops", "SOLO", "", "PLAY SOLO", self.solo)
-	card("users", "ONLINE", "Real players from around the world, up to 50 in a match.", "PLAY ONLINE", self.public)
+	card("users", "ONLINE", "Multiplayer or Competitive. Bots fill empty seats.", "SEE MODES", self.public)
 	self._back = T.button("See results", "GhostButton", "", 40.0)
 	self._back.size_flags_horizontal = W.SHRINK_CENTER
 	self._back:set_font_size(13)

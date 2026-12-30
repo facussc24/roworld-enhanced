@@ -10,7 +10,7 @@ GameModes.LIST = {
 	-- sin mejoras para elegir, coalicion ni armas extra. Queda el premio por conquistar una region (se muestra al
 	-- acercarse: UI/RegionCard)
 	{ id = "classic", name = "Classic", plain = true, blurb = "Hold 80% of the land. From 15:00 the goal drops every minute." },
-	{ id = "competitive", name = "Competitive", specials = true, blurb = "Every weapon, upgrades to choose, and a level 3 city, port or factory turns super." },
+	{ id = "competitive", name = "Competitive", specials = true, blurb = "Level 3 cities, ports and factories can turn super. Bots fill empty seats." },
 	{ id = "double", name = "Double Gold", zone = "double", specials = true, blurb = "Twice the gold for everyone, and a level 3 city, port or factory turns super." },
 	{ id = "sink", name = "Sinking Bombs", zone = "sink", blurb = "Bombs sink the land. Nobody can take a crater back, ever." },
 	{ id = "crown", name = "Crown", zone = "hill", blurb = "At 10:00 the centre opens. Hold it for 5 minutes and you win." },
@@ -30,17 +30,18 @@ function GameModes.get(id: any): any
 	return GameModes.LIST[1]
 end
 
---- El modo de una sala publica "PUBLIC MATCH", sacado de su id: el mismo en todos los servidores, sin
---- guardar nada. World y los juegos por equipos son siempre clasicos.
+-- Menu actions are separate from the rulesets. Both casual queues use Classic.
+GameModes.MENU = {
+	{ id = "classic", name = "Solo" },
+	{ id = "multiplayer", name = "Multiplayer" },
+	{ id = "competitive", name = "Competitive" },
+}
+
 function GameModes.of_lobby(lobby_id: any, lobby_mode: any): string
-	if type(lobby_id) ~= "string" or (lobby_mode ~= nil and lobby_mode ~= "ffa") then
-		return GameModes.DEFAULT
+	if type(lobby_id) == "string" and lobby_mode == "world" then
+		return "competitive"
 	end
-	local h = 7
-	for i = 1, #lobby_id do
-		h = (h * 31 + string.byte(lobby_id, i)) % 1000003
-	end
-	return GameModes.LIST[h % #GameModes.LIST + 1].id
+	return GameModes.DEFAULT
 end
 
 return GameModes

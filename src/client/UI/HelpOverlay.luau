@@ -252,7 +252,7 @@ HelpOverlay.SECTIONS = {
 		icon = "atom",
 		color = "red",
 		title = "Nukes & SAMs",
-		text = "A Missile Silo lets you launch Atom bombs, Hydrogen bombs and MIRVs. Blasts erase troops and structures and leave fallout: land that stays poisoned until someone re-conquers it, slowly and at a high cost. SAM Launchers shoot down bombs aimed inside their range ({sam_r} tiles), but only a few of a MIRV's many warheads.",
+		text = "A Missile Silo lets you launch Atom bombs, Hydrogen bombs and MIRVs. Blasts erase troops and structures and leave fallout: land that stays poisoned until someone re-conquers it, slowly and at a high cost. SAM Launchers shoot down bombs aimed inside their range ({sam_r} tiles at level 1). Upgrades increase range and add a missile slot. Silos also gain one slot per level. Only a few of a MIRV's many warheads can be intercepted. You cannot target allied land.",
 	},
 	{
 		icon = "crown",
@@ -260,7 +260,7 @@ HelpOverlay.SECTIONS = {
 		title = "Win at 80%",
 		text = "Hold {win}% of the world's land to win (fallout doesn't count). From 15:00 it's overtime: the land needed drops 3% every minute, so nobody can hide forever. Multiplayer matches end after 40 minutes and the largest nation wins. Lose all your land and you're out.",
 	},
-	-- CAMBIO PROPIO (2026-12-29): lo nuestro (Core/SimRegions, Core/SimUpgrades, Data/GameModes, Data/Specials)
+	-- CAMBIO PROPIO (2026-12-29): lo nuestro (Core/SimRegions, Data/GameModes, Data/Specials)
 	{
 		icon = "globe",
 		color = "amber",
@@ -274,22 +274,16 @@ HelpOverlay.SECTIONS = {
 		text = "When one nation runs away with the match ({coal_from}% of the land and well ahead of the second), everybody turns on it: attacking it costs {coal_loss}% fewer troops and goes faster until it drops below {coal_end}%. If it is you, make allies and build Defense Posts.",
 	},
 	{
-		icon = "star",
-		color = "gold",
-		title = "Upgrades (not in Classic)",
-		text = "Four times in a match you choose one upgrade out of three. It lasts until the match ends and everybody gets them; they are never sold. In the middle of the match everyone except the leader chooses twice, so nobody is out of it early.",
-	},
-	{
 		icon = "crown",
 		color = "gold",
 		title = "Game modes",
-		text = "Click a mode card on the title to play it; public matches take turns. Classic: the essentials. Competitive: every weapon, upgrades, coalitions and super buildings. Double Gold: everyone earns twice as much, with super buildings. Sinking Bombs: a bombed crater sinks forever; nobody can own it or sail through it. Crown: at 10:00 the golden circle opens; own 60% of it and your clock runs, and 5 minutes on it wins the match. Lose the circle and the clock slowly falls back.",
+		text = "Solo lets you choose a map and difficulty against bots. Multiplayer offers free-for-all and team games with Classic rules. Competitive plays on World. In both online modes, bots fill empty seats when the countdown ends. You may be the only human. Competitive adds all weapons, coalitions and super buildings.",
 	},
 	{
 		icon = "city",
 		color = "gold",
-		title = "Super buildings (Competitive, Double Gold)",
-		text = "Upgrade a city, a port or a factory to level 3 and it turns super, one of each per nation. Super City: on high ground it is a Fortress and defends the land around it; on plains it is a Market and trains that stop there pay 50% more. Super Port: its warships start as veterans. Super Factory: its trains earn double. On the map they are bigger, gold and with a star.",
+		title = "Super buildings (Competitive)",
+		text = "Upgrade a city, a port or a factory to level 3 and it turns super, one of each per nation. Super City: on high ground it is a Fortress and defends the land around it; on plains it is a Market and trains that stop there pay 50% more. Super Port: its warships start as veterans. Super Factory: its trains earn double. Look for a gold star. Hover over a building or tap your own to see its bonus. A captured duplicate stays at its level and takes over if you lose the active one.",
 	},
 }
 --- The "Credits & licence" card, last: the AGPL's Appropriate Legal Notices (a copyright notice, no

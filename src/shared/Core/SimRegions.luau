@@ -179,6 +179,7 @@ function SimRegions.tick(sim: any)
 		return
 	end
 	for n, r in rg.list do
+		Coop.check()
 		local was = rg.holder[n]
 		local now = 0
 		if was > 0 and sim.o_alive[was] == 1 and rg:share(n, was) >= SimRegions.LOSE_SHARE then

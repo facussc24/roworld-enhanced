@@ -5,7 +5,7 @@ local fs = require("@lune/fs")
 local Defs = require("../src/shared/Core/Defs")
 
 local failures, checks = 0, 0
-for _, line in string.split(fs.readFile("tools/parity/sort_ref.txt"), "\n") do
+for _, line in string.split(fs.readFile("tools/parity/sort_ref.txt"):gsub("\r\n", "\n"), "\n") do
 	if line == "" then
 		continue
 	end

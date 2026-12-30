@@ -1,4 +1,9 @@
 --!nocheck
+-- Isolated legacy economy fixture. The live Fair Play catalog is covered by conquistia_release.
+local fixtureConfig = require("../src/shared/Data/GameConfig")
+fixtureConfig.FAIR_PLAY = false
+
+
 -- Owed Stars (2026-11-13): since Nov 10 Roblox refused so many writes to the Purchases store that
 -- 50,000-97,000 match payouts a day failed every retry and were dropped. Now a payout whose write
 -- fails is owed: shown, carried by the player's next write, tried again, kept in MemoryStore when

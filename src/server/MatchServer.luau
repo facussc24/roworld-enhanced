@@ -1448,6 +1448,7 @@ function MatchServer.lobby_info(self: any, peer: any): { [string]: any }
 		countdown_s = math.max(self._stage_time, 0.0),
 		elapsed_s = elapsed,
 		players = names,
+		humans = humans,
 		watchers = watchers,
 		votes = votes,
 		votes_needed = math.max(votes_needed, vote_min),

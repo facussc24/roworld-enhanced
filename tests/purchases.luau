@@ -1,4 +1,9 @@
 --!nocheck
+-- Isolated legacy economy fixture. The live Fair Play catalog is covered by conquistia_release.
+local fixtureConfig = require("../src/shared/Data/GameConfig")
+fixtureConfig.FAIR_PLAY = false
+
+
 -- Robux purchases (server/Purchases.luau): a receipt becomes a stored credit before it is granted,
 -- a retried receipt is granted again without a second credit, a store outage is "not processed"
 -- (Roblox retries), credits are spent one at a time.
@@ -55,6 +60,9 @@ Purchases.configure({
 	end,
 })
 
+Products.crate10.id = 710
+Products.crate_first.id = 700
+Products.crate.id = 701
 Products.takeover.id = 777
 Purchases.load(P)
 expect(#notified == 1 and notified[1] == 0, "load: no credits, the client told")
@@ -469,6 +477,12 @@ do
 			seen[p] = i
 		end,
 	})
+	-- Simulate a private grant without assigning a real production entitlement.
+	local Cosmetics = require("../src/shared/Data/Cosmetics")
+	local original = Cosmetics.granted
+	Cosmetics.granted = function(uid)
+		return if uid == F.UserId then { "tie_dye" } else original(uid)
+	end
 	local fk = "u" .. F.UserId
 	rows[fk] = { owned = { stripes = true }, equipped = { skin = "stripes" } }
 	Purchases.load(F)
@@ -503,6 +517,7 @@ do
 	Purchases.release(F)
 	Purchases.load(F)
 	expect(seen[F].equipped.skin == "tie_dye", "no record at all yet: owned and worn too")
+	Cosmetics.granted = original
 end
 
 -- the 3-crate pack (Data/Products crate3): one receipt, three crate credits, three crates bought;

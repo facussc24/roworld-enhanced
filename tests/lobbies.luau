@@ -59,19 +59,19 @@ do
 		ids[e.id] = true
 	end
 	expect(not ids.world and ids.europe and ids.bigmap, "the free-for-all rotation: every map but World (its own lobby)")
-	-- PUBLIC MATCH (a free-for-all join) takes World's seats too; World's and a team game's only their own
+	-- Each queue must keep its own seats.
 	local kinds_ffa = LobbyRules.takes_from("ffa")
-	expect(table.find(kinds_ffa, "ffa") and table.find(kinds_ffa, "world") and #kinds_ffa == 2, "a free-for-all join takes ffa and world")
+	expect(kinds_ffa[1] == "ffa" and #kinds_ffa == 1, "casual seats are separate")
 	expect(#LobbyRules.takes_from("world") == 1 and #LobbyRules.takes_from("team") == 1, "world and team joins: their own kind")
 	local wl = { id = "w", status = "open", mode = "world", starts = 100, players = 0, max = 50 }
 	local fl = { id = "f", status = "open", starts = 100, players = 0, max = 50 }
 	local tl = { id = "t", status = "open", mode = "team", starts = 100, players = 0, max = 50 }
 	local ffa_spec = LobbyRules.take_spec("ffa", 1, { "1" }, 0)
 	local world_spec = LobbyRules.take_spec("world", 1, { "1" }, 0)
-	expect(LobbyRules.fits(wl :: any, ffa_spec) and LobbyRules.fits(fl :: any, ffa_spec), "PUBLIC MATCH fits World's lobby and a free-for-all")
+	expect(not LobbyRules.fits(wl :: any, ffa_spec) and LobbyRules.fits(fl :: any, ffa_spec), "casual never fits Competitive")
 	expect(not LobbyRules.fits(tl :: any, ffa_spec), "... never a team game")
 	expect(LobbyRules.fits(wl :: any, world_spec) and not LobbyRules.fits(fl :: any, world_spec), "WORLD fits only World's lobby")
-	-- World's lobbies half an interval after the free-for-alls', so PUBLIC MATCH's soonest alternates
+	-- World's lobbies half an interval after the free-for-alls', to stagger server starts
 	local t0 = 5000
 	local fs = LobbyRules.missing_starts({}, t0, "ffa", 1)
 	local ws = LobbyRules.missing_starts({}, t0, "world", 1, nil, fs)
@@ -124,7 +124,7 @@ do
 		end
 	end
 	local share = soonest_world / math.max(1, soonest_world + soonest_ffa)
-	expect(share > 0.3 and share < 0.7, string.format("PUBLIC MATCH's soonest is World's lobby %.0f%% of the time", share * 100))
+	expect(soonest_ffa > 0 and share == 0, string.format("PUBLIC MATCH's soonest is World's lobby %.0f%% of the time", share * 100))
 	local late_ok = true
 	for i = 2, #gaps do
 		late_ok = late_ok and gaps[i] >= LobbyRules.WORLD_STAGGER_S
@@ -143,8 +143,7 @@ expect(LobbyRules.pick_map(maps, {}, 0.0) == "a" and LobbyRules.pick_map(maps, {
 expect(LobbyRules.pick_map(maps, { "b" }, 0.9) == "a", "recent maps are skipped")
 expect(LobbyRules.pick_map(maps, { "a", "b" }, 0.3) ~= "c", "weight 0 never picked (falls back to recent)")
 
--- the free-for-all playlist: never World while there are other maps (its own lobby takes PUBLIC MATCH's
--- seats); World alone (the real map list for a while on 2026-10-26) is the whole rotation
+-- World only appears in the casual rotation if it is the only map.
 do
 	local w = LobbyRules.public_weights({ { id = "world", weight = 30 }, { id = "europe", weight = 6 } })
 	expect(#w == 1 and w[1].id == "europe", "World left out of a rotation that has other maps")

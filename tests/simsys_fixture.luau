@@ -98,6 +98,10 @@ function F.new_sim(seed: number?): any
 	local self = setmetatable({}, C)
 	self.rng = Rng.new(seed or 1)
 	self.difficulty = 1
+	self.team_names = {}
+	self.winner_team = 0
+	self.gold_mult = 1
+	self.region_held = {}
 	self.max_humans = 1
 	self:_init_state(F.map)
 	self:_init_attacks()

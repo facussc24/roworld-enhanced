@@ -11,6 +11,8 @@ for _, name in ipairs({
 	"UDim",
 	"UDim2",
 	"NumberRange",
+	"NumberSequence",
+	"NumberSequenceKeypoint",
 }) do
 	(getfenv() :: any)[name] = (roblox :: any)[name]
 end

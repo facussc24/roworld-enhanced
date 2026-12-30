@@ -1,7 +1,5 @@
 --!nonstrict
--- CAMBIO PROPIO (2026-12-29, V2): el menu empieza por los modos. Cinco fichas grandes, cada una con su color y su
--- dibujo de casillas: tocar una es jugarla ya, con el mapa y la dificultad de abajo. Antes eran tres pasos
--- (PLAY SOLO, elegir, START) y 14 de cada 100 nuevos no pasaban del titulo (Data/Tutorial).
+-- CAMBIO PROPIO: tres opciones. Las dos online muestran sus salas antes de entrar.
 --   ModeCards.new(ctx, on_play(mode_id)) -> { node, layout(w, compact) }
 local TweenService = game:GetService("TweenService")
 local W = require("./Widgets")
@@ -14,11 +12,9 @@ local ModeCards = {}
 ModeCards.__index = ModeCards
 
 local LOOK = {
-	classic = { col = Paint.TEAL, icon = "globe", line = "Conquer the world" },
-	competitive = { col = Color3.fromRGB(214, 78, 84), icon = "star", line = "All weapons, upgrades" },
-	double = { col = Color3.fromRGB(233, 160, 28), icon = "gold", line = "Twice the gold" },
-	sink = { col = Paint.BLUE, icon = "atom", line = "Bombs sink the land" },
-	crown = { col = Paint.PLUM, icon = "crown", line = "Hold the centre" },
+	classic = { col = Paint.TEAL, icon = "globe", tag = "PLAY", line = "Map and difficulty of your choice", short = "Play vs bots" },
+	multiplayer = { col = Color3.fromRGB(44, 99, 183), icon = "users", tag = "ONLINE", line = "Free-for-all or teams", short = "FFA or teams" },
+	competitive = { col = Color3.fromRGB(184, 56, 72), icon = "crown", tag = "ONLINE", line = "World · Super buildings", short = "World · Supers" },
 }
 
 function ModeCards.new(ctx: any, on_play: (string) -> ())
@@ -28,6 +24,7 @@ function ModeCards.new(ctx: any, on_play: (string) -> ())
 	self.node:set_mouse_filter(W.MOUSE_IGNORE)
 	self.canvas = UICtx.canvas(self.node.gui, "Modes")
 	self.cards = {}
+	self._tags, self._labels = {}, {}
 	return self
 end
 
@@ -58,12 +55,12 @@ function ModeCards.layout(self, w: number, compact: boolean)
 		c:Destroy()
 	end
 	table.clear(self.cards)
-	local n = #GameModes.LIST
+	local n = #GameModes.MENU
 	local gap = if compact then 8 else 12
 	local cw = math.floor((w - gap * (n - 1)) / n)
 	local h = if compact then 78 else 132
 	self.node:set_min_size(Vector2.new(w, h + 6))
-	for i, m in GameModes.LIST do
+	for i, m in GameModes.MENU do
 		local look = LOOK[m.id] or LOOK.classic
 		local x = (i - 1) * (cw + gap)
 		local b = UICtx.make("TextButton", {
@@ -86,9 +83,10 @@ function ModeCards.layout(self, w: number, compact: boolean)
 			ZIndex = 3,
 		}, b)
 		mosaic(art, cw - 10, h - 10, 40 + i)
-		local px = if compact then 30 else 54
+		local px = if cw < 118 then 0 elseif compact then 28 else 54
 		local ic = Paint.icon(b, look.icon, cw - px - (if compact then 9 else 14), if compact then 8 else 12, px, Color3.new(1, 1, 1))
 		ic.ZIndex = 4
+		ic.Visible = px > 0
 		local name = Paint.text(b, string.upper(m.name), if compact then 10 else 16, h - (if compact then 40 else 62), cw - (if compact then 14 else 26), if compact then 20 else 26, if compact then 13 else 19, Color3.new(1, 1, 1), 900)
 		name.TextWrapped = false
 		name.TextScaled = false
@@ -98,14 +96,22 @@ function ModeCards.layout(self, w: number, compact: boolean)
 		if want > room then
 			name.TextSize = math.max(10, math.floor(name.TextSize * room / want))
 		end
-		local line = Paint.text(b, look.line, if compact then 10 else 16, h - (if compact then 22 else 36), cw - (if compact then 14 else 26), if compact then 14 else 20, if compact then 10 else 14, Color3.new(1, 1, 1), 600)
+		local line = Paint.text(b, if compact or cw < 255 then look.short else look.line, if compact then 10 else 16, h - (if compact then 22 else 36), cw - (if compact then 14 else 26), if compact then 14 else 20, if compact then 10 else 14, Color3.new(1, 1, 1), 600)
 		line.ZIndex = 4
 		line.TextTransparency = 0.12
 		line.TextWrapped = false
-		local play = Paint.box(b, if compact then 10 else 16, if compact then 9 else 16, if compact then 40 else 62, if compact then 18 else 26, Color3.new(1, 1, 1), 13)
+		local lineWidth = UITheme.text_width(line.Text, line.TextSize, 600)
+		if lineWidth > room then
+			line.TextSize = math.max(9, math.floor(line.TextSize * room / lineWidth))
+		end
+		local play = Paint.box(b, if compact then 10 else 16, if compact then 9 else 16, if compact then 56 else 78, if compact then 18 else 26, Color3.new(1, 1, 1), 13)
 		play.ZIndex = 4
-		local pt = Paint.text(play, "PLAY", 0, 0, if compact then 40 else 62, if compact then 18 else 26, if compact then 10 else 13, Paint.INK, 900, Enum.TextXAlignment.Center)
+		local pt = Paint.text(play, look.tag, 0, 0, if compact then 56 else 78, if compact then 18 else 26, if compact then 10 else 13, Paint.INK, 900, Enum.TextXAlignment.Center)
 		pt.ZIndex = 5
+		if m.id ~= "classic" then
+			self._tags[m.id] = pt
+			pt.Text = self._labels[m.id] or look.tag
+		end
 		local function to(y: number)
 			TweenService:Create(b, TweenInfo.new(0.14, Enum.EasingStyle.Quad), { Position = UDim2.fromOffset(x, y) }):Play()
 		end
@@ -138,6 +144,13 @@ function ModeCards.set_busy(self, on: boolean)
 	self._busy = on
 	for _, b in self.cards do
 		b.BackgroundTransparency = if on then 0.5 else 0
+	end
+end
+
+function ModeCards.online_status(self, id: string, label: string)
+	self._labels[id] = label
+	if self._tags[id] then
+		self._tags[id].Text = label
 	end
 end
 

@@ -24,13 +24,7 @@ local GameModes: any = if typeof(game) == "Instance"
 local LobbyRules = {}
 
 LobbyRules.TARGET_OPEN = 2
---- Public match kinds: every player for itself (a record without `mode`), a team game (Core/Teams), or
---- World's own free-for-all (MODE_WORLD, 2026-10-19: a simple way to queue for a World PvP match, rather
---- than hunting for one among the others and joining matches on maps a player doesn't want; the
---- one map this mode plays is World, always open; it was the Giant World Map's for a day).
---- Its lobbies are always on World (WORLD_ID). The free-for-all rotation no longer plays World: a
---- free-for-all join takes World's seats too (takes_from), so PUBLIC MATCH and WORLD fill the same game
---- when World is the soonest.
+--- Casual (ffa and team) and Competitive (world) keep separate seats and rules.
 LobbyRules.MODE_FFA = "ffa"
 LobbyRules.MODE_TEAM = "team"
 LobbyRules.MODE_WORLD = "world"
@@ -39,14 +33,8 @@ LobbyRules.MODE_WORLD = "world"
 --- free-for-all lobbies. World's: one, either way.
 LobbyRules.TARGETS_WITH_TEAMS = { ffa = 1, team = 1, world = 1 }
 
---- The kinds of lobby a join of `mode` may seat in, in no order (the soonest that fits wins): a
---- free-for-all join (PUBLIC MATCH, any map) takes World's lobbies too (2026-10-19: the
---- WORLD and PUBLIC MATCH buttons match into the same game when World is the
---- active map); World's join and a team game's take only their own.
+--- Never switch rulesets to fill a seat, even if every casual match is full.
 function LobbyRules.takes_from(mode: string): { string }
-	if mode == LobbyRules.MODE_FFA then
-		return { LobbyRules.MODE_FFA, LobbyRules.MODE_WORLD }
-	end
 	return { mode }
 end
 
@@ -74,10 +62,7 @@ LobbyRules.MAP_SCALE_PCT = 80
 LobbyRules.LOBBY_OPEN_S = 90
 LobbyRules.LOBBY_INTERVAL_S = 45
 LobbyRules.MIN_LEAD_S = 45
---- World's lobbies keep this far from the free-for-alls' starts (missing_starts `avoid`): the two kinds
---- kept the same schedule (each LOBBY_INTERVAL_S after its last), so their lobbies started on the same
---- second and PUBLIC MATCH, which takes World's seats when World's lobby is the sooner (takes_from),
---- never was. Half an interval apart, the soonest alternates.
+--- Stagger the two queues to spread out match starts.
 LobbyRules.WORLD_STAGGER_S = 22
 LobbyRules.JOIN_CLOSE_S = 6
 LobbyRules.RECENT_MAPS = 3
@@ -327,9 +312,7 @@ end
 --- The free-for-all playlist (2026-09-29: fewer odd maps in public matches, and regular World much
 --- more common): the playlist weights
 --- (multiplayer_frequency), the odd maps (WEIRD_CATEGORIES: fictional, cosmic, arcade) at WEIRD_FACTOR
---- of their weight, and no World: World's own lobby (MODE_WORLD, always open) takes PUBLIC MATCH's seats
---- whenever it is the soonest (takes_from), which is how World stays common (it was weighted to
---- WORLD_SHARE, 40% of this rotation, until 2026-10-19).
+--- of their weight. World is reserved for Competitive when other maps exist.
 LobbyRules.WORLD_ID = "world"
 LobbyRules.WEIRD_FACTOR = 0.15
 LobbyRules.WEIRD_CATEGORIES = { fictional = true, cosmic = true, arcade = true }

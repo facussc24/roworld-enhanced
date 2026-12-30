@@ -802,6 +802,12 @@ end
 
 --- Con estrellas, dos toques: el primero pregunta, el segundo compra. Con Robux pregunta el cartel de Roblox.
 function Locker._premium_pressed(self, it: any, sub: any)
+	local inv = self:_inv()
+	if inv.loaded ~= true then
+		self:_toast("Inventory is loading. Try again shortly.")
+		return
+	end
+	if inv.owned[it.id] then return end
 	local se = self.ctx.session
 	if se == nil then
 		return
@@ -942,6 +948,7 @@ function Locker._card(self, it: any, order: number, slot: string): TextButton
 end
 
 function Locker._rebuild(self)
+	self._premium_ask = nil
 	for _, b in self._cards do
 		self._host:_drop_part(b)
 		for _, d in b:GetDescendants() do
@@ -1040,6 +1047,7 @@ function Locker.open(self)
 end
 
 function Locker.close(self)
+	self._premium_ask = nil
 	if not self.is_open then
 		return
 	end

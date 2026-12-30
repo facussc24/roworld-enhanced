@@ -10,6 +10,7 @@
 local UICtx = require("./UICtx") :: any
 local UIRules = require("./UIRules") :: any
 local Defs = UICtx.core("Defs")
+local Specials = UICtx.data("Specials")
 
 local _T: any = nil
 local function T(): any
@@ -196,7 +197,7 @@ function UIInteract.on_hover(self: any, tile: number)
 			local locked = self._confirm_tile >= 0 and self:_locks_target(self.aim_kind)
 			local t = if locked then self._confirm_tile else tile
 			if t >= 0 then
-				self:_show_aim(t, ctx.rules:placement(self.aim_kind, t), locked)
+				self:_show_aim(t, ctx.rules:placement(self.aim_kind, t))
 			else
 				ctx:set_aim("", -1, 0, false)
 			end
@@ -272,6 +273,17 @@ function UIInteract.on_click(self: any, tile: number)
 			return
 		end
 	end
+	-- Touch: tap an owned plate to inspect it, even on its water side.
+	-- Steering, placement, pinned cards and pending orders keep their normal priority.
+	if ctx.touch and tile >= 0 and self.aim_kind == "" and not (self.target_card and self.target_card.is_open)
+		and not (self.tooltip.place == self.tooltip.Place.PINNED and self.tooltip:is_shown()) and ctx:alive_player() then
+		local sid = ctx:world_call("structure_at_screen", { ctx:to_view(pos) })
+		local st = if sid then ctx.state.structures[sid] else nil
+		if st and st.owner == ctx:me() and (not ctx.state.map:is_land(tile) or ctx.state:tile_owner(tile) == st.owner) then
+			self:show_inspect(st.tile)
+			return
+		end
+	end
 	tile = self:pick(tile, pos)
 	self.last_pick = tile
 	if self.aim_kind ~= "" then
@@ -326,11 +338,15 @@ function UIInteract.on_click(self: any, tile: number)
 	end
 	if kind == "none" or not act.ok then
 		local reason = tostring(act.reason)
+		if act.floor and self._floor_notified then
+			return
+		end
 		if reason ~= "" then
 			ctx:sfx("deny", -4.0)
 			self:_float(reason, "info", T().TEXT_2, pos)
 		end
 		if act.floor == true then
+			self._floor_notified = true
 			ctx.floor_held:Fire()
 		end
 		return
@@ -402,10 +418,14 @@ function UIInteract._fire_selected(self: any, pos: Vector2)
 	ctx:world_call("set_selected_owner", { 0 })
 	local act = ctx.rules:primary(t)
 	if tostring(act.type) == "none" or not act.ok then
+		if act.floor and self._floor_notified then
+			return
+		end
 		ctx:sfx("deny", -4.0)
 		local r = tostring(act.reason)
 		self:_float(if r ~= "" then r else "Target out of reach", "info", T().TEXT_2, pos)
 		if act.floor == true then
+			self._floor_notified = true
 			ctx.floor_held:Fire()
 		end
 		return
@@ -669,8 +689,15 @@ function UIInteract._place(self: any, tile: number, pos: Vector2)
 			end
 			return
 		end
+		-- The second click can be several tiles away. Check the locked target itself.
+		local target = ctx.rules:placement(kind, self._confirm_tile)
+		if not target.ok then
+			self._confirm_tile = -1
+			ctx:sfx("deny")
+			self:_float(target.reason, "info", T().RED, pos)
+			return
+		end
 		ctx:send({ type = "nuke", kind = kind, tile = self._confirm_tile })
-		self:_float(UIRules.TITLES[kind] .. " launched", kind, T().RED, pos)
 		self:cancel_aim(false)
 		return
 	end
@@ -703,10 +730,10 @@ function UIInteract._send_build(self: any, kind: string, tile: number, pl: { [st
 end
 
 --- Preview on the globe for `kind` at `t` given its placement result (snapped site, upgrade level).
-function UIInteract._show_aim(self: any, t: number, pl: { [string]: any }, locked: boolean?)
+function UIInteract._show_aim(self: any, t: number, pl: { [string]: any })
 	local ctx = self.ctx
 	local nuke = UIRules.is_nuke(self.aim_kind)
-	local ok = locked or (pl.ok == true)
+	local ok = pl.ok == true
 	local at = if ok then (tonumber(pl.tile) or t) else t
 	local radius = if nuke then UIRules.nuke_radius(self.aim_kind) else 0
 	if self.aim_kind == "mirv" then
@@ -786,7 +813,6 @@ function UIInteract.confirm_ghost(self: any)
 	end
 	if UIRules.is_nuke(kind) then
 		ctx:send({ type = "nuke", kind = kind, tile = self._ghost_tile })
-		self:_float(UIRules.TITLES[kind] .. " launched", kind, T().RED, at)
 	else
 		self:_send_build(kind, tonumber(pl.tile) or self._ghost_tile, pl, at)
 	end
@@ -1051,18 +1077,14 @@ function UIInteract.on_radial(self: any, id: string, tile: number)
 		local nk, amt = string.match(id, "^nuke:([%w_]+):?(%d*)$")
 		nk = nk or string.sub(id, 6)
 		local n = math.max(1, tonumber(amt) or 1)
+		-- A radial menu may outlive an alliance or a change of ownership.
+		local pl = ctx.rules:placement(nk, tile)
+		if not pl.ok then
+			ctx:sfx("deny")
+			self:_float(pl.reason, "info", T().RED, pos)
+			return
+		end
 		ctx:send({ type = "nuke", kind = nk, tile = tile, amount = if n > 1 then n else nil })
-		self:_float(
-			string.format(
-				"%s%s launched at %s",
-				UIRules.TITLES[nk],
-				if n > 1 then string.format(" ×%d", n) else "",
-				s:owner_name(own)
-			),
-			nk,
-			T().RED,
-			pos
-		)
 		return
 	end
 	if id == "attack" then
@@ -1232,13 +1254,15 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 	if s == nil or tile < 0 then
 		return {}
 	end
-	local map = s.map
-	local own = s:tile_owner(tile)
-	local terrain = ctx:terrain_title(tile)
-	local spec = {} :: { [string]: any }
 	if self.aim_kind ~= "" and not pinned then
 		return self:_aim_spec(tile)
 	end
+	local map = s.map
+	local spec = {} :: { [string]: any }
+	local sid = if not pinned then ctx:world_call("structure_at_screen", { ctx:to_view(ctx:mouse_pos()) }) else nil
+	local hit = if sid then s.structures[sid] else nil
+	local own = if hit then hit.owner else s:tile_owner(tile)
+	local terrain = ctx:terrain_title(if hit then hit.tile else tile)
 	if own ~= 0 then
 		local o = s:get_owner(own)
 		if o == nil then
@@ -1257,7 +1281,7 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 		if own == ctx:me() or pinned then
 			table.insert(rows, { "Gold", Th.fmt_num(o.gold), Th.GOLD })
 		end
-		local st = ctx:structure_at(tile, 1)
+		local st = hit or ctx:structure_at(tile, 1)
 		if st ~= nil and st.owner == own then
 			local lv = if st.level > 1 then string.format(" · Lv %d", st.level) else ""
 			-- CAMBIO PROPIO (Data/Specials): si ya es super, o que le falta para serlo y como se hace
@@ -1277,6 +1301,20 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 							then string.format(" Pick %s below and tap it to upgrade.", Defs.STRUCT_TITLES[st.kind])
 							else string.format(" Press %d and click it to upgrade.", st.kind + 1)
 					)
+			end
+			if st.kind == Defs.S_SAM then
+				local radius = s.rules.sam_range(st.level)
+				table.insert(rows, { "Range at this level", string.format("%.0f tiles", radius), Th.CYAN })
+				spec.body = string.format("Each level adds a missile slot. Level 3 reaches %.0f tiles.", s.rules.sam_range(3))
+			elseif st.kind == Defs.S_SILO then
+				table.insert(rows, { "Missile slots", tostring(st.level), Th.CYAN })
+			elseif st.kind == Defs.S_DEFENSE then
+				spec.body = "Protects nearby land. Defense posts have a single level."
+			elseif now == nil and s.specials and (st.level or 1) >= Specials.LEVEL and st.owner == ctx:me() then
+				local sp = Specials.of(Defs, map, st)
+				if sp and st.active_tick <= s.tick then
+					spec.body = "Only one " .. Specials.INFO[sp].name .. " can be active per nation."
+				end
 			end
 			if st.active_tick > s.tick then
 				-- Under construction: it does nothing yet (no cap, trade, defense, interception, launch).
@@ -1326,7 +1364,7 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 		spec.title = terrain
 		spec.title_color = Th.TEXT_2
 	end
-	if pinned then
+	if pinned or (hit and hit.tile ~= tile) then
 		return spec
 	end
 	local act = ctx.rules:primary(tile)

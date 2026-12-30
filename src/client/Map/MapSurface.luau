@@ -1456,7 +1456,8 @@ local function run_sweeps(self: MapSurface, room: number, deadline: number)
 			elseif fill then
 				for xx = x0, x1 do
 					local t = row + xx
-					if readu8(queued, t) == 0 and readi32(own, t * 4) == owner then
+					-- A sparse nation may span most of the map. Only read the queue for tiles it owns.
+					if readi32(own, t * 4) == owner and readu8(queued, t) == 0 then
 						writeu8(queued, t, 1)
 						n += 1
 						queue[n] = t

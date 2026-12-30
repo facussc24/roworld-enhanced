@@ -1,4 +1,10 @@
 --!nocheck
+-- Isolated legacy economy fixture. The live Fair Play catalog is covered by conquistia_release.
+local fixtureConfig = require("../src/shared/Data/GameConfig")
+fixtureConfig.FAIR_PLAY = false
+
+require("../src/shared/Data/Products").unlock_stars2x.id = 777
+
 -- The result screen's offers (UI/UIRules.result_offers, shown by UI/GameOver): the next unlock and
 -- 2x Stars, said truthfully.
 -- Run: .bin/lune run tests/offers.luau

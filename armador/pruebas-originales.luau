@@ -26,7 +26,7 @@ local function a_bytes(v) return if type(v) == "string" then buffer.fromstring(v
 local function de_bytes(v, b) return if type(v) == "string" then buffer.tostring(b) else b end
 local function lune(nombre)
 	if nombre == "roblox" then
-		return { Vector2 = Vector2, Vector3 = Vector3, Color3 = Color3, CFrame = CFrame, Vector2int16 = Vector2int16, Vector3int16 = Vector3int16, Rect = Rect, UDim = UDim, UDim2 = UDim2, NumberRange = NumberRange }
+		return { Vector2 = Vector2, Vector3 = Vector3, Color3 = Color3, CFrame = CFrame, Vector2int16 = Vector2int16, Vector3int16 = Vector3int16, Rect = Rect, UDim = UDim, UDim2 = UDim2, NumberRange = NumberRange, NumberSequence = NumberSequence, NumberSequenceKeypoint = NumberSequenceKeypoint }
 	elseif nombre == "process" then
 		return { args = {}, env = {}, exit = function(c) error(SALIR, 0) end }
 	elseif nombre == "task" then

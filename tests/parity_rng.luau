@@ -4,7 +4,7 @@
 local fs = require("@lune/fs")
 local G = require("../tools/parity/GodotRng")
 
-local lines = string.split(fs.readFile("tools/parity/rng_ref.txt"), "\n")
+local lines = string.split(fs.readFile("tools/parity/rng_ref.txt"):gsub("\r\n", "\n"), "\n")
 local failures = 0
 local checks = 0
 local function expect(cond: boolean, what: string)

@@ -1,4 +1,9 @@
 --!nocheck
+-- Isolated legacy economy fixture. The live Fair Play catalog is covered by conquistia_release.
+local fixtureConfig = require("../src/shared/Data/GameConfig")
+fixtureConfig.FAIR_PLAY = false
+
+
 -- Stars (shared/Data/Stars: the payout formula and the match tracker), the Arsenal catalogue
 -- (shared/Data/Arsenal), the server's payouts (server/Rewards) and the saved Stars / unlocks
 -- (server/Purchases). Run: .bin/lune run tests/stars.luau

@@ -417,8 +417,8 @@ do
 		expect(sim.tick == truck.end_tick, "truck removed at end_tick")
 		expect(
 			near(sim.o_gold[A] - g0, cities * Rules.train_gold("self", 0))
-				and near(sim.o_bonus_acc[A] - acc0, cities * 10000),
-			"own city stops pay trainGold self (10K) once each"
+				and near(sim.o_bonus_acc[A] - acc0, cities * 12500),
+			"own city stops pay trainGold self (12.5K) once each"
 		)
 		-- a person's stops are events for their map (a BONUS event: "+ 10.0K" over the station)
 		local bonus = F.events(sim, Ev.BONUS)
@@ -429,7 +429,7 @@ do
 			if st.kind ~= Defs.S_FACTORY then
 				k += 1
 				local e = bonus[k]
-				if e == nil or e[2] ~= A or e[3] ~= st.tile or e[4] ~= 10000 then
+				if e == nil or e[2] ~= A or e[3] ~= st.tile or e[4] ~= 12500 then
 					at_stops = false
 				end
 			end
@@ -508,8 +508,8 @@ do
 	F.advance(sim, 1)
 	sim:_truck_tick(u)
 	expect(
-		near(sim.o_gold[A] - ga, 25000) and near(sim.o_gold[B] - gb, 25000) and u.dead,
-		"foreign stop pays 25K to the truck's and the station's owner"
+		near(sim.o_gold[A] - ga, 31250) and near(sim.o_gold[B] - gb, 31250) and u.dead,
+		"foreign stop pays 31.25K to the truck's and the station's owner"
 	)
 	-- a station that won't trade (grudge) ends the trip there, unpaid
 	local u2 = SimStructures.Unit.new()

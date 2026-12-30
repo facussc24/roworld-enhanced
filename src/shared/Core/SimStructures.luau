@@ -920,7 +920,7 @@ function SimStructures.install(C)
 	--- alrededor como un puesto de defensa (cambia de duenio con la ciudad, asi que la cobertura sigue).
 	function C:_special_changed(s: any)
 		-- (se marca toda ciudad que pueda ser fortaleza; si es LA del jugador lo mira _defense_post_covers)
-		local fort = self.specials and not s.dead and s.active and Specials.of(Defs, self.map, s) == "fortress"
+		local fort = self.specials == true and not s.dead and s.active and Specials.of(Defs, self.map, s) == "fortress"
 		if fort ~= (s.fort == true) then
 			s.fort = fort
 			self:_cover(s.tile, if fort then 1 else -1)

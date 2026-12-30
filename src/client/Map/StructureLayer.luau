@@ -40,6 +40,7 @@ if ONE ~= nil then
 	end)
 end
 
+local Hit = require(script.Parent:WaitForChild("StructureHit"))
 local StructureLayer = {}
 StructureLayer.__index = StructureLayer
 
@@ -459,7 +460,7 @@ function StructureLayer._style(self: any, p: Plate, s: any, building: boolean)
 		big = k2
 	end
 	if big ~= nil then
-		big.Scale = if super then 1.45 else 1
+		big.Scale = if super then Hit.SUPER_SCALE else 1
 	end
 	local ic = icons.cell
 	p.glyph.ImageRectOffset = Vector2.new(col * ic, 0)
@@ -901,6 +902,10 @@ function StructureLayer._tick_micro(self: any, st: any, rt: number, zoom: number
 			g.ring.Visible = false
 		end
 	end
+end
+
+function StructureLayer.structure_at_screen(self: any, pos: Vector2): number?
+	return if self._state then Hit.nearest(self._plates, self._state.special_sid, pos) else nil
 end
 
 function StructureLayer.tick(self: any, _dt: number)

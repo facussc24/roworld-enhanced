@@ -926,7 +926,18 @@ function UIRules._placement_exact(self: any, kind: string, tile: number): { [str
 			out.warn = "Open water: little to hit"
 		end
 		if own ~= 0 and s:are_allies(me, own) then
-			out.warn = "Breaks your alliance with " .. s:owner_name(own)
+			out.reason = "That is your ally's land"
+			return out
+		end
+		-- Match SimNukes: a valid enemy tile can still hit a teammate's building.
+		if s:is_team_game() and (kind == "atom" or kind == "hydrogen" or kind == "mega" or kind == "scatter") then
+			local _, outer = s.rules.nuke_radii(Defs.nuke_kind_from_name(kind))
+			for _, building in s.structures do
+				if s:same_team(me, building.owner) and map.range_d2(tile, building.tile) <= outer * outer then
+					out.reason = "A teammate's building is too close"
+					return out
+				end
+			end
 		end
 		if kind == "mirv" and own == 0 then
 			out.reason = "Target a nation"
@@ -935,10 +946,6 @@ function UIRules._placement_exact(self: any, kind: string, tile: number): { [str
 		if UIRules.is_strike(kind) then
 			-- a strike never hits an ally, and an air strike needs a ready airfield within reach
 			out.warn = ""
-			if own ~= 0 and s:are_allies(me, own) then
-				out.reason = "That is your ally's land"
-				return out
-			end
 			if kind == "airstrike" and not self:in_reach(Defs.S_AIRFIELD, Defs.N_AIRSTRIKE, tile) then
 				out.reason = "Out of your Airfields' reach"
 				return out

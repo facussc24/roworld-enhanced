@@ -184,12 +184,12 @@ function Sim.new(p_map: any, config: { [string]: any }?): any
 		SimZone.attach(self, cfg.zone)
 		Coop.check()
 	end
-	--- CAMBIO PROPIO (2026-12-29): regiones y mejoras a elegir; `false` en la configuracion las apaga
+	-- CAMBIO PROPIO: las mejoras a elegir solo se activan en simulaciones explicitas.
 	self.regions = if cfg.regions ~= false then SimRegions.new(self.map) else nil
 	self.region_held = {}
 	self.coalition = if cfg.coalition ~= false and not self.plain then 0 else nil
 	Coop.check()
-	if cfg.upgrades ~= false and not self.plain then
+	if cfg.upgrades == true and not self.plain then
 		SimUpgrades.attach(self, seed)
 	end
 	self:_make_human_palette()
@@ -1616,7 +1616,11 @@ function Sim._economy_tick(self: any)
 	local up = self.up ~= nil
 	local up_cap, up_growth, up_gold = self.up_cap, self.up_growth, self.up_gold
 	local region_held = self.region_held
+	-- Long solo ticks: keep yielding during the economy pass, even before any AI acts.
 	for id = 1, self.owner_total do
+		if id % 128 == 0 then
+			Coop.check()
+		end
 		if o_alive[id] == 0 or o_spawned[id] == 0 then
 			continue
 		end
@@ -1879,6 +1883,9 @@ function Sim._stats_rows(self: any): { number }
 	local o_kind = self.o_kind
 	local trunc = Defs.trunc
 	for id = 1, self.owner_total do
+		if id % 128 == 0 then
+			Coop.check()
+		end
 		-- Alive owners that have spawned, plus humans still choosing a start (their HUD shows
 		-- troops and gold during the spawn phase).
 		if o_alive[id] == 0 or (o_spawned[id] == 0 and o_kind[id] ~= Defs.KIND_HUMAN) then

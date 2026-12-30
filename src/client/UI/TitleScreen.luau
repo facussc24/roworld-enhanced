@@ -14,8 +14,7 @@ local GlassPanel = require("./GlassPanel")
 local UIMaps = require("./UIMaps")
 local GameModes = require("./UICtx").data("GameModes") -- CAMBIO PROPIO
 local UICtx = require("./UICtx")
-local CrateButton = require("./CrateButton")
-local ArsenalButton = require("./ArsenalButton")
+local TitleShortcut = require("./TitleShortcut")
 local StarterButton = require("./StarterButton")
 local GeneralButton = require("./GeneralButton")
 local ShopButton = require("./ShopButton")
@@ -355,7 +354,7 @@ function TitleScreen.new(c: any)
 	self.vote_start = Signal.new()
 	--- (lobby_id) a public lobby card was clicked
 	self.join_lobby = Signal.new()
-	--- (mode) Quick Play: a seat in the soonest public match of that kind ("ffa" | "team")
+	--- (mode) Quick Play: a seat in the soonest public match of that kind ("ffa" | "team" | "world")
 	self.join_public = Signal.new()
 	--- Quick Play: leave the line
 	self.leave_line = Signal.new()
@@ -381,6 +380,7 @@ function TitleScreen.new(c: any)
 	self._joining_msec = 0
 	--- the kinds of public match the hub offers (nil: not said yet)
 	self._kinds = nil :: { string }?
+	self._selected_online = nil :: string?
 	--- Quick Play (Session.public): asking / in line / on the way, and since when (UICtx.msec)
 	self._public = { state = "idle" } :: { [string]: any }
 	self._public_msec = 0
@@ -408,14 +408,14 @@ function TitleScreen.new(c: any)
 	)
 	self._credits:set_alignment(W.ALIGN_CENTER)
 	self:add_child(self._credits)
-	-- cosmetic crates: a big animated chest top right (the top bar's small icon was easy to miss)
-	self._crate_btn = CrateButton.new(c)
+	-- CAMBIO PROPIO: accesos a la coleccion y a las armas.
+	self._crate_btn = TitleShortcut.new(c, "skins")
 	self._crate_btn.pressed:Connect(function()
 		self.open_locker:Fire()
 	end)
 	self:add_child(self._crate_btn)
-	-- its twin, beside it: the Arsenal (Data/Arsenal) and the player's Stars
-	self._arsenal_btn = ArsenalButton.new(c)
+	-- The Arsenal is the weapon guide, Stars are spent on skins.
+	self._arsenal_btn = TitleShortcut.new(c, "arsenal")
 	self._arsenal_btn.pressed:Connect(function()
 		self.open_arsenal:Fire()
 	end)
@@ -530,8 +530,7 @@ function TitleScreen._build_dock(self)
 
 	-- CAMBIO PROPIO (V2): las fichas de los modos en el lugar de PLAY SOLO y su menu
 	self._modes = ModeCards.new(ctx, function(id: string)
-		ctx:set_setting("game_mode", id)
-		self.play_solo:Fire(self.difficulty)
+		self:_play_mode(id)
 	end)
 
 	-- the solo map (from the map list; UIRoot.set_map_name keeps the label current)
@@ -546,7 +545,7 @@ function TitleScreen._build_dock(self)
 
 	local dr = UITheme.hbox(8)
 	self._diff_row = dr
-	self._diff_caption = UITheme.caption("Difficulty")
+	self._diff_caption = UITheme.caption("Solo AI")
 	self._diff_caption.size_flags_vertical = W.SHRINK_CENTER
 	self._diff_caption:set_min_size(Vector2.new(84, 0))
 	dr:add_child(self._diff_caption)
@@ -571,13 +570,13 @@ function TitleScreen._build_dock(self)
 	mb.size_flags_horizontal = W.EXPAND_FILL
 	dr.size_flags_horizontal = W.EXPAND_FILL
 	self._opts:add_child(dr)
-	-- desktop: "PUBLIC MATCHES" between two rules, above the lobby cards
+	-- Always show the bot policy before the player joins, including on small screens.
 	local sec = UITheme.hbox(10)
 	local l1 = UITheme.hdivider()
 	l1.size_flags_horizontal = W.EXPAND_FILL
 	l1.size_flags_vertical = W.SHRINK_CENTER
 	sec:add_child(l1)
-	local cap = UITheme.caption("Public matches", 11, UITheme.CYAN)
+	local cap = UITheme.caption("Public matches  ·  Bots fill empty seats", 11, UITheme.CYAN)
 	cap.size_flags_vertical = W.SHRINK_CENTER
 	sec:add_child(cap)
 	local l2 = UITheme.hdivider()
@@ -588,13 +587,9 @@ function TitleScreen._build_dock(self)
 
 	local row = UITheme.hbox(10)
 	self._mp_row = row
-	-- public-match cards (Quick Play): one per kind; before the list arrives the first card shows the
-	-- server status.
-	-- (three cards, one per kind of public match, 2026-10-19: the world map is always open; and the
-	-- title screen's spectating was no longer needed, so the live match card, its eye button and
-	-- WATCH LIVE went)
+	-- At most two sub-options, under Multiplayer. Competitive has one dedicated queue.
 	local c1 = self:_lobby_card(1)
-	self._cards = { c1, self:_lobby_card(2), self:_lobby_card(3) }
+	self._cards = { c1, self:_lobby_card(2) }
 	local mp = c1.btn
 	self._mp = mp
 	self._mp_title = c1.title
@@ -604,16 +599,58 @@ function TitleScreen._build_dock(self)
 	self._mp_join_l = c1.pill_l
 	self._mp_content = c1.content
 	self._mp2 = self._cards[2].btn
-	self._mp3 = self._cards[3].btn
-	self._mp3:set_visible(false)
-
-	-- The dock children are placed by _reflow_dock.
-	self._dock_nodes = { self._greet, self._modes.node, self._opts, self._dock_div, self._mp_row, self._mp, self._mp2, self._mp3 }
+	self._mp2:set_visible(false)
+	self._dock_nodes = { self._greet, self._modes.node, self._opts, self._dock_div, self._mp_row, self._mp, self._mp2 }
 end
 
 --- The solo map's name on the map button.
 function TitleScreen.set_map_name(self, name: string)
-	self._map_btn:set_text("Map:  " .. name)
+	self._map_btn:set_text("Solo:  " .. name)
+end
+
+function TitleScreen.show_multiplayer(self)
+	if self._public.state == "idle" then
+		self._selected_online = "multiplayer"
+		self:_refresh_mp()
+	end
+end
+
+function TitleScreen._play_mode(self, id: string)
+	local pub = self._public
+	if id == "classic" and (pub.state == "idle" or pub.state == "line") then
+		self.play_solo:Fire(self.difficulty)
+	elseif id == "multiplayer" or id == "competitive" then
+		if pub.state == "line" and self._selected_online == id then
+			self:_quick_play(pub.mode)
+		elseif pub.state == "idle" then
+			self._selected_online = if self._selected_online == id then nil else id
+			self:_refresh_mp()
+		end
+	end
+end
+
+-- Expose only the queues belonging to the selected card. Preserve the lobby list's order within each.
+function TitleScreen._visible_kinds(self, has_team: boolean): { string }
+	if self._selected_online == "competitive" then
+		return { "world" }
+	elseif self._selected_online == "multiplayer" then
+		local teams = if self._kinds then table.find(self._kinds, "team") ~= nil else has_team
+		return if teams then { "ffa", "team" } else { "ffa" }
+	end
+	return {}
+end
+
+function TitleScreen._quick_play(self, mode: string)
+	if self._joining ~= nil or (self._in_party and not self._party_leader) or self.ctx:mp_waiting() then
+		return
+	end
+	local pub = self._public
+	if pub.state == "line" and pub.mode == mode then
+		self.leave_line:Fire()
+	elseif pub.state == "idle" then
+		self:set_public({ state = "joining", mode = mode })
+		self.join_public:Fire(mode)
+	end
 end
 
 --- One public-match card: map thumbnail, title, status line with a dot, and a JOIN pill.
@@ -624,14 +661,7 @@ function TitleScreen._lobby_card(self, index: number): { [string]: any }
 	local card: { [string]: any } = { btn = btn, lobby = nil }
 	btn.pressed:Connect(function()
 		if card.mode ~= nil then
-			-- Quick Play: the kind of match, not a lobby (the hub seats us in the soonest with room)
-			local pub = self._public
-			if pub.state == "line" and pub.mode == card.mode then
-				self.leave_line:Fire()
-			elseif pub.state == "idle" and self._joining == nil then
-				self:set_public({ state = "joining", mode = card.mode })
-				self.join_public:Fire(card.mode)
-			end
+			self:_quick_play(card.mode)
 		elseif index == 1 then
 			self.play_multi:Fire()
 		end
@@ -713,11 +743,6 @@ function TitleScreen.set_lobbies(self, list: { any }?, kinds: { string }?)
 	if self._joining ~= nil and UICtx.msec() - (self._joining_msec or 0) > 20000 then
 		self._joining = nil -- the teleport never happened (a notice explains why)
 	end
-	-- asking, or seated and on the way, with no word for 20 s: the teleport never happened
-	local st = self._public.state
-	if (st == "joining" or st == "going") and UICtx.msec() - self._public_msec > 20000 then
-		self._public = { state = "idle" }
-	end
 	self:_refresh_mp()
 end
 
@@ -726,6 +751,9 @@ end
 function TitleScreen.set_public(self, st: { [string]: any })
 	local prev = self._public.state
 	self._public = table.clone(st)
+	if st.state ~= "idle" and st.mode then
+		self._selected_online = if st.mode == "world" then "competitive" else "multiplayer"
+	end
 	if st.state ~= prev then
 		self._public_msec = UICtx.msec()
 		if prev == "idle" then
@@ -743,7 +771,7 @@ end
 --- A join attempt ended without a teleport (the server said why).
 function TitleScreen.join_failed(self)
 	self._joining = nil
-	if self._public.state == "joining" then
+	if self._public.state == "joining" or self._public.state == "going" then
 		self._public = { state = "idle" }
 	end
 	self:_refresh_mp()
@@ -879,7 +907,6 @@ function TitleScreen.apply_layout(self)
 	self._modes:layout(dock_w - (if compact then 20.0 else 32.0), compact)
 	self._mp:set_min_size(Vector2.new(0, if compact then 46 else 62))
 	self._mp2:set_min_size(Vector2.new(0, if compact then 46 else 62))
-	self._mp3:set_min_size(Vector2.new(0, if compact then 46 else 62))
 	self._map_btn:set_min_size(Vector2.new(if compact then 150 else 250, if ctx.touch then 44 else 38))
 	self._map_btn:set_font_size(if compact then 12 else 14)
 	for _, ch in ipairs(self._chips) do
@@ -926,7 +953,7 @@ function TitleScreen._place_crate_button(self, compact: boolean, head_top: numbe
 	local vp = ctx.vp
 	local ins = ctx.insets
 	local b = self._crate_btn
-	b:set_scale(if compact then CrateButton.PHONE_K else 1.0)
+	b:set_scale(if compact then TitleShortcut.PHONE_K else 1.0)
 	local size = b:size_px()
 	-- (phones: halfway into the safe-area band beside the notch, which sits at mid height and leaves
 	-- the corner free; the rest of the band keeps the pair off the screen's round corner)
@@ -948,9 +975,9 @@ function TitleScreen._place_crate_button(self, compact: boolean, head_top: numbe
 	b:set_offsets(right - size.X, top, right, top + size.Y)
 	-- the Arsenal button sits beside it, to its left (the top left belongs to Roblox's chat window)
 	local a = self._arsenal_btn
-	a:set_scale(if compact then ArsenalButton.PHONE_K else 1.0)
+	a:set_scale(if compact then TitleShortcut.PHONE_K else 1.0)
 	local asz = a:size_px()
-	local aright = right - size.X - (if compact then 4.0 else 22.0)
+	local aright = right - size.X - (if compact then 6.0 else 10.0)
 	local atop = top + (size.Y - asz.Y)
 	a:set_anchors(0, 0, 0, 0)
 	a:set_offsets(aright - asz.X, atop, aright, atop + asz.Y)
@@ -1022,11 +1049,9 @@ function TitleScreen._reflow_dock(self, compact: boolean)
 	v:set_separation(if compact then 6 else 10)
 	v:add_child(self._modes.node)
 	v:add_child(self._opts)
-	if not compact then
-		v:add_child(self._dock_div)
-	end
+	v:add_child(self._dock_div)
 	self._mp_row:set_separation(if compact then 6 else 10)
-	for _, b in { self._mp, self._mp2, self._mp3 } do
+	for _, b in { self._mp, self._mp2 } do
 		b.size_flags_horizontal = W.EXPAND_FILL
 		self._mp_row:add_child(b)
 	end
@@ -1101,6 +1126,7 @@ function TitleScreen.hide_animated(self)
 		return
 	end
 	self._modes.canvas.Visible = false -- CAMBIO PROPIO (V2): lo dibujado a mano no se funde con el resto
+	self._rank:close()
 	self._rank.canvas.Visible = false
 	self._hide_tween = self:create_tween()
 	self._hide_tween:tween_property(self, "modulate:a", 0.0, 0.3):set_trans(W.TRANS_CUBIC):set_ease(W.EASE_IN)
@@ -1161,18 +1187,8 @@ function TitleScreen._refresh_lobby_cards(self)
 		soonest[k] = soonest[k] or lb
 		has_team = has_team or k == "team"
 	end
-	-- PUBLIC MATCH takes World's seats too (the server's LobbyRules.takes_from; 2026-10-19: the World
-	-- and PUBLIC MATCH buttons can still put players into the same match):
-	-- its next match is World's when that starts sooner (a tie: the free-for-all, as the server picks)
-	local cards_of: { [string]: any } = table.clone(soonest)
-	local w, f = soonest.world, soonest.ffa
-	if w ~= nil and (f == nil or (tonumber(w.starts_in) or 0) < (tonumber(f.starts_in) or 0)) then
-		cards_of.ffa = w
-	end
-	local kinds = self._kinds or (if has_team then { "ffa", "team" } else { "ffa" })
-	-- phones with three kinds side by side: each card is only its title and status line (the whole
-	-- card is the button), or the titles and lines were cut to "GIANT W", "World ·…" (2026-10-19)
-	self._tight = ctx.compact and #kinds >= 3
+	local kinds = self:_visible_kinds(has_team)
+	self._tight = ctx.compact and #kinds > 1
 	for i, card in self._cards do
 		local kind = kinds[i]
 		card.mode = kind
@@ -1183,15 +1199,15 @@ function TitleScreen._refresh_lobby_cards(self)
 			card.lobby = nil
 			continue
 		end
-		card.lobby = cards_of[kind]
-		self:_refresh_kind_card(card, kind, cards_of[kind], elapsed)
+		card.lobby = soonest[kind]
+		self:_refresh_kind_card(card, kind, soonest[kind], elapsed)
 	end
 end
 
 --- One Quick Play card: the kind's soonest lobby with room (`l`, nil: none listed — JOIN still puts
 --- the player in line), or what the player's ask is doing.
 function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: string, l: any?, elapsed: number)
-	-- CAMBIO PROPIO (V2): las tres van en una fila, tambien en PC: solo el texto corto
+	-- The visible choices fit in one row on a phone.
 	local pub = self._public
 	local mine = pub.state ~= "idle" and pub.mode == kind
 	local busy_other = pub.state ~= "idle" and not mine
@@ -1216,26 +1232,14 @@ function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: str
 		map, map_name = nil, nil
 	end
 	local tight = self._tight == true
-	if tight then
-		card.icon:set_visible(false)
-		card.thumb_node:set_visible(false)
-		card.title:set_text(
-			if going then string.upper(tostring(map_name or map))
-				elseif kind == "team" then "TEAM GAME"
-				elseif kind == "world" then "WORLD"
-				else "PUBLIC MATCH"
-		)
-	elseif map ~= nil then
-		card.icon:set_visible(false)
-		card.thumb_node:set_visible(true)
-		local e = UIMaps.get(map)
-		UIMaps.paint(card.thumb, e)
-		card.title:set_text(string.upper(tostring(map_name or map)))
-	else
-		card.icon:set_visible(true)
-		card.thumb_node:set_visible(false)
-		card.title:set_text(if kind == "team" then "TEAM GAME" elseif kind == "world" then "WORLD" else "PUBLIC MATCH")
+	local title = if kind == "team" then "TEAMS" elseif kind == "world" then "COMPETITIVE · WORLD" else "FREE-FOR-ALL"
+	local thumbnail = not tight and map ~= nil
+	card.icon:set_visible(not tight and not thumbnail)
+	card.thumb_node:set_visible(thumbnail)
+	if thumbnail then
+		UIMaps.paint(card.thumb, UIMaps.get(map))
 	end
+	card.title:set_text(title)
 	-- a team game: its teams first ("4 Teams", "Duos", "Humans Vs Nations")
 	local teams = if l ~= nil and l.mode == "team" and l.teams ~= nil
 		then (
@@ -1259,11 +1263,6 @@ function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: str
 		else
 			text = string.format("%s  ·  %s", seats, UITheme.fmt_time(left))
 			if next_map ~= nil then
-				local gm = GameModes.get(l.game_mode)
-				-- CAMBIO PROPIO (V2): el modo va de titulo; en la linea entran el mapa, los lugares y el reloj
-				if GameModes.special(gm.id) then
-					card.title:set_text(string.upper(gm.name))
-				end
 				text = tostring(next_map) .. "  ·  " .. text
 			end
 		end
@@ -1290,17 +1289,36 @@ end
 
 function TitleScreen._refresh_mp(self)
 	local ctx = self.ctx
-	if self._lobbies ~= nil and not ctx:mp_waiting() then
-		self:_refresh_lobby_cards()
-		return
+	-- Also recover if a join was requested before the first lobby list arrived.
+	local p = self._public
+	if (p.state == "joining" or p.state == "going") and UICtx.msec() - self._public_msec > 20000 then
+		self._public = { state = "idle" }
+		p = self._public
+	end
+	local selected = self._selected_online
+	self._mp_row:set_visible(selected ~= nil)
+	self._dock_div:set_visible(selected ~= nil)
+	for _, id in { "multiplayer", "competitive" } do
+		self._modes:online_status(id, if self._in_party and not self._party_leader then "LEADER"
+			elseif p.state == "line" and selected == id then "CANCEL"
+			elseif p.state ~= "idle" then "WAIT"
+			elseif selected == id then "CLOSE"
+			else "ONLINE")
+	end
+	if not ctx:mp_waiting() then
+		if not selected then return end
+		if self._lobbies ~= nil then
+			self:_refresh_lobby_cards()
+			return
+		end
 	end
 	-- no lobby list (yet): the first card shows the server status
 	self._mp2:set_visible(false)
-	self._mp3:set_visible(false)
+	self._mp_title:set_text(if selected == "competitive" then "COMPETITIVE" else "MULTIPLAYER")
 	self._cards[1].thumb_node:set_visible(false)
 	self._cards[1].icon:set_visible(true)
 	self._cards[1].lobby = nil
-	self._cards[1].mode = nil
+	self._cards[1].mode = if selected == "competitive" then "world" else "ffa"
 	local mpa = ctx:session_call("multiplayer_available")
 	local st = ctx:session_call("multiplayer_status")
 	local status = if type(st) == "string" then st else (if mpa == true then "connected" else "offline")
@@ -1321,6 +1339,7 @@ function TitleScreen._refresh_mp(self)
 		text = if ctx.compact then "Offline" else "Offline  ·  play solo for now"
 		join = "RETRY"
 		clickable = true
+		self._cards[1].mode = nil -- Retry reconnects through play_multi.
 	else
 		if stage == "lobby" then
 			dot = UITheme.AMBER
@@ -1344,8 +1363,9 @@ function TitleScreen._refresh_mp(self)
 			join = "QUEUE"
 		else
 			dot = UITheme.GREEN
-			text = "Server online  ·  start a new match"
-			join = "START"
+			text = "Looking for matches…"
+			join = ""
+			clickable = false
 		end
 	end
 	self._mp_join:set_visible(join ~= "")
@@ -1374,7 +1394,7 @@ function TitleScreen._refresh_mp(self)
 				-- CAMBIO PROPIO: el modo de la sala, si no es el clasico
 				if GameModes.special(self._lobby.game_mode)
 					then string.upper(GameModes.get(self._lobby.game_mode).name)
-					else "PUBLIC MATCH"
+					else "FREE-FOR-ALL"
 			)
 			elseif type(tm) == "number" then string.format("TEAM GAME  ·  %d TEAMS", tm)
 			else "TEAM GAME  ·  " .. string.upper(tostring(tm))
@@ -1394,11 +1414,17 @@ function TitleScreen._refresh_mp(self)
 			self._q_status:set_text("Getting the match ready…")
 		end
 		local names = {}
-		for _, p in ipairs(players) do
+		for i, p in ipairs(players) do
+			if self._lobby.humans and i > self._lobby.humans then break end
 			table.insert(names, tostring(p))
 		end
 		local head = if maxp > 0 then string.format("%d / %d players", n, maxp) else string.format("%d players", n)
-		self._q_players:set_text(if n > 0 then (head .. ":  " .. table.concat(names, ", ")) else head)
+		if self._lobby.humans ~= nil then
+			local humans = self._lobby.humans
+			head = if humans == 1 then "1 human player · Bots fill empty seats"
+				else string.format("%d/%d human players  ·  Bots fill empty seats", humans, maxp)
+		end
+		self._q_players:set_text(if #names > 0 then (head .. ":  " .. table.concat(names, ", ")) else head)
 		self._q_leave:set_text("Leave match")
 		-- vote to start: two thirds of the players here start the match in 10 s (MatchServer.VOTE_SHARE)
 		local can_vote = stage == "lobby" and self._lobby.spectating ~= true
@@ -1436,7 +1462,8 @@ function TitleScreen._refresh_mp(self)
 			self._q_status:set_text("Contacting the server…")
 		end
 		local names = {}
-		for _, p in ipairs(players) do
+		for i, p in ipairs(players) do
+			if self._lobby.humans and i > self._lobby.humans then break end
 			table.insert(names, tostring(p))
 		end
 		self._q_players:set_text(

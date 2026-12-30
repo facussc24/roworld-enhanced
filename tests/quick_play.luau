@@ -193,8 +193,7 @@ do
 	expect(not okc and whyc == "cancelled" and #sent == before and store.get(first.id).players == 4, "a cancelled ask sends nobody and keeps no seat")
 end
 
--- every free-for-all full: PUBLIC MATCH takes a seat in World's lobby (LobbyRules.takes_from); that
--- full too: no room, then the line
+-- A full casual queue cannot spill into Competitive.
 do
 	local function fill(kind)
 		for _, l in hub1:lobbies() do
@@ -208,8 +207,10 @@ do
 		end
 	end
 	fill("ffa")
-	local okw, _, lw = hub1:join_public({ "to_world" }, "ffa")
-	expect(okw and lw ~= nil and lw.mode == "world", "free-for-alls full: PUBLIC MATCH seats in World's lobby")
+	local spill, reason = hub1:join_public({ "casual" }, "ffa")
+	expect(not spill and reason == LobbyDirectory.NO_ROOM, "a full casual queue stays separate")
+	local okw, _, lw = hub1:join_public({ "to_world" }, "world")
+	expect(okw and lw ~= nil and lw.mode == "world", "Competitive can still join World")
 	fill("world")
 	local ok, why = hub1:join_public({ "late" }, "ffa")
 	expect(not ok and why == LobbyDirectory.NO_ROOM, "all full: no room")

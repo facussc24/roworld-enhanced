@@ -517,6 +517,42 @@ expect(
 )
 expect(spec.footer == "Right-click for more actions", "hover footer")
 
+-- The target may have become allied while the confirmation or radial menu was open.
+inter:select_action("atom")
+inter:_place(enemy_adj, Vector2.zero)
+local wasAllied = gs.are_allies
+gs.are_allies = function(_, a, b) return a == ME and b == ENEMY end
+session.intents = {}
+for _, kind in { "atom", "hydrogen", "mirv", "airstrike", "mega" } do
+	local pl = ctx.rules:placement(kind, enemy_adj)
+	expect(not pl.ok and pl.reason == "That is your ally's land", kind .. " denied over an ally")
+end
+inter:_place(enemy_adj, Vector2.zero)
+expect(#session.intents == 0 and last_float() == "That is your ally's land", "second click respects a new alliance")
+inter:cancel_aim(false)
+inter:on_radial("nuke:atom:2", enemy_adj)
+expect(#session.intents == 0 and last_float() == "That is your ally's land", "radial rechecks a stale alliance")
+gs.are_allies = wasAllied
+gs.team_names = { "A", "B" }
+gs.owners[ME].team, gs.owners[FAR].team = 1, 1
+gs.structures[91] = { sid = 91, active_tick = 0, tile = enemy_adj + 1, owner = FAR, kind = Defs.S_CITY, level = 1 }
+for _, kind in { "atom", "hydrogen", "mega", "scatter" } do
+	local pl = ctx.rules:placement(kind, enemy_adj)
+	expect(not pl.ok and pl.reason == "A teammate's building is too close", kind .. " protects nearby team buildings")
+end
+gs.structures[91] = nil
+gs.team_names = {}
+gs.owners[ME].team, gs.owners[FAR].team = 0, 0
+local water = 0
+while map:is_land(water) do water += 1 end
+gs.structures[90] = { sid = 90, active_tick = 0, tile = gdansk, owner = ME, kind = Defs.S_PORT, level = 3 }
+gs.specials = { [ME] = { [3] = 90 } }
+world.structure_at_screen = function() return 90 end
+local port = inter:hover_spec(water)
+expect(port.body == "Warships built here start as veterans." and not port.hint, "super port over sea, no false attack hint")
+world.structure_at_screen = nil
+expect(next(inter:hover_spec(water)) == nil, "open water stays quiet")
+
 print(if fails == 0 then "ALL PASS" else ("FAILURES: " .. fails))
 if fails > 0 then
 	error("uiscreens_logic failed")

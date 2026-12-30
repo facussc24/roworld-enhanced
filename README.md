@@ -5,9 +5,11 @@ es una versión modificada de **OpenFront** (© OpenFront and Contributors). Lic
 [NOTICE.md](./NOTICE.md)).
 
 ## Qué tiene que RoWorld no tiene
-- **Partida:** ataque dirigido al lugar que tocás, regiones con nombre, mejoras para elegir (una de tres), coalición contra el que
-  se escapa, final con *Overtime*, metas cortas para el jugador nuevo.
-- **Modos:** Classic (lo justo), Competitive (todas las armas, mejoras y edificios súper), Double Gold, Sinking Bombs y Crown. **Mapas propios:** The Ring y Eight Realms.
+- **Solo** permite elegir mapa y dificultad para jugar contra la computadora con reglas Classic.
+- **Multiplayer** ofrece todos contra todos o equipos con reglas Classic en salas públicas.
+- **Competitive** tiene su propia cola en World con edificios súper, coaliciones y armas avanzadas. No hay puntuación competitiva separada.
+- En los dos modos online se ven los lugares reservados antes de entrar. En la sala se ve cuánta gente llegó. Al terminar la cuenta, los bots completan los lugares libres aunque haya una sola persona.
+- **Partida** con ataques dirigidos, regiones con nombre, prórroga y metas cortas para el jugador nuevo. The Ring y Eight Realms son mapas propios.
 - **Con otros jugadores:** avisos en el mapa (atacar, defender, bomba, tregua) y gestos sobre tu nación.
 - **Aspecto:** el mapa plano clásico, con efectos propios para artillería, cañón de riel, bombardero y bombas; edificios con vida
   al acercar la cámara; repetición de la partida y rango al final.
@@ -21,3 +23,20 @@ es una versión modificada de **OpenFront** (© OpenFront and Contributors). Lic
 - Antes de publicar: [PUBLISH_CHECKLIST.md](./PUBLISH_CHECKLIST.md).
 
 Los cambios nuestros están marcados `CAMBIO PROPIO` en el código.
+
+## Pruebas locales
+
+Desde la raíz, con Node y Lune, se puede armar y revisar el lugar sin abrir Studio. Cada prueba corre en un proceso separado.
+
+```sh
+node armador/armar.js Conquistia.rbxlx publicar
+lune run armador/verificar.luau Conquistia.rbxlx
+lune run tests/conquistia_menu.luau
+lune run tests/classic_mode.luau
+lune run tests/lobbies.luau
+lune run tests/quick_play.luau
+lune run tests/conquistia_release.luau
+lune run tests/uiscreens_logic.luau
+```
+
+El argumento `publicar` solo genera el archivo local. El verificador vuelve a leerlo, compara los scripts con `src` y rechaza herramientas de desarrollo.

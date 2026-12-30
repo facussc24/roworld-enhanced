@@ -10,50 +10,11 @@ local GlassPanel = require("./GlassPanel")
 local UICtx = require("./UICtx")
 
 local Coach = W.class(W.Control)
-local Tut = UICtx.data("Tutorial")
-local FLOOR_TIP = string.format(
-	"Keep %d%% of your army at home, or neighbours walk right in. In your first %d matches, attacks hold that much back.",
-	math.floor(Tut.ROOKIE_FLOOR * 100 + 0.5),
-	Tut.ROOKIE_MATCHES
-)
-
---- `again`: shown each time it is offered, not once per player (UIAdvisor paces it).
 Coach.TIPS = {
-	floor = { icon = "troops", again = true, desktop = FLOOR_TIP, touch = FLOOR_TIP },
-	expand = {
-		icon = "attack",
-		desktop = "Click neutral land next to you to expand. Space does the same under the cursor.",
-		touch = "Tap neutral land next to you to expand.",
-	},
-	ratio = {
-		icon = "troops",
-		desktop = "The Attack bar sets how many of your troops each click sends. Q / E change it.",
-		touch = "Tap a % on the Attack bar to choose how many troops each tap sends.",
-	},
-	city = {
-		icon = "city",
-		desktop = "You can afford a City (1). Cities raise your troop cap: place one on your land.",
-		touch = "You can afford a City. Open BUILD and place one on your land to raise your troop cap.",
-	},
-	contact = {
-		icon = "alliance",
-		desktop = "You now border %s. Click the spot you want: your attack pushes toward it. Right-click to propose an alliance.",
-		touch = "You now border %s. Tap the spot you want, tap again: your attack pushes toward it. Long-press for more.",
-	},
-	boat = {
-		icon = "boat",
-		desktop = "You reached the sea. Click a distant coast to send a boat invasion.",
-		touch = "You reached the sea. Tap a distant coast to send a boat invasion.",
-	},
 	select = {
 		icon = "target",
 		desktop = "Target selected. Click it again, or press the big button, to send the order.",
 		touch = "Target selected: check their troops, then tap it again or press the big button to attack.",
-	},
-	tray = {
-		icon = "city",
-		desktop = "Hover a slot to see what it does.",
-		touch = "Hold any slot to see what it does and why it may be locked.",
 	},
 	attacked = {
 		icon = "defense",
@@ -61,8 +22,8 @@ Coach.TIPS = {
 		touch = "You are under attack! Track every front in the Attacks panel. Defense Posts make borders much harder to take.",
 	},
 }
-Coach.PRIORITY = { "attacked", "floor", "select", "expand", "contact", "tray", "ratio", "city", "boat" }
-Coach.LIFETIME = 16.0
+Coach.PRIORITY = { "attacked", "select" }
+Coach.LIFETIME = 6.0
 --- Keep-out rects (the YOU label) cost this many times their overlap area, with this margin (px).
 Coach.KEEPOUT_WEIGHT = 12.0
 Coach.KEEPOUT_MARGIN = 6.0
@@ -185,6 +146,7 @@ function Coach._mark_seen(self, id: string)
 end
 
 function Coach.reset(self)
+	self._offered = false
 	self.ctx:set_setting("tips_seen", {})
 	table.clear(self._queue)
 	self:dismiss()
@@ -193,8 +155,12 @@ end
 --- Queue a tip. `target` returns the screen point to point at (Vector2(-1, -1) = no arrow).
 function Coach.offer(self, id: string, target: (() -> Vector2)?, arg: string?)
 	-- (the tutorial's steps are the tips while it runs: UI/Tutorial)
+	-- CAMBIO PROPIO: una sola ayuda contextual por partida.
+	if self._offered then
+		return
+	end
 	local tip = Coach.TIPS[id]
-	if self.muted or tip == nil or id == self.current or (not tip.again and self:seen(id)) then
+	if self.muted or tip == nil or id == self.current or self:seen(id) then
 		return
 	end
 	for _, q in ipairs(self._queue) do
@@ -202,6 +168,7 @@ function Coach.offer(self, id: string, target: (() -> Vector2)?, arg: string?)
 			return
 		end
 	end
+	self._offered = true
 	table.insert(self._queue, { id = id, target = target, arg = arg or "" })
 	table.sort(self._queue, function(a, b)
 		return prio(a.id) < prio(b.id)
@@ -213,6 +180,7 @@ end
 
 --- The player did what the tip asked: close it (and never offer it again).
 function Coach.complete(self, id: string)
+	if Coach.TIPS[id] == nil then return end
 	if not self:seen(id) then
 		self:_mark_seen(id)
 	end
@@ -259,7 +227,7 @@ function Coach._next(self)
 	local q = table.remove(self._queue, 1)
 	local id = q.id
 	local tip = Coach.TIPS[id]
-	if not tip.again and self:seen(id) then
+	if self:seen(id) then
 		self:_next()
 		return
 	end
@@ -271,9 +239,7 @@ function Coach._next(self)
 	end
 	self._text:set_text(txt)
 	self._icon:set_icon(tip.icon)
-	if not tip.again then
-		self:_mark_seen(id)
-	end
+	self:_mark_seen(id)
 	self._age = 0.0
 	local c = ctx.compact
 	self._card:set_min_size(Vector2.new(if c then 0 else 320, 0))

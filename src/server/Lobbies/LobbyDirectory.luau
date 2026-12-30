@@ -202,8 +202,7 @@ function LobbyDirectory.refresh(self: any)
 		self.demand[k.mode] = LobbyRules.demand(list, now, k.mode, window)
 	end
 	local want = {}
-	-- the free-for-alls' starts, made and about to be: World's keep clear of them (WORLD_STAGGER_S), so
-	-- PUBLIC MATCH, which takes World's seats too, finds World's lobby the soonest about half the time
+	-- Keep World's starts staggered from casual starts across both queues.
 	local ffa_starts = {}
 	for _, l in list do
 		if LobbyRules.mode_of(l) == LobbyRules.MODE_FFA and l.status == "open" and l.starts > now then
@@ -449,9 +448,7 @@ function LobbyDirectory._uid(self: any, p: any): string
 	return if ok and u ~= nil then tostring(u) else tostring(p)
 end
 
---- This hub's open lobbies a join of `mode` may take (LobbyRules.takes_from: a free-for-all join takes
---- World's too) that still take joins, soonest first (what a store that can't search tries in turn,
---- and where to go while the store is unreachable).
+--- Open lobbies in this queue, soonest first. Also used when the store is unreachable.
 function LobbyDirectory._open_of(self: any, mode: string, now: number): { LobbyRules.Lobby }
 	local out = {}
 	local kinds = LobbyRules.takes_from(mode)

@@ -1,4 +1,10 @@
 --!nocheck
+-- Isolated legacy economy fixture. The live Fair Play catalog is covered by conquistia_release.
+local fixtureConfig = require("../src/shared/Data/GameConfig")
+fixtureConfig.FAIR_PLAY = false
+
+fixtureConfig.SUBSCRIPTION_ID = "EXP-1"
+
 -- RoWorld General (Data/Subscription, server/General, Purchases.general_perks, the Rewards bonus;
 -- 2026-10-27): who is subscribed, a crate (or Stars) once a UTC day, the month's skin kept for good,
 -- +50% Stars on every match. Run: .bin/lune run tests/general.luau
@@ -137,7 +143,7 @@ expect(General.active(B), "Roblox not answering changes nothing")
 answered = true
 General.release(B)
 expect(not General.active(B), "released")
-Subscription.ID = ""
+fixtureConfig.SUBSCRIPTION_ID = ""
 local before = #sent
 General.joined({ UserId = 3 })
 expect(#sent == before, "no subscription in this experience: nothing")

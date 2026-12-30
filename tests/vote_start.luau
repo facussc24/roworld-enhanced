@@ -196,6 +196,7 @@ do
 	run(6)
 	local mid = server:lobby_info(a)
 	expect(#mid.players > 1 and #mid.players < 10, "a few seconds in, some have joined: " .. #mid.players)
+	expect(mid.humans == 1, "separate real players from bot names in the waiting room")
 	expect(mid.vote_players == 1, "bots don't count as voters")
 	run(4.5) -- 0.5 s left (the last one shows up by 0.6 s)
 	local full = server:lobby_info(a)

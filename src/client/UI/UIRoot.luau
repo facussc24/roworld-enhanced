@@ -49,7 +49,6 @@ local EarlyGoals = require("./EarlyGoals")
 local ZoneStatus = require("./ZoneStatus") -- CAMBIO PROPIO
 local Headline = require("./Headline") -- CAMBIO PROPIO (V2)
 local RegionCard = require("./RegionCard")
-local UpgradePicker = require("./UpgradePicker")
 local Welcome = require("./Welcome")
 local Paint = require("./Paint")
 local StarterData = UICtx.data("Starter")
@@ -960,10 +959,6 @@ function UIRoot._build(self)
 			end
 		end
 		table.insert(out, self.feed:stack_rect())
-		local cards = self.upgrades:rect() -- CAMBIO PROPIO
-		if cards ~= nil then
-			table.insert(out, cards)
-		end
 		return out
 	end
 	coach.keepout = function()
@@ -990,13 +985,11 @@ function UIRoot._build(self)
 	end)
 	hud:add_child(zone_status)
 	hud:add_child(goals)
-	-- CAMBIO PROPIO (2026-12-29, V2): regiones, mejoras a elegir y titulares
+	-- CAMBIO PROPIO (2026-12-29, V2): regiones y titulares
 	self.headline = Headline.new(ctx)
 	self.recorder = require("./Recorder").new()
 	self.region_card = RegionCard.new(ctx, self, self.headline)
-	self.upgrades = UpgradePicker.new(ctx, self)
 	hud:add_child(self:_host(self.region_card.canvas, "Regions"))
-	hud:add_child(self:_host(self.upgrades.canvas, "Upgrades"))
 	hud:add_child(self:_host(self.headline.canvas, "Headline"))
 	self.float_layer = self:_layer("Floats")
 	root:add_child(self.float_layer)
@@ -1256,9 +1249,6 @@ function UIRoot._build(self)
 	root:add_child(tooltip)
 
 	self.advisor = UIAdvisor.new(self)
-	ctx.floor_held:Connect(function()
-		self.advisor:on_floor_held()
-	end)
 	self.probe = UILayoutProbe.new(self)
 	local interact = UIInteract.new(ctx)
 	interact.bar = bar
@@ -1697,10 +1687,7 @@ function UIRoot._on_play_solo(self, difficulty: number)
 	ctx:session_call("start_solo", {
 		difficulty,
 		UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)),
-		{
-			zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone,
-			game_mode = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).id,
-		},
+		{ game_mode = GameModes.DEFAULT },
 	})
 end
 
@@ -1729,10 +1716,7 @@ function UIRoot._restart_solo(self, difficulty: number)
 	ctx:session_call("start_solo", {
 		difficulty,
 		UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)),
-		{
-			zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone,
-			game_mode = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).id,
-		},
+		{ game_mode = GameModes.DEFAULT },
 	})
 	self:_update_pause()
 end
@@ -1779,6 +1763,8 @@ function UIRoot._bind_state(self, s: any)
 	-- resync hands over mid-match)
 	if not (ctx.session ~= nil and ctx.session.state_is_resync == true) then
 		ctx:reset_ratio()
+		self.interact._floor_notified = false
+		self.coach._offered = false
 		ctx.troop_floor = nil -- (a new player's floor arms again in this match: UIAdvisor.check_floor)
 		ctx.alive_from_tick = nil
 		if self.board.expanded then
@@ -1831,14 +1817,6 @@ function UIRoot._bind_state(self, s: any)
 	end)
 	c("coalition_changed", function(id, before)
 		self.region_card:on_coalition(id, before)
-	end)
-	c("upgraded", function(id, i)
-		if id == ctx:me() and ctx:alive_player() then
-			local u = UICtx.data("Upgrades").LIST[i]
-			local what = if u.gold ~= nil then string.format("+%d gold every second", u.gold * (ctx.state.gold_mult or 1)) else u.text
-			self.headline:show(string.upper(u.name), what, Paint.UPGRADE[u.key])
-			bar:refresh_buttons()
-		end
 	end)
 	c("conquest", function(by, victim, gold)
 		local o = ctx.state:get_owner(victim)
@@ -1997,7 +1975,6 @@ function UIRoot._reset_match(self)
 	local ctx = self.ctx
 	self.feed:clear()
 	self.headline:clear() -- CAMBIO PROPIO (V2)
-	self.upgrades:reset()
 	self.target_card:hide_card()
 	self.coach:clear()
 	self.advisor:reset()
@@ -2260,7 +2237,7 @@ function UIRoot.open_next_match(self, from: string)
 	self:_update_input_gate()
 end
 
---- NEXT MATCH's choice: a solo match (the player's difficulty and map) or Quick Play (a public match).
+--- NEXT MATCH's choice: a solo match (the player's difficulty and map) or the online mode selection.
 function UIRoot._next_match_go(self, kind: string)
 	local ctx = self.ctx
 	self._next_going = kind
@@ -2280,14 +2257,11 @@ function UIRoot._next_match_go(self, kind: string)
 		return
 	end
 	ctx:sfx("click")
+	-- Let the player choose between the two online modes instead of auto-joining casual.
 	if in_solo then
-		-- out of the solo match first: Quick Play once the title is up (asked in the same moment,
-		-- the join was lost in Studio, 2026-11-13)
 		ctx:session_call("leave_match")
-		self._public_after = UICtx.msec() + 10000
-		return
 	end
-	ctx:session_call("join_public", { "ffa" })
+	self.title:show_multiplayer()
 end
 
 function UIRoot._update_input_gate(self)
@@ -2582,7 +2556,6 @@ end
 
 local function tips_and_threats(self)
 	self.advisor:check_threats()
-	self.advisor:check_tips()
 	self.advisor:check_floor()
 	self.advisor:flush_volleys()
 end
@@ -2620,7 +2593,6 @@ function UIRoot._process(self, delta: number)
 	guard("Recorder.step", self.recorder.step, self.recorder)
 	guard("Headline.step", self.headline.step, self.headline, delta)
 	guard("RegionCard.step", self.region_card.step, self.region_card, delta)
-	guard("UpgradePicker.step", self.upgrades.step, self.upgrades, delta)
 	self._poll += delta
 	if self._poll >= 0.5 then
 		self._poll = 0.0
@@ -2661,14 +2633,6 @@ function UIRoot._process(self, delta: number)
 	end
 	if self._tutorial_at ~= nil then
 		guard("UIRoot tutorial", self._tutorial_step, self)
-	end
-	if self._public_after ~= nil then
-		if UICtx.msec() > self._public_after then
-			self._public_after = nil
-		elseif self.ctx:mode() == UICtx.MODE_TITLE and self.ctx:session_call("is_building") ~= true then
-			self._public_after = nil
-			self.ctx:session_call("join_public", { "ffa" })
-		end
 	end
 	if self._next_at ~= nil and UICtx.msec() >= self._next_at then
 		self._next_at = nil

@@ -133,27 +133,27 @@ do
 	expect(decide({}) == "city", "then cities")
 	expect(decide({ [S.S_CITY] = 4 }) == "port", "coastal: ports while < 0.75 x cities")
 	expect(
-		decide({ [S.S_CITY] = 4, [S.S_PORT] = 3 }) == "silo",
-		"4 cities: factories < int(4*0.75*0.33)=0 → next rule (silo 0 < int(1.6))"
+		decide({ [S.S_CITY] = 4, [S.S_PORT] = 3 }) == "factory",
+		"4 cities: build two coastal factories before silos"
 	)
 	expect(
 		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7 }) == "factory",
-		"factories < int(10 x 0.75 x 0.33) = 2 with a coast"
+		"factories < int(10 x 0.75 x 0.80) = 6 with a coast"
 	)
 	expect(
-		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 2 }, 3000) == "sam",
+		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 6 }, 3000) == "sam",
 		"SAMs < int(10 x 0.2) after the land grab (Standard)"
 	)
 	expect(
-		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 2 }, 1000) ~= "sam",
+		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 6 }, 1000) ~= "sam",
 		"no SAMs before NATION_WAR_AGE"
 	)
 	expect(
-		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 2, [S.S_SAM] = 2 }, 3000) == "silo",
+		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 6, [S.S_SAM] = 2 }, 3000) == "silo",
 		"first silo < int(10 x 0.4) after NUKE_AGE - 900"
 	)
 	expect(
-		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 2, [S.S_SAM] = 2 }, 2600) == "city",
+		decide({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 6, [S.S_SAM] = 2 }, 2600) == "city",
 		"no silo before NUKE_AGE - 900 (2700 on Standard)"
 	)
 	ai.rank[N1] = 13
@@ -174,16 +174,16 @@ do
 		return picked
 	end
 	expect(
-		decide_rank({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 2, [S.S_SAM] = 2 }, 3000, 13) == "city",
+		decide_rank({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 6, [S.S_SAM] = 2 }, 3000, 13) == "city",
 		"only the 12 largest nations build silos"
 	)
 	expect(
-		decide_rank({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 2, [S.S_SAM] = 2, [S.S_SILO] = 1 }, 3000, 1)
+		decide_rank({ [S.S_CITY] = 10, [S.S_PORT] = 7, [S.S_FACTORY] = 6, [S.S_SAM] = 2, [S.S_SILO] = 1 }, 3000, 1)
 			== "silo",
 		"then silos < int(10 x 0.2)"
 	)
 	expect(
-		decide_rank({ [S.S_CITY] = 20, [S.S_PORT] = 15, [S.S_FACTORY] = 4, [S.S_SAM] = 4, [S.S_SILO] = 3 }, 3000, 1)
+		decide_rank({ [S.S_CITY] = 20, [S.S_PORT] = 15, [S.S_FACTORY] = 12, [S.S_SAM] = 4, [S.S_SILO] = 3 }, 3000, 1)
 			== "city",
 		"at most 3 silos"
 	)
@@ -194,18 +194,18 @@ do
 		"a second city costs 250K"
 	)
 	expect(
-		decide({ [S.S_CITY] = 2, [S.S_PORT] = 1 }, 1000, Rules.build_cost("city", 2)) == "city",
+		decide({ [S.S_CITY] = 2, [S.S_PORT] = 1, [S.S_FACTORY] = 1 }, 1000, Rules.build_cost("city", 2)) == "city",
 		"no saving up before the third city: the third at its real price"
 	)
 	expect(
-		decide({ [S.S_CITY] = 3, [S.S_PORT] = 2 }, 1000, Rules.build_cost("city", 3) * 3.9) == nil
-			and decide({ [S.S_CITY] = 3, [S.S_PORT] = 2 }, 1000, Rules.build_cost("city", 3) * 4) == "city",
+		decide({ [S.S_CITY] = 3, [S.S_PORT] = 2, [S.S_FACTORY] = 1 }, 1000, Rules.build_cost("city", 3) * 3.9) == nil
+			and decide({ [S.S_CITY] = 3, [S.S_PORT] = 2, [S.S_FACTORY] = 1 }, 1000, Rules.build_cost("city", 3) * 4) == "city",
 		"from the third city on a city is perceived at x(1 + cities)"
 	)
 	-- the build order falls through: what can't be afforded or placed gives way to the next
 	expect(
-		decide({ [S.S_CITY] = 4 }) == "port" and table.concat(tried, ",") == "port,silo,city",
-		"no site for the port: the silo that is due, then a city, are tried"
+		decide({ [S.S_CITY] = 4 }) == "port" and table.concat(tried, ",") == "port,factory,silo,city",
+		"no site for the port: a factory, a silo, then a city, are tried"
 	)
 	site_of.city = F.tile(495, 142)
 	expect(

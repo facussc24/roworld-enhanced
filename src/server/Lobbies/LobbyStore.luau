@@ -282,7 +282,7 @@ function LobbyStore.http(client: any, role: string?, wait: ((number) -> ())?, pr
 	function store.take(spec: LobbyRules.TakeSpec): any
 		return value(call("/v1/lobbies/take", {
 			mode = spec.mode,
-			-- (the kinds it takes: a free-for-all join takes World's lobbies too; a service from before
+			-- (the kinds the request accepts; a service from before
 			-- 2026-10-19 reads only `mode`)
 			modes = spec.modes,
 			n = spec.n,

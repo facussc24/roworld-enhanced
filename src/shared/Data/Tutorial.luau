@@ -54,7 +54,7 @@ Tutorial.FLOOR_REASON = "Troops low. Let them grow back"
 --- from the time it arms (floor_armed; client/UI/UIAdvisor.check_floor). An army
 --- spent below a fifth of its cap all but loses the match, and 23% of matches ended within their
 --- first 3 minutes (Match funnel, the week to 2026-10-26). The first order held back in a match
---- says why (Coach "floor").
+--- says why once, without stacking extra coach cards.
 Tutorial.ROOKIE_MATCHES = 5
 Tutorial.ROOKIE_FLOOR = 0.2
 
