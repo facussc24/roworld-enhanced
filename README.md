@@ -20,9 +20,4 @@ es una versión modificada de **OpenFront** (© OpenFront and Contributors). Lic
 - Con Rojo: `rojo build release.project.json -o juego.rbxlx`.
 - Antes de publicar: [PUBLISH_CHECKLIST.md](./PUBLISH_CHECKLIST.md).
 
-## Asistente de PR con Claude
-- En GitHub, configurá el secreto de Actions `ANTHROPIC_API_KEY` con tu clave de Anthropic.
-- Opcionalmente, configurá la variable de Actions `ANTHROPIC_MODEL` con el ID de modelo habilitado en tu cuenta. Si no está definida, se usa `claude-opus-5-6` con esfuerzo alto.
-- Al abrir o actualizar un PR, Claude comenta una revisión. Para pedir cambios y commits en el branch de un PR del repositorio, comentá `@claude` seguido de la instrucción. Solo la persona dueña del repositorio puede activar esa edición.
-
 Los cambios nuestros están marcados `CAMBIO PROPIO` en el código.
