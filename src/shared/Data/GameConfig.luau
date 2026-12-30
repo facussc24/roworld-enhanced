@@ -16,7 +16,7 @@ GameConfig.TITLE_WORDMARK = "CONQUISTIA"
 GameConfig.SOURCE_REPO = "facussc24/roworld-enhanced"
 
 --- Replace with YOUR OWN Roblox UniverseId once published (0 = disable upstream prod coupling).
-GameConfig.UNIVERSE_ID = 0
+GameConfig.UNIVERSE_ID = 10797157970
 
 --- Keep false to run 100% on Roblox's built-in free MemoryStoreService (no external server needed).
 GameConfig.USE_EXTERNAL_LOBBY_SERVICE = false
@@ -61,7 +61,7 @@ GameConfig.FAIR_BLOCKED_PRODUCTS = {
 --- lugar donde van los numeros: Data/Products deja en 0 (oculto) todo lo que no este aca.
 --- No hay cajas al azar a proposito (docs: "sin cajas sorpresa, sin azar, sin poder por Robux").
 GameConfig.PRODUCT_IDS = {
-	skin_rainbow = 0, -- el territorio arcoiris: 199 Robux. FALTA CREARLO
+	skin_rainbow = 3755728327, -- el territorio arcoiris: 199 Robux (creado el 29/12/2026)
 } :: { [string]: number }
 
 --- Optional Roblox Monthly Subscription ID ("EXP-..." from Creator Dashboard -> Subscriptions).

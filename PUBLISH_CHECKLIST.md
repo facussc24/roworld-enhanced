@@ -3,14 +3,15 @@
 Todo lo que cambia va en **`src/shared/Data/GameConfig.luau`**. No hay que buscar números por el resto del código.
 
 ## 1. Subirlo en privado
-- [ ] Armar la versión de publicar: `node armador/armar.js Conquistia.rbxlx publicar` (sin herramientas de prueba).
-- [ ] Studio: File → Publish to Roblox → juego nuevo, **privado**.
-- [ ] Copiar el número de universo en `GameConfig.UNIVERSE_ID`.
+- [x] Armar la versión de publicar: `node armador/armar.js Conquistia.rbxlx publicar` (sin herramientas de prueba).
+- [x] Subido en privado el 29/12/2026: universo 10797157970, lugar 112099216600256. Para actualizar: abrir el archivo armado, Archivo → Publicar como → Conquistia → Reemplazar.
+- [x] **Seguridad → "Permitir API de malla/imagen" prendido. Sin eso el mapa no se dibuja** (se ve un ajedrez de colores). En un archivo local anda igual, así que solo se nota después de subir.
+- [x] Copiar el número de universo en `GameConfig.UNIVERSE_ID`.
 - [ ] Game Settings → Security: permitir el acceso de Studio a los servicios (guardado).
-- [ ] 50 jugadores por servidor.
+- [x] 50 jugadores por servidor.
 
 ## 2. Robux: un solo producto
-- [ ] Crear el producto "Rainbow territory", 199 Robux, y poner su número en `GameConfig.PRODUCT_IDS.skin_rainbow`.
+- [x] Creado el producto "Rainbow territory", 199 Robux (3755728327), y puesto su número en `GameConfig.PRODUCT_IDS.skin_rainbow`.
       Hasta entonces la tienda dice "ROBUX · SOON" y no cobra nada.
 - [ ] Comprarlo una vez de verdad y salir y volver a entrar: tiene que seguir puesto.
 - No se venden cajas al azar, armas ni ventajas (`GameConfig.FAIR_PLAY`). Prenderlas es una decisión, no un olvido.
