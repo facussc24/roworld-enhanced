@@ -23,10 +23,12 @@ Todo lo que cambia va en **`src/shared/Data/GameConfig.luau`**. No hay que busca
       rehacen con `armador/imagenes.py`. Las banderas (8 láminas privadas de RoWorld) siguen escondidas.
       Ojo: `ContentProvider:PreloadAsync` dice que una imagen carga aunque no tengamos permiso; hay que mirar la consola jugando.
 - [ ] El resto de los íconos se carga desde la cuenta de RoWorld: se ven, pero desaparecen si los borran.
-- [ ] Ícono, miniatura y descripción propios.
+- [x] Ícono, miniatura (`assets/portada`, hechos con `armador/portada.py`), descripción y género Estrategia: puestos el 29/12/2026.
 
 ## 4. Reglas
-- [ ] Cuestionario de contenido de Roblox contestado con la verdad (guerra, bombas; sin azar pago).
+- [x] **Público desde el 29/12/2026** para mayores de 16 (contestadas las dos preguntas iniciales: No y No).
+- [ ] Para menores de 16 Roblox pide ([regla oficial](https://create.roblox.com/docs/production/publishing/kids-and-select)): cuenta con la edad verificada con documento (o cara, si es menor de 18), verificación en dos pasos,
+      cuestionario de contenido completo (guerra, bombas; sin azar pago), una tarifa reembolsable por juego o suscripción Plus/Premium de 2 meses, y 100 partidas de jugadores activos de más de 16 en 60 días.
 - [ ] Licencia AGPL: el código de la versión publicada tiene que estar en `GameConfig.SOURCE_REPO`, y el crédito a OpenFront a la vista.
 
 ## 5. Probar con personas, en un teléfono de verdad y con dos cuentas a la vez.
