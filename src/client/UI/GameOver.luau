@@ -42,7 +42,9 @@ function GameOver.new(c: any)
 	self.to_title = Signal.new()
 	--- solo: the TAKE OVER button (Takeover.luau)
 	self.take_over = Signal.new()
-	--- the Stars pill was pressed
+	--- the Stars pill was pressed (opens SKINS / Locker)
+	self.open_locker = Signal.new()
+	--- an Arsenal offer button was pressed
 	self.open_arsenal = Signal.new()
 	--- (kind) the screen opened, or its copy changed in place (UIRoot: NEXT MATCH after a first match)
 	self.opened = Signal.new()
@@ -119,6 +121,26 @@ function GameOver.new(c: any)
 	wr:add_child(self._winner_name)
 	self._winner:add_child(wr)
 	self._center:add_child(self._winner)
+	-- Competitive Elo result pill (hidden outside Competitive multiplayer matches)
+	self._elo_gap = spacer(8)
+	self._elo_gap:set_visible(false)
+	self._center:add_child(self._elo_gap)
+	self._elo_pill = W.Panel.new()
+	self._elo_pill:set_mouse_filter(W.MOUSE_IGNORE)
+	self._elo_pill.size_flags_horizontal = W.SHRINK_CENTER
+	self._elo_pill:add_theme_stylebox_override(
+		"panel",
+		UITheme.flat(UITheme.c(UITheme.CYAN, 0.1), 999, UITheme.c(UITheme.CYAN, 0.45), 1, 14.0, 5.0)
+	)
+	local er = UITheme.hbox(7)
+	self._elo_icon = UITheme.icon_rect("crown", 14.0, UITheme.CYAN)
+	self._elo_icon.size_flags_vertical = W.SHRINK_CENTER
+	er:add_child(self._elo_icon)
+	self._elo_label = UITheme.label("", 13, 800, UITheme.TEXT, 1)
+	er:add_child(self._elo_label)
+	self._elo_pill:add_child(er)
+	self._elo_pill:set_visible(false)
+	self._center:add_child(self._elo_pill)
 	self._gap2 = spacer(26)
 	self._center:add_child(self._gap2)
 
@@ -301,7 +323,7 @@ function GameOver.new(c: any)
 	sb:set_visible(false)
 	sb.pressed:Connect(function()
 		self.ctx:hide_hint(sb)
-		self.open_arsenal:Fire()
+		self.open_locker:Fire()
 	end)
 	sb.mouse_entered:Connect(function()
 		if self._award ~= nil then
@@ -393,6 +415,58 @@ function GameOver._stars_spec(self): { [string]: any }
 		hint_color = UITheme.GOLD,
 		hint_icon = "star",
 	}
+end
+
+--- Updates the Competitive Elo summary pill shown on GameOver.
+function GameOver.set_elo(self, elo: any, match_event: any)
+	local ctx = self.ctx
+	local s = ctx.state
+	local comp = ctx:mode() == UICtx.MODE_MULTI and s ~= nil and s.game_mode == "competitive"
+	if not comp then
+		self._elo_wanted = false
+		self._elo_pill:set_visible(false)
+		self._elo_gap:set_visible(false)
+		return
+	end
+	local CompetitiveRanks = UICtx.data("CompetitiveRanks")
+	local st = if type(match_event) == "table" then match_event.status else nil
+	local text = "PRACTICE  ·  NO ELO CHANGE"
+	local accent = UITheme.TEXT_2
+	if st == "rated" then
+		local delta = tonumber(match_event.delta) or 0
+		local rating = tonumber(match_event.rating) or (if type(elo) == "table" then elo.rating else 1000)
+		local games = tonumber(match_event.games) or (if type(elo) == "table" then elo.games else 1)
+		local tier = string.upper(CompetitiveRanks.name({ rating = rating, games = games }))
+		text = string.format("COMPETITIVE  ·  %d ELO (%+d)  ·  %s", rating, delta, tier)
+		accent = if delta > 0 then UITheme.GREEN elseif delta < 0 then UITheme.RED else UITheme.CYAN
+	elseif st == "capped" then
+		text = "COMPETITIVE  ·  REPEAT OPPONENT LIMIT  ·  ELO UNCHANGED"
+		accent = UITheme.AMBER
+	elseif st == "no_pvp" then
+		text = "COMPETITIVE  ·  NO QUALIFYING PVP  ·  ELO UNCHANGED"
+		accent = UITheme.TEXT_2
+	elseif st == "save_failed" then
+		text = "COMPETITIVE  ·  ELO SAVE UNCONFIRMED  ·  CHECK ON REJOIN"
+		accent = UITheme.ORANGE
+	elseif st == "ranked" then
+		text = "COMPETITIVE  ·  ELO SETTLES WHEN MATCH DECIDES"
+		accent = UITheme.CYAN
+	elseif elo == false then
+		text = "PRACTICE  ·  ELO OFFLINE"
+		accent = UITheme.TEXT_2
+	end
+	self._elo_wanted = true
+	self._elo_label:set_text(text)
+	UITheme.set_font_color(self._elo_label, accent)
+	self._elo_pill:add_theme_stylebox_override(
+		"panel",
+		UITheme.flat(UITheme.c(accent, 0.12), 999, UITheme.c(accent, 0.45), 1, 14.0, 5.0)
+	)
+	self._elo_pill:set_visible(true)
+	self._elo_gap:set_visible(true)
+	if self.is_open then
+		self:apply_layout()
+	end
 end
 
 --- The match's payout ({ lines, total, balance }, Session.stars_awarded), or nil: the pill counts up.
@@ -575,6 +649,7 @@ function GameOver.open(self, kind: string, winner: number, killer: number, stats
 	-- the Stars this match (or this life) paid, if the payout is in already
 	local sess = ctx.session
 	self:set_award(if sess ~= nil then sess.last_award else nil)
+	self:set_elo(if sess ~= nil then sess.elo else nil, if sess ~= nil then sess.elo_match else nil)
 	self._again:set_visible(solo)
 	self._spec:set_visible(kind == "eliminated" and running)
 	self._spec:set_text("Keep watching")
@@ -1064,6 +1139,10 @@ function GameOver.apply_layout(self)
 	end
 	self._pill_room = true
 	self._winner:set_visible(self._pill_wanted == true)
+	self._elo_label:set_font_size(if compact then 11 else 13)
+	self._elo_pill:set_visible(self._elo_wanted == true)
+	self._elo_gap:set_min_size(Vector2.new(0, if compact then 4 else 8))
+	self._elo_gap:set_visible(self._elo_wanted == true)
 	-- (the offer takes the stat cards' place)
 	-- CAMBIO PROPIO (V2): en un telefono el resumen, acostado, toma el lugar de las cuatro tarjetas y de lo que se vende
 	local wide = compact and not take and self.recap:ready()

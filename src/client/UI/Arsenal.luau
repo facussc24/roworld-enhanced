@@ -251,6 +251,7 @@ function Arsenal.new(c: any)
 	self._balance.size_flags_vertical = W.SHRINK_CENTER
 	bh:add_child(self._balance)
 	bal:add_child(bh)
+	bal:set_visible(not Catalog.FAIR_PLAY)
 	self._balance_pill = bal
 	head:add_child(bal)
 	local close = W.Button.new("", "GhostButton")
@@ -965,7 +966,7 @@ function Arsenal._build_cta(self)
 		self:_line(
 			d.cta,
 			y,
-			if it.kind == "boost" then "It's always on, in every match." else "It's in your build bar in every match.",
+			if it.kind == "boost" then "It's always on, in every match." else "Available in your build bar in Competitive matches.",
 			MUTED
 		)
 		return

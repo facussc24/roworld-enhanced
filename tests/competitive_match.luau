@@ -111,6 +111,70 @@ server:leave(a)
 assert(service.calls == 1 and Store.read(db, 42).rating == 1008 and Store.read(db, 84).rating == 992)
 assert(not db.u88)
 local client = {}
-Session._on_net(client, OP.ELO, Store.read(db, 42))
-assert(client.elo.rating == 1008 and client.elo.last == 8)
+Session._on_net(client, OP.ELO, Store.read(db, 42), { status = "rated", rating = 1008, games = 1, delta = 8 })
+assert(client.elo.rating == 1008 and client.elo.last == 8 and client.elo_match.status == "rated" and client.elo_match.delta == 8)
 print("ok · real PvP territory transfer, voluntary leave settles once, +8 / -8, client receives Elo")
+
+-- Regression 1: rival disconnects (Esc->Leave / app close) and survivor leaves within 30s -> must still settle Elo.
+do
+	local dc_db = {}
+	function dc_db:GetAsync(k) return self[k] end
+	function dc_db:UpdateAsync(k, f) self[k] = f(self[k]) return self[k] end
+	local dc_svc = { calls = 0 }
+	function dc_svc:is_player(peer) return peer.UserId ~= nil end
+	function dc_svc:profile(peer) return Store.read(dc_db, peer.UserId) end
+	function dc_svc:settle(results)
+		self.calls += 1
+		for uid, duels in results do Store.save(dc_db, uid, "m_dc", 2000, duels) end
+	end
+	local Defs = require("../src/shared/Core/Defs")
+	local srv = MatchServer.new({
+		elo = dc_svc,
+		unlocks_of = function() return Defs.UNLOCK_FAIR_ALL end,
+		seed = function() return 32 end, now_ms = function() return 100 end,
+		send = function() end, peers = function() return {} end,
+		lobby = {
+			countdown = function() return 0 end,
+			info = function() return { map_id = "onion", mode = "world", game_mode = "competitive", max = 3 } end,
+			on_start = function(humans) return 3 - humans end,
+			bot_names = function() return { "Bot1" } end,
+		},
+		make_sim = function(cfg)
+			cfg.tribes, cfg.nations, cfg.spawn_ticks = 0, false, 10
+			return Sim.new(Map, cfg)
+		end,
+	})
+	srv:join(a, { uid = "42", name = "A" })
+	assert(srv:lobby_info(a).ranked_ready == false)
+	srv:join(b, { uid = "84", name = "B" })
+	assert(srv:lobby_info(a).ranked_ready == true)
+	srv:_start_match()
+	while srv._start_job do srv:_continue_start() end
+	local s2 = assert(srv:sim())
+	for _ = 1, 11 do srv:_step_once() end
+	local ox, oy = srv:participant(a).owner, srv:participant(b).owner
+	s2:set_owner(p + 2, ox)
+	s2:set_owner(p + 3, oy)
+	s2.o_shield_until[ox], s2.o_shield_until[oy] = 0, 0
+	s2.o_cap[ox], s2.o_cap[oy] = 1000000, 1000000
+	s2.o_troops[ox], s2.o_troops[oy] = 500000, 20000
+	s2.o_gold[ox], s2.o_gold[oy] = 500000, 500000
+	-- Verify Arsenal reinforce counts as action and _strike counts as PvP contact.
+	assert(srv:intent(a, Protocol.encode_intent({ type = "reinforce" })))
+	assert(srv:intent(b, Protocol.encode_intent({ type = "reinforce" })))
+	srv:_step_once()
+	assert(s2._ranked.byOwner[ox].first and s2._ranked.byOwner[oy].first)
+	s2.tick += 610
+	assert(srv:intent(a, Protocol.encode_intent({ type = "reinforce" })))
+	assert(srv:intent(b, Protocol.encode_intent({ type = "reinforce" })))
+	srv:_step_once()
+	s2:_strike({ kind = Defs.N_SLUG, to_tile = p + 3, owner = ox, uid = 999 })
+	assert(#s2._ranked.duels == 1, "Arsenal strike triggers PvP Elo contact")
+	-- B disconnects (grace active), still visible in competitive roster; A leaves 5 ticks later -> settles!
+	srv:peer_disconnected(b)
+	assert(dc_svc.calls == 0 and #srv:_competitive_roster() == 2)
+	s2.tick += 5
+	srv:leave(a)
+	assert(dc_svc.calls == 1 and Store.read(dc_db, 42).rating == 1008 and Store.read(dc_db, 84).rating == 992)
+	print("ok · disconnect + early close settles Elo, Arsenal strike counts as PvP contact, ranked_ready accurate")
+end

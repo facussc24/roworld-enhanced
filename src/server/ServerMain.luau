@@ -306,6 +306,7 @@ function ServerMain.start()
 	end)
 	local handoff = Handoff.new({
 		map = handoff_map,
+		parts = { "p", "s", "o", "e" },
 		guid = function(): string
 			return HttpService:GenerateGUID(false)
 		end,
@@ -521,26 +522,72 @@ function ServerMain.start()
 	local paying = 0 -- CAMBIO PROPIO: pagos de estrellas en curso
 	-- Elo is independent of inventory and solo reports. Only this server can
 	-- establish a real Player's ID and send a competitive outcome to the store.
-	local elo: any = { records = {} }
+	local elo: any = {
+		records = {},
+		by_uid = {},
+		pending = {},
+		dirty = {},
+		handoff_waiting = {},
+		no_reconnect = is_match_server,
+	}
 	local okDB, eloDB = pcall(function()
 		local suffix = if RunService:IsStudio() then "_studio" else ""
 		return DsGate.wrap(DataStoreService:GetDataStore("ConquistiaElo1" .. suffix))
 	end)
-	function elo:load(player: Player)
+	local function read_elo(uid: number): (boolean, any)
+		if not okDB then return false, eloDB end
 		local ok, value = false, nil :: any
-		if okDB then
-			for attempt = 1, 3 do
-				ok, value = pcall(EloStore.read, eloDB, player.UserId)
-				if ok then break end
-				if attempt < 3 then task.wait(attempt) end
-			end
+		for attempt = 1, 3 do
+			ok, value = pcall(EloStore.read, eloDB, uid)
+			if ok then return true, value end
+			if attempt < 3 then task.wait(attempt) end
 		end
+		return false, value
+	end
+	function elo:load(player: Player)
+		local uid = player.UserId
+		local handed = handoff:arrived(player)
 		if player.Parent ~= Players then return end
-		if not ok then report_once("Elo.load", value or eloDB) end
+		if type(handed) == "table" and type(handed.e) == "table"
+			and type(handed.e.rating) == "number" and type(handed.e.games) == "number" then
+			if self.records[player] == nil or self.records[player] == false then
+				self.records[player] = handed.e
+				self.by_uid[uid] = handed.e
+				send(player, OP.ELO, handed.e)
+			end
+			return
+		end
+		local ok, value = read_elo(uid)
+		if player.Parent ~= Players then return end
+		if not ok then report_once("Elo.load", value) end
 		-- A late read cannot overwrite a newer result.
 		if self.records[player] == nil then
 			self.records[player] = if ok then value else false
+			if ok then self.by_uid[uid] = value end
 			send(player, OP.ELO, self.records[player])
+		end
+		-- Retry transient DataStore throttling instead of latching "Elo offline" for the session.
+		if not ok and okDB then
+			task.spawn(function()
+				for _ = 1, 5 do
+					task.wait(10)
+					if player.Parent ~= Players or self.records[player] ~= false then return end
+					local rok, rval = pcall(EloStore.read, eloDB, uid)
+					if player.Parent ~= Players or self.records[player] ~= false then return end
+					if rok and type(rval) == "table" then
+						self.records[player] = rval
+						self.by_uid[uid] = rval
+						send(player, OP.ELO, rval)
+						return
+					end
+				end
+			end)
+		end
+	end
+	function elo:wait_saved(uid: number, timeout_s: number)
+		local t0 = os.clock()
+		while (self.pending[uid] or 0) > 0 and os.clock() - t0 < timeout_s do
+			task.wait(0.05)
 		end
 	end
 	function elo:is_player(peer: any): boolean
@@ -552,28 +599,48 @@ function ServerMain.start()
 		return self.records[peer] or nil
 	end
 	function elo:settle(results: any)
-		local id, time = HttpService:GenerateGUID(false), os.time()
+		local id, time = HttpService:GenerateGUID(false), math.floor(now())
 		for uid, duels in results do
 			paying += 1
+			self.pending[uid] = (self.pending[uid] or 0) + 1
 			task.spawn(function()
-				local ok, value, capped
-				for attempt = 1, 3 do
-					ok, value, capped = pcall(EloStore.save, eloDB, uid, id, time, duels)
-					if ok then break end
-					if attempt < 3 then task.wait(attempt * 2) end
+				local ok, value, capped = false, eloDB :: any, false
+				if okDB then
+					for attempt = 1, 3 do
+						ok, value, capped = pcall(EloStore.save, eloDB, uid, id, time, duels)
+						if ok then break end
+						if attempt < 3 then task.wait(attempt * 2) end
+					end
 				end
+				if not ok then
+					self.dirty[uid] = true
+					report_once("Elo.save", value)
+				else
+					self.dirty[uid] = nil
+					self.by_uid[uid] = value
+				end
+				local left = (self.pending[uid] or 1) - 1
+				self.pending[uid] = if left > 0 then left else nil
 				paying -= 1
-				if not ok then report_once("Elo.save", value) end
 				local player = Players:GetPlayerByUserId(uid)
 				if player then
 					if ok then
 						self.records[player] = value
-						send(player, OP.ELO, value)
+						send(player, OP.ELO, value, {
+							status = if capped then "capped" else "rated",
+							rating = value.rating,
+							games = value.games,
+							delta = if capped then 0 else value.last,
+						})
 						send(player, OP.NOTICE, if capped then "Repeat opponent limit · Elo unchanged"
 							else string.format("Competitive · %d Elo (%+d)", value.rating, value.last), 0)
 					else
+						send(player, OP.ELO, nil, { status = "save_failed" })
 						send(player, OP.NOTICE, "Could not confirm your Elo save. Check your rank on rejoin.", 1)
 					end
+				elseif left <= 0 and not self.handoff_waiting[uid] then
+					self.by_uid[uid] = nil
+					self.dirty[uid] = nil
 				end
 			end)
 		end
@@ -1181,7 +1248,12 @@ function ServerMain.start()
 			pcall(Analytics.report, player, "left")
 			pcall(server.leave, server, player)
 			task.spawn(function()
-				teleports.to_hub({ player })
+				-- Wait briefly for any Competitive Elo save triggered by leaving before teleporting
+				-- so Handoff carries the updated rating and the hub does not read stale data.
+				elo:wait_saved(player.UserId, 5.0)
+				if player.Parent == Players then
+					teleports.to_hub({ player })
+				end
 			end)
 		else
 			local name = player.DisplayName
@@ -1573,7 +1645,12 @@ function ServerMain.start()
 		end
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	Players.PlayerAdded:Connect(function(player: Player)
+	local joined_seen: { [Player]: boolean } = {}
+	local function on_player_added(player: Player)
+		if joined_seen[player] then
+			return
+		end
+		joined_seen[player] = true
 		task.spawn(elo.load, elo, player)
 		task.spawn(Purchases.load, player)
 		task.spawn(check_policy, player)
@@ -1588,19 +1665,15 @@ function ServerMain.start()
 			host:set_present(players_present())
 			host:set_roster(present_uids())
 		end
-	end)
+	end
+	Players.PlayerAdded:Connect(on_player_added)
 	for _, p in Players:GetPlayers() do
-		task.spawn(elo.load, elo, p)
-		task.spawn(Purchases.load, p)
-		task.spawn(check_policy, p)
-		task.spawn(General.joined, p)
-		Analytics.joined(p)
-		tag_launch(p)
-		tag_spectator(p)
-		check_admin(p)
-		SettingsStore.load(p)
+		on_player_added(p)
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
+		joined_seen[player] = nil
+		local uid = player.UserId
+		party_by_uid[tostring(uid)] = nil
 		server:peer_disconnected(player)
 		elo.records[player] = nil
 		listening[player] = nil
@@ -1620,6 +1693,17 @@ function ServerMain.start()
 		if handoff:leaving(player) then
 			-- on one of our teleports: their record goes along once this server's writes have landed,
 			-- and Stars still owed to them are kept for the next server (which the handoff tells)
+			elo.handoff_waiting[uid] = true
+			task.spawn(function()
+				elo:wait_saved(uid, Handoff.PART_WAIT_S - 5)
+				local ev = if not elo.dirty[uid] and type(elo.by_uid[uid]) == "table" then elo.by_uid[uid] else nil
+				handoff:part(player, "e", ev)
+				elo.handoff_waiting[uid] = nil
+				if (elo.pending[uid] or 0) == 0 then
+					elo.by_uid[uid] = nil
+					elo.dirty[uid] = nil
+				end
+			end)
 			task.spawn(function()
 				handoff:part(player, "p", Purchases.settle(player, Handoff.PART_WAIT_S - 5))
 				handoff:part(player, "o", Purchases.leave_owed(player) or nil)
@@ -1627,6 +1711,10 @@ function ServerMain.start()
 			end)
 		else
 			Purchases.release(player)
+			if (elo.pending[uid] or 0) == 0 then
+				elo.by_uid[uid] = nil
+				elo.dirty[uid] = nil
+			end
 		end
 		pcall(Analytics.left, player)
 		hello_at[player] = nil
@@ -1818,14 +1906,18 @@ function ServerMain.start()
 
 	game:BindToClose(function()
 		server:shutdown("The game server is restarting. You're back at the title screen.")
+		local settings_done = false
+		task.spawn(function()
+			pcall(SettingsStore.flush, true)
+			settings_done = true
+		end)
+		local t0 = os.clock()
+		while (not settings_done or paying > 0) and os.clock() - t0 < 22 do -- CAMBIO PROPIO
+			task.wait(0.1)
+		end
 		if host ~= nil and not RunService:IsStudio() then
 			-- a match server closing: everyone to a hub instead of out of the game
 			pcall(teleports.to_hub, Players:GetPlayers())
-		end
-		SettingsStore.flush(true)
-		local t0 = os.clock()
-		while paying > 0 and os.clock() - t0 < 15 do -- CAMBIO PROPIO
-			task.wait(0.1)
 		end
 	end)
 

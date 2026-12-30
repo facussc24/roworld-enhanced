@@ -35,7 +35,7 @@ Handoff.__index = Handoff
 Handoff.MAP = "handoff_v1"
 --- How long an entry is kept: a teleport, and a reserved match server starting up.
 Handoff.HOLD_S = 300
---- A leaving player's entry goes when both parts are in, or after this long with what is there.
+--- A leaving player's entry goes when all expected parts are in, or after this long with what is there.
 Handoff.PART_WAIT_S = 30
 Handoff.PARTS = { "p", "s", "o" }
 --- Arriving: the waits between reads while the entry isn't there yet (its last writes still landing).
@@ -50,6 +50,7 @@ end
 function Handoff.new(deps: { [string]: any })
 	local self = setmetatable({}, Handoff)
 	self.deps = deps
+	self._parts = deps.parts or Handoff.PARTS
 	--- user id -> the id of the teleport they are on
 	self._ids = {} :: { [number]: string }
 	--- user id -> a leaving player's entry, while its parts come in
@@ -92,9 +93,10 @@ function Handoff._start(self: any, uid: number): any
 	out = { id = id, parts = {}, have = {}, n = 0 }
 	self._out[uid] = out
 	local d = self.deps
+	local expected = #self._parts
 	d.spawn(function()
 		local t0 = d.now()
-		while out.n < #Handoff.PARTS and d.now() - t0 < Handoff.PART_WAIT_S do
+		while out.n < expected and d.now() - t0 < Handoff.PART_WAIT_S do
 			d.wait(0.1)
 		end
 		if self._out[uid] == out then
@@ -122,10 +124,16 @@ end
 
 function Handoff._put(self: any, uid: number, out: any)
 	local d = self.deps
-	local entry = { id = out.id, p = out.parts.p, s = out.parts.s, o = if out.parts.o == true then true else nil }
+	local entry = {
+		id = out.id,
+		p = out.parts.p,
+		s = out.parts.s,
+		o = if out.parts.o == true then true else nil,
+		e = if type(out.parts.e) == "table" then out.parts.e else nil,
+	}
 	if d.encode ~= nil then
 		-- (the entry still goes without them: the next server stops waiting and reads the stores)
-		for _, name in { "p", "s" } do
+		for _, name in { "p", "s", "e" } do
 			local ok, json = pcall(d.encode, entry)
 			if ok and type(json) == "string" and #json <= Handoff.MAX_BYTES then
 				break
@@ -171,6 +179,7 @@ function Handoff._fetch(self: any, player: any): any
 				p = if type(v.p) == "table" then v.p else nil,
 				s = if type(v.s) == "table" then v.s else nil,
 				o = if v.o == true then true else nil,
+				e = if type(v.e) == "table" then v.e else nil,
 			}
 		end
 	end

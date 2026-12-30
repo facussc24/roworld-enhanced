@@ -1058,7 +1058,8 @@ function Sim._apply_intent(self: any, id: number, it: { [string]: any })
 	elseif kind == "retreat" then
 		self:retreat(id, _int(it, "attack_id", 0))
 	elseif kind == "move_warship" then
-		self:move_warship(id, _int(it, "uid", 0), tile)
+		local moved = self:move_warship(id, _int(it, "uid", 0), tile)
+		if moved and self._ranked then self._ranked:action(id, self.tick) end
 	elseif kind == "ally_request" then
 		self:ally_request(id, _int(it, "target", 0))
 	elseif kind == "ally_reply" then
@@ -1070,7 +1071,8 @@ function Sim._apply_intent(self: any, id: number, it: { [string]: any })
 	elseif kind == "donate" then
 		self:donate(id, _int(it, "target", 0), _int(it, "troops", 0))
 	elseif kind == "reinforce" then
-		self:reinforce(id)
+		local ok = self:reinforce(id)
+		if ok and self._ranked then self._ranked:action(id, self.tick) end
 	elseif kind == "upgrade" then -- CAMBIO PROPIO: `amount` 1 a 3, cual de las ofrecidas
 		SimUpgrades.pick(self, id, _int(it, "amount", 0))
 	end

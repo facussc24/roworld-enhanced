@@ -233,6 +233,40 @@ local off = new_handoff(nil)
 local d2 = off:stamp({ A }, { x = 1 })
 expect(d2.handoff == nil and d2.x == 1 and not off:leaving(A), "no map: teleports carry no id")
 
+-- Optional 4th part "e" (Competitive Elo summary): waits for all 4 parts and arrives intact
+local H = { UserId = 14 }
+local from4 = Handoff.new({
+	map = map,
+	parts = { "p", "s", "o", "e" },
+	guid = function()
+		ids += 1
+		return "id-" .. ids
+	end,
+	join_data = function(p)
+		return { TeleportData = join[p] }
+	end,
+	spawn = spawn,
+	wait = wait,
+	now = now,
+})
+local d4 = from4:stamp({ H }, nil)
+expect(from4:leaving(H), "4-part handoff leaving")
+from4:part(H, "p", { stars = 10 })
+from4:part(H, "s", { ui = {} })
+from4:part(H, "o", nil)
+run(t + 1)
+expect(mem.u14 == nil, "4-part handoff waits for Elo part")
+from4:part(H, "e", { rating = 1008, games = 1, last = 8 })
+run(t + 1)
+expect(mem.u14 ~= nil and mem.u14.e ~= nil and mem.u14.e.rating == 1008, "4-part handoff writes Elo summary")
+join[H] = { handoff = d4.handoff }
+local got4
+spawn(function()
+	got4 = to:arrived(H)
+end)
+run(t + 1)
+expect(got4 ~= nil and got4.e ~= nil and got4.e.rating == 1008 and got4.e.last == 8, "arriving server receives Elo from Handoff")
+
 ----------------------------------------------------------------------------------------------------
 print("Purchases")
 local rows = {}
