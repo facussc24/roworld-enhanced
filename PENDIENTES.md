@@ -15,13 +15,20 @@ Nada de esto está hecho. Facu pidió anotarlo y dejarlo para después. La idea 
      muchas más con el mapa alejado. Y en un puerto el mouse cae seguido en el mar, donde no se muestra tarjeta.
    - Arreglo: buscar por el dibujo en pantalla, no por la casilla, y mostrar la tarjeta también sobre el mar.
 
+4. **Sacar la marca amarilla que aparece al clickear para atacar** (un círculo donde tocás y puntitos que corren hacia ahí). "Siempre como bugeada, no me
+   agrada nada". Es nuestra, no de RoWorld: `Map/AimLayer.luau`, y se engancha en `Map/MapView.luau` (`"aims"`) y `UI/UICtx.luau` (intent `attack`).
+   - Queda puesta mientras dure el ataque y salta con cada clic. Los puntitos salen de la punta del avance, que cambia de lugar: por eso se ve a los saltos
+     (leído en el código, sin medir).
+   - Sacar solo el dibujo: el ataque sigue yendo hacia donde se toca, eso a Facu le gusta. Si hace falta alguna señal, un destello corto en el
+     lugar del clic y nada más.
+
 ## Para pensar (a Facu no lo termina de convencer cómo está)
-4. **Al capturar una ciudad de nivel 3 se pierde el bonus.** Causa: hay un tope de una súper de cada tipo por jugador (`SimStructures:_pick_specials`).
+5. **Al capturar una ciudad de nivel 3 se pierde el bonus.** Causa: hay un tope de una súper de cada tipo por jugador (`SimStructures:_pick_specials`).
    Si ya tenés una de ese tipo, la capturada queda como común. El tope existe para que el que va ganando no junte cientos.
    - Opciones: que la capturada conserve el bonus, o que se pueda elegir cuál es la súper. Medir antes con partidas simuladas.
-5. **Que todos los edificios tengan algo en nivel 3**, también el radar (antimisiles), la defensa y el silo. Hoy solo ciudad, puerto y fábrica.
+6. **Que todos los edificios tengan algo en nivel 3**, también el radar (antimisiles), la defensa y el silo. Hoy solo ciudad, puerto y fábrica.
    - El radar sí mejora al subir: llega más lejos (`Rules.sam_range`, de 70 a 90 en nivel 3, 29 % más). Pero el juego no lo dice.
-6. **Que la súper se compre con un botón** cuando el edificio está listo, en vez de volverse súper solo.
+7. **Que la súper se compre con un botón** cuando el edificio está listo, en vez de volverse súper solo.
 
 ## De antes
 - Canal de Panamá: cambia por dónde pasan los barcos, hay que probarlo aparte.
