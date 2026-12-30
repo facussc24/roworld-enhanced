@@ -24,6 +24,8 @@ Todo lo que cambia va en **`src/shared/Data/GameConfig.luau`**. No hay que busca
       Ojo: `ContentProvider:PreloadAsync` dice que una imagen carga aunque no tengamos permiso; hay que mirar la consola jugando.
 - [ ] El resto de los íconos se carga desde la cuenta de RoWorld: se ven, pero desaparecen si los borran.
 - [x] Ícono, miniatura (`assets/portada`, hechos con `armador/portada.py`), descripción y género Estrategia: puestos el 29/12/2026.
+- [x] Galería: 6 fotos del juego (`assets/portada`). El texto alternativo no puede nombrar bombas sobre un lugar real: el filtro lo rechaza y no se guarda ninguna foto.
+- [ ] Tráiler (`assets/portada/video`): se sube a mano en Creator Dashboard > el juego > Configurations > Places > Videos. Roblox lo revisa; 3 subidas por mes.
 
 ## 4. Reglas
 - [x] **Público desde el 29/12/2026** para mayores de 16 (contestadas las dos preguntas iniciales: No y No).

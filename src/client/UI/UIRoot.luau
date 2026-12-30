@@ -50,6 +50,7 @@ local ZoneStatus = require("./ZoneStatus") -- CAMBIO PROPIO
 local Headline = require("./Headline") -- CAMBIO PROPIO (V2)
 local RegionCard = require("./RegionCard")
 local UpgradePicker = require("./UpgradePicker")
+local Welcome = require("./Welcome")
 local Paint = require("./Paint")
 local StarterData = UICtx.data("Starter")
 local TargetCard = require("./TargetCard")
@@ -377,7 +378,14 @@ function UIRoot._tutorial_step(self)
 		return
 	end
 	self._tutorial_at = nil
-	self:start_tutorial()
+	-- CAMBIO PROPIO: se pregunta (UI/Welcome); RoWorld arrancaba el tutorial sin avisar
+	self.welcome:open(function(what: string)
+		if what == "tutorial" then
+			self:start_tutorial()
+		else
+			ctx:set_setting("tutorial", "skipped")
+		end
+	end)
 end
 
 --- Starts the tutorial's match: a solo match on the default map with the gentlest AI and fewer
@@ -616,6 +624,7 @@ function UIRoot._starter_auto(self)
 		and not (self.crate_opening ~= nil and self.crate_opening.is_open)
 		and not (self.general ~= nil and self.general.is_open)
 		and self._tutorial_at == nil
+		and not self.welcome.is_open
 		and not (self.tutorial ~= nil and self.tutorial.active)
 		and self._autostart == nil
 		and self._hop == nil
@@ -1296,6 +1305,8 @@ function UIRoot._build(self)
 	rotate_card.name = "RotateCard"
 	self.rotate_card = rotate_card
 	root:add_child(rotate_card)
+	self.welcome = Welcome.new(ctx) -- CAMBIO PROPIO
+	root:add_child(self:_host(self.welcome.canvas, "Welcome"))
 	rotate_card.changed:Connect(function(_shown)
 		self:_update_input_gate()
 	end)
@@ -2641,6 +2652,12 @@ function UIRoot._process(self, delta: number)
 	end
 	if self._autostart ~= nil then
 		guard("UIRoot autostart", self._autostart_step, self)
+	end
+	if self.welcome.is_open then
+		if ctx:mode() ~= UICtx.MODE_TITLE then
+			self.welcome:close() -- (entro a una partida por otro lado)
+		end
+		guard("Welcome.step", self.welcome.step, self.welcome)
 	end
 	if self._tutorial_at ~= nil then
 		guard("UIRoot tutorial", self._tutorial_step, self)
