@@ -208,4 +208,26 @@ function WakeRoute.at(route: Route, done: number): (number, number, number)
 	return xs[lo] + (xs[lo + 1] - xs[lo]) * f, ys[lo] + (ys[lo + 1] - ys[lo]) * f, lo
 end
 
+--- CAMBIO PROPIO (2026-12-29): los grados que se gira el dibujo de un barco a `done` casillas de su camino. El dibujo es
+--- horizontal y simetrico, asi que alcanzan cuatro posiciones: 0, 45, 90 y -45. Mira varias casillas para adelante y
+--- para atras: los caminos van en escalera y con dos casillas vecinas el barco temblaria.
+WakeRoute.HEADING_SPAN = 6
+function WakeRoute.heading(path: { number }, W: number, done: number): number
+	local n = #path
+	if n < 2 then
+		return 0
+	end
+	local at = math.clamp(math.floor(done) + 1, 1, n)
+	local a = path[math.max(1, at - WakeRoute.HEADING_SPAN)]
+	local b = path[math.min(n, at + WakeRoute.HEADING_SPAN)]
+	local dx, dy = b % W - a % W, b // W - a // W
+	local ax, ay = math.abs(dx), math.abs(dy)
+	if ay * 2 <= ax then
+		return 0
+	elseif ax * 2 <= ay then
+		return 90
+	end
+	return if (dx > 0) == (dy > 0) then 45 else -45
+end
+
 return WakeRoute

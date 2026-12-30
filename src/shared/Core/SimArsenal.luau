@@ -61,7 +61,8 @@ function SimArsenal.install(C)
 	--- The Arsenal unlocks `id` plays with (a Defs.UNLOCK bit mask), from now on.
 	function C:set_unlocks(id: number, mask: number)
 		if id > 0 and id < MAXO and type(mask) == "number" and mask == mask then
-			self.o_unlock[id] = bit32.band(math.max(0, math.floor(mask)), Defs.UNLOCK_ALL)
+			-- (CAMBIO PROPIO: en Classic no hay armas extra)
+			self.o_unlock[id] = if self.plain then 0 else bit32.band(math.max(0, math.floor(mask)), Defs.UNLOCK_ALL)
 		end
 	end
 

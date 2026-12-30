@@ -4,19 +4,38 @@
 -- no este en la lista no crea region propia: sus casillas van con la vecina.
 local R: { [string]: { { any } } } = {}
 
+-- El mundo va por continentes, a pedido: "conquista Africa" se entiende solo (antes eran 12 zonas con nombres inventados).
+-- Los pares { x, y } son puntos guia (parte del ancho y del alto) donde la nacion mas cercana daba mal: Centroamerica y el
+-- Caribe, la costa norte de Africa, Somalia, los Urales, la peninsula antartica.
 R.world = {
-	{ "The Far North", "Alaska", "Yukon", "Nunavut", "Canada", "Quebec", "Greenland" },
-	{ "North America", "California", "Texas", "United States", "Mexico" },
-	{ "South America", "Colombia", "Venezuela", "Peru", "Brazil", "Argentina", "Patagonia" },
-	{ "Europe", "Germany", "France", "United Kingdom", "Italy", "Spain", "Poland", "Ukraine", "Romania" },
-	{ "Sahara", "Morocco", "Algeria", "Mali", "Egypt", "Sudan", "Nigeria", "Ghana" },
-	{ "Southern Africa", "DR Congo", "Angola", "Tanzania", "Kenya", "Mozambique", "South Africa", "Madagascar", "Cameroon", "Ethiopia" },
-	{ "Middle East", "Türkiye", "Iraq", "Iran", "Saudi Arabia", "Yemen", "Uzbekistan" },
-	{ "Siberia", "Russia", "Siberia", "Yakutia", "Kamchatka" },
-	{ "East Asia", "China", "Mongolia", "Japan", "South Korea", "Taiwan" },
-	{ "South Asia", "India", "Pakistan", "Nepal", "Bangladesh", "Sri Lanka", "Myanmar", "Thailand", "Vietnam" },
-	{ "Oceania", "Indonesia", "Malaysia", "Philippines", "Australia", "Western Australia" },
-	{ "Antarctica", "West Antarctica", "Antarctica", "East Antarctica" },
+	{
+		"North America", "Alaska", "Yukon", "Nunavut", "Canada", "Quebec", "Greenland", "California", "Texas", "United States", "Mexico",
+		{ 0.2275, 0.415 }, { 0.2425, 0.438 }, { 0.25, 0.37 }, { 0.2725, 0.385 }, { 0.286, 0.388 }, { 0.4, 0.08 },
+	},
+	{
+		"South America", "Colombia", "Venezuela", "Peru", "Brazil", "Argentina", "Patagonia",
+		{ 0.2575, 0.462 },
+	},
+	{
+		"Europe", "Germany", "France", "United Kingdom", "Italy", "Spain", "Poland", "Ukraine", "Romania", "Russia",
+		{ 0.5015, 0.276 }, { 0.415, 0.128 }, { 0.625, 0.085 }, { 0.645, 0.068 }, { 0.6375, 0.04 }, { 0.531, 0.27 }, { 0.575, 0.234 }, { 0.515, 0.05 }, { 0.4525, 0.277 }, { 0.444, 0.274 }, { 0.5415, 0.258 },
+	},
+	{
+		"Africa", "Morocco", "Algeria", "Mali", "Egypt", "Sudan", "Nigeria", "Ghana", "DR Congo", "Angola", "Tanzania", "Kenya", "Mozambique", "South Africa", "Madagascar", "Cameroon", "Ethiopia",
+		{ 0.4525, 0.301 }, { 0.521, 0.322 }, { 0.469, 0.302 }, { 0.49, 0.303 }, { 0.556, 0.322 }, { 0.559, 0.36 }, { 0.5735, 0.398 }, { 0.5815, 0.417 }, { 0.6025, 0.438 },
+	},
+	{
+		"Asia", "Türkiye", "Iraq", "Iran", "Saudi Arabia", "Yemen", "Uzbekistan", "Siberia", "Yakutia", "Kamchatka", "China", "Mongolia", "Japan", "South Korea", "Taiwan", "India", "Pakistan", "Nepal", "Bangladesh", "Sri Lanka", "Myanmar", "Thailand", "Vietnam",
+		{ 0.675, 0.166 }, { 0.546, 0.275 }, { 0.5815, 0.262 }, { 0.575, 0.34 }, { 0.59, 0.41 }, { 0.6075, 0.4 }, { 0.75, 0.462 }, { 0.57, 0.318 }, { 0.5815, 0.375 }, { 0.665, 0.102 },
+	},
+	{
+		"Oceania", "Indonesia", "Malaysia", "Philippines", "Australia", "Western Australia",
+		{ 0.737, 0.468 }, { 0.744, 0.48 },
+	},
+	{
+		"Antarctica", "West Antarctica", "Antarctica", "East Antarctica",
+		{ 0.285, 0.89 }, { 0.28, 0.87 }, { 0.3025, 0.848 }, { 0.31, 0.96 }, { 0.34, 0.93 }, { 0.35, 0.975 }, { 0.645, 0.872 }, { 0.26, 0.9 },
+	},
 }
 R.africa = {
 	{ "Maghreb", "Morocco", "Algeria", "Tunisia", "Libya" },

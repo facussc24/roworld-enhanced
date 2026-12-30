@@ -863,6 +863,7 @@ function MatchServer._start_match(self: any)
 				config.max_humans = math.max(config.max_humans, info.max)
 			end
 			config.zone = info.zone -- CAMBIO PROPIO (Data/GameModes)
+			config.game_mode = info.game_mode
 			-- a team game (Core/Teams; staging only for now): no nations in public team
 			-- games, except Humans Vs Nations, which has as many as the match has player slots
 			if info.mode == "team" and info.teams ~= nil then

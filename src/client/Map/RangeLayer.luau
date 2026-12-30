@@ -499,6 +499,10 @@ function RangeLayer._rebuild(self: any)
 		local col = state:owner_color(s[2])
 		if cls == C_OWN_SAM or cls == C_OWN_DEF or cls == C_OWN_HI then
 			col = col:Lerp(WHITE, 0.4)
+		elseif (cls == C_HOSTILE or cls == C_HOT) and self._aim_kind == "nuke" and self:_nuke_kind() == Defs.N_MIRV then
+			-- CAMBIO PROPIO (2026-12-29): contra un MIRV cada antimisiles frena una cabeza por carga (medido: 2 de 17).
+			-- En rojo parecia que no se podia tirar
+			col = col:Lerp(WHITE, 0.3)
 		elseif cls == C_HOSTILE then
 			col = col:Lerp(HOSTILE_TINT, 0.62)
 		elseif cls == C_HOT then

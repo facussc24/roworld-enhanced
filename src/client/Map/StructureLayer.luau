@@ -405,6 +405,9 @@ function StructureLayer._style(self: any, p: Plate, s: any, building: boolean)
 	-- for the strings it made; 2026-10-12)
 	local key = (((k * 1024 + s.owner) * 2 + (if building then 1 else 0)) * 4096 + math.min(s.level or 1, 4095)) * 2
 		+ (if one then 1 else 0)
+	-- CAMBIO PROPIO: una super (Data/Specials) se ve mas grande, con el dibujo dorado y una estrella
+	local super = st.special_sid ~= nil and st.special_sid[s.sid] == true
+	key = key * 2 + (if super then 1 else 0)
 	if key == p.state_key then
 		return
 	end
@@ -447,6 +450,17 @@ function StructureLayer._style(self: any, p: Plate, s: any, building: boolean)
 		f.ImageColor3 = fill_col
 	end
 	p.glyph.Image = icons.id
+	p.glyph.ImageColor3 = if super then Color3.fromRGB(255, 209, 102) else Color3.new(1, 1, 1)
+	local big = plate:FindFirstChild("Super") :: UIScale?
+	if super and big == nil then
+		local k2 = Instance.new("UIScale")
+		k2.Name = "Super"
+		k2.Parent = plate
+		big = k2
+	end
+	if big ~= nil then
+		big.Scale = if super then 1.45 else 1
+	end
 	local ic = icons.cell
 	p.glyph.ImageRectOffset = Vector2.new(col * ic, 0)
 	p.glyph.ImageRectSize = Vector2.new(ic, ic)
@@ -457,10 +471,8 @@ function StructureLayer._style(self: any, p: Plate, s: any, building: boolean)
 	if lv >= 2 then
 		local l = level_label(p)
 		l.Visible = true
-		-- CAMBIO PROPIO: una especial (Data/Specials) lleva estrella dorada
-		local special = self._state ~= nil and self._state.special_sid ~= nil and self._state.special_sid[s.sid] == true
-		l.Text = if special then "★" .. lv else tostring(lv)
-		l.TextColor3 = if special then Color3.fromRGB(255, 209, 102) else Color3.new(1, 1, 1)
+		l.Text = if super then "★" .. lv else tostring(lv)
+		l.TextColor3 = if super then Color3.fromRGB(255, 209, 102) else Color3.new(1, 1, 1)
 	elseif p.level ~= nil then
 		p.level.Visible = false
 	end

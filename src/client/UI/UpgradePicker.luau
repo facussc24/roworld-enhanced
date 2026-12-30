@@ -95,8 +95,22 @@ function UpgradePicker._cards(self, offer: any)
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromOffset(W3, h + head),
 	}, self.canvas)
-	local tag = Paint.box(root, W3 * 0.5 - 96, 0, 192, head - 4, Paint.NIGHT, (head - 4) / 2, 0.9)
-	Paint.text(tag, if offer.more == 1 then "COMEBACK: ONE MORE" else "CHOOSE ONE UPGRADE", 0, 0, 192, head - 4, if c then 11 else 12, Paint.GOLD, 900, Enum.TextXAlignment.Center)
+	-- CAMBIO PROPIO (2026-12-29): cual es y cuando llega la proxima (no se entendia cada cuanto daban una)
+	local st = ctx.state
+	local age = if st ~= nil and st.playing_since >= 0 then st.tick - st.playing_since else 0
+	local round, nxt = 1, nil
+	for i, at in Data.AT do
+		if age >= at then
+			round = i
+		elseif nxt == nil then
+			nxt = at
+		end
+	end
+	local say = (if offer.more == 1 then "BONUS PICK: YOU'RE NOT FIRST" else string.format("UPGRADE %d OF %d", round, #Data.AT))
+		.. (if nxt ~= nil then "  ·  NEXT AT " .. UITheme.fmt_time(nxt / 10) else "  ·  LAST ONE")
+	local tw = math.min(W3 - 150, if offer.more == 1 then 350 else 270)
+	local tag = Paint.box(root, (W3 - tw) * 0.5, 0, tw, head - 4, Paint.NIGHT, (head - 4) / 2, 0.9)
+	Paint.text(tag, say, 0, 0, tw, head - 4, if c then 11 else 12, Paint.GOLD, 900, Enum.TextXAlignment.Center)
 	local later = UICtx.make("TextButton", {
 		Text = "LATER",
 		TextSize = if c then 11 else 12,

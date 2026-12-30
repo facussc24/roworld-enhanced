@@ -44,6 +44,7 @@ local HoldRing = require("./HoldRing")
 local Tutorial = require("./Tutorial")
 local TutorialData = UICtx.data("Tutorial")
 local GameModes = UICtx.data("GameModes") -- CAMBIO PROPIO
+local Specials = UICtx.data("Specials") -- CAMBIO PROPIO
 local EarlyGoals = require("./EarlyGoals")
 local ZoneStatus = require("./ZoneStatus") -- CAMBIO PROPIO
 local Headline = require("./Headline") -- CAMBIO PROPIO (V2)
@@ -394,7 +395,7 @@ function UIRoot.start_tutorial(self)
 	ctx:session_call("start_solo", {
 		TutorialData.DIFFICULTY,
 		UIMaps.DEFAULT_ID,
-		{ tribes = TutorialData.TRIBES, countdown_ticks = TutorialData.COUNTDOWN_TICKS },
+		{ tribes = TutorialData.TRIBES, countdown_ticks = TutorialData.COUNTDOWN_TICKS, game_mode = GameModes.DEFAULT },
 	})
 end
 
@@ -1685,7 +1686,10 @@ function UIRoot._on_play_solo(self, difficulty: number)
 	ctx:session_call("start_solo", {
 		difficulty,
 		UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)),
-		{ zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone },
+		{
+			zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone,
+			game_mode = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).id,
+		},
 	})
 end
 
@@ -1714,7 +1718,10 @@ function UIRoot._restart_solo(self, difficulty: number)
 	ctx:session_call("start_solo", {
 		difficulty,
 		UIMaps.valid(ctx:setting("map_id", UIMaps.DEFAULT_ID)),
-		{ zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone },
+		{
+			zone = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).zone,
+			game_mode = GameModes.get(ctx:setting("game_mode", GameModes.DEFAULT)).id,
+		},
 	})
 	self:_update_pause()
 end
@@ -1802,6 +1809,12 @@ function UIRoot._bind_state(self, s: any)
 		self.board:mark_dirty()
 	end)
 	-- CAMBIO PROPIO (V2)
+	c("special_gained", function(id, order)
+		if id == ctx:me() then
+			local sp = Specials.INFO[Specials.ORDER[order]]
+			self.headline:show(string.upper(sp.name), sp.text, Paint.GOLD, "star_get")
+		end
+	end)
 	c("region_changed", function(n, holder, before)
 		self.region_card:on_changed(n, holder, before)
 	end)

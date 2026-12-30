@@ -440,6 +440,7 @@ function Session.start_solo(self: any, p_difficulty: number, map_id: string?, op
 		time_limit_s = 0,
 		map_id = self.map_id,
 		zone = if type(opts) == "table" then opts.zone else nil, -- CAMBIO PROPIO (Data/GameModes)
+		game_mode = if type(opts) == "table" then opts.game_mode else nil,
 	}, self:local_display_name())
 end
 

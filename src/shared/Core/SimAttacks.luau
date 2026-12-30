@@ -221,11 +221,13 @@ local function _border_remove(self: any, a: any, t: number)
 end
 
 --- CAMBIO PROPIO (2026-12-29): ataque dirigido. El ataque de una persona avanza primero hacia la casilla que
---- toco: las que quedan mas lejos de ahi que la punta del avance esperan su turno. No mueve mas rapido ni
---- cuesta menos: cambia el orden. Con 1 llega 1,5 veces mas hondo con la misma tierra y las mismas tropas (60 mil
---- contra 20 mil: 38 casillas en vez de 23); con 5 partia un pais al medio en 1 segundo. Era el pedido de juego con mas votos en OpenFront, sin hacer (issue 112).
-SimAttacks.AIM_K = 1
-SimAttacks.AIM_MAX = 320
+--- toco: las que quedan mas lejos de ahi que la punta del avance esperan su turno, AIM_MAX pasos como mucho.
+--- Era el pedido de juego con mas votos en OpenFront, sin hacer (issue 112). Al principio iba con 1 y tope 320 y era
+--- demasiado: un ataque grande llegaba a 105 casillas en 2 s (6 sin esto) y en 10 s tomaba 68 % mas tierra, porque una
+--- frente larga avanza por mas lados. Con 0,5 y tope 10 (2026-12-29, 2 semillas): en una pelea pareja llega 62
+--- casillas adentro contra 43 sin esto y 100 antes, con 2 % mas de tierra; en un ataque muy superior, 13 % mas a los 10 s.
+SimAttacks.AIM_K = 0.5
+SimAttacks.AIM_MAX = 10
 local function _aim_delay(self: any, a: any, t: number): number
 	local W = self.W
 	local dx, dy = t % W - a.aim % W, t // W - a.aim // W

@@ -103,6 +103,8 @@ function RegionCard.on_coalition(self, id: number, before: number)
 	end
 end
 
+--- En Classic, desde que parte de una region es tuya se muestra su tarjeta (se gana con SimRegions.HOLD_SHARE).
+RegionCard.NEAR = 0.2
 function RegionCard.step(self, dt: number)
 	self._t -= dt
 	if self._t > 0 then
@@ -115,7 +117,7 @@ function RegionCard.step(self, dt: number)
 	local me = ctx:me()
 	local tut = self.ui.tutorial
 	if
-		rg == nil
+		st == nil
 		or st.phase ~= Defs.PHASE_PLAYING
 		or ctx:mode() == UICtx.MODE_TITLE
 		or not ctx:alive_player()
@@ -126,8 +128,16 @@ function RegionCard.step(self, dt: number)
 		return
 	end
 	self:_coalition(st, me)
+	if rg == nil then -- (Classic)
+		self.card.Visible = false
+		return
+	end
 	local n, share = RegionCard.nearest(rg, me)
 	local held = rg:held(me)
+	-- CAMBIO PROPIO: en Classic aparece recien al acercarse, para no marear al que empieza
+	if st.plain and share < RegionCard.NEAR then
+		n = 0
+	end
 	if n == 0 and held == 0 then
 		self.card.Visible = false
 		return
@@ -139,12 +149,11 @@ function RegionCard.step(self, dt: number)
 		self._name.Text = rg.list[n].name
 		self._pct.Text = string.format("%d%%", math.floor(share * 100))
 		self._fill.Size = UDim2.fromOffset(math.min(share, 1) * (W - 22), 6)
-		self._sub.Text = if held > 0
-			then string.format("%d held: +%s gold/s", held, UICtx.commas(pay(st, held)))
-			elseif h > 0 then string.format("%s has it: cut them to %d%%", st:owner_name(h), SimRegions.LOSE_SHARE * 100)
-			else string.format("Take %d%%: +%s gold/s", SimRegions.HOLD_SHARE * 100, UICtx.commas(pay(st, 1)))
+		self._sub.Text = if h > 0
+			then string.format("%s has it: cut them to %d%%", st:owner_name(h), SimRegions.LOSE_SHARE * 100)
+			else string.format("Conquer %d%%: +%s gold/s", SimRegions.HOLD_SHARE * 100, UICtx.commas(pay(st, held + 1) - pay(st, held)))
 	else
-		self._name.Text = string.format("%d region%s", held, if held == 1 then "" else "s")
+		self._name.Text = if held == 1 then rg.list[table.find(rg.holder, me)].name .. " is yours" else string.format("%d held", held)
 		self._pct.Text = ""
 		self._fill.Size = UDim2.fromOffset(W - 22, 6)
 		self._sub.Text = string.format("+%s gold/s", UICtx.commas(pay(st, held)))

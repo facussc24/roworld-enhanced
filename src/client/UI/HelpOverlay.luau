@@ -252,7 +252,7 @@ HelpOverlay.SECTIONS = {
 		icon = "atom",
 		color = "red",
 		title = "Nukes & SAMs",
-		text = "A Missile Silo lets you launch Atom bombs, Hydrogen bombs and MIRVs. Blasts erase troops and structures and leave fallout: land that stays poisoned until someone re-conquers it, slowly and at a high cost. SAM Launchers shoot down bombs aimed inside their range ({sam_r} tiles); MIRV warheads can't be stopped.",
+		text = "A Missile Silo lets you launch Atom bombs, Hydrogen bombs and MIRVs. Blasts erase troops and structures and leave fallout: land that stays poisoned until someone re-conquers it, slowly and at a high cost. SAM Launchers shoot down bombs aimed inside their range ({sam_r} tiles), but only a few of a MIRV's many warheads.",
 	},
 	{
 		icon = "crown",
@@ -264,32 +264,32 @@ HelpOverlay.SECTIONS = {
 	{
 		icon = "globe",
 		color = "amber",
-		title = "Regions",
-		text = "The map is split into named regions. Own {region}% of one that nobody holds and it is yours: +{region_gold} gold every second, and +{region_more} for each one more, until you drop below {region_lose}% of it. To take one from its owner, push them under {region_lose}% first. The card on the left shows the one you are closest to. The more regions a nation holds, the more the others go after it.",
+		title = "Continents & regions",
+		text = "The dark lines split the World into continents, and the smaller maps into regions. Own {region}% of one that nobody holds and it is yours: +{region_gold} gold every second, and +{region_more} for each one more, until you drop below {region_lose}% of it. To take one from its owner, push them under {region_lose}% first. The card on the left shows the one you are closest to. The more regions a nation holds, the more the others go after it.",
 	},
 	{
 		icon = "users",
 		color = "red",
-		title = "Coalitions",
+		title = "Coalitions (not in Classic)",
 		text = "When one nation runs away with the match ({coal_from}% of the land and well ahead of the second), everybody turns on it: attacking it costs {coal_loss}% fewer troops and goes faster until it drops below {coal_end}%. If it is you, make allies and build Defense Posts.",
 	},
 	{
 		icon = "star",
 		color = "gold",
-		title = "Upgrades",
+		title = "Upgrades (not in Classic)",
 		text = "Four times in a match you choose one upgrade out of three. It lasts until the match ends and everybody gets them; they are never sold. In the middle of the match everyone except the leader chooses twice, so nobody is out of it early.",
 	},
 	{
 		icon = "crown",
 		color = "gold",
 		title = "Game modes",
-		text = "Click a mode card on the title to play it; public matches take turns. Double Gold: everyone earns twice as much. Sinking Bombs: a bombed crater sinks forever; nobody can own it or sail through it. Crown: at 10:00 the golden circle opens; own 60% of it and your clock runs, and 5 minutes on it wins the match. Lose the circle and the clock slowly falls back.",
+		text = "Click a mode card on the title to play it; public matches take turns. Classic: the essentials. Competitive: every weapon, upgrades, coalitions and super buildings. Double Gold: everyone earns twice as much, with super buildings. Sinking Bombs: a bombed crater sinks forever; nobody can own it or sail through it. Crown: at 10:00 the golden circle opens; own 60% of it and your clock runs, and 5 minutes on it wins the match. Lose the circle and the clock slowly falls back.",
 	},
 	{
 		icon = "city",
 		color = "gold",
-		title = "Special cities & ports (Double Gold)",
-		text = "Upgrade to level 3 and it turns special, one of each per nation. A city on high ground becomes a Fortress and defends the land around it. A city on plains becomes a Market: trains that stop there pay 50% more. A port becomes a Shipyard: its warships start as veterans. A gold star marks them.",
+		title = "Super buildings (Competitive, Double Gold)",
+		text = "Upgrade a city, a port or a factory to level 3 and it turns super, one of each per nation. Super City: on high ground it is a Fortress and defends the land around it; on plains it is a Market and trains that stop there pay 50% more. Super Port: its warships start as veterans. Super Factory: its trains earn double. On the map they are bigger, gold and with a star.",
 	},
 }
 --- The "Credits & licence" card, last: the AGPL's Appropriate Legal Notices (a copyright notice, no

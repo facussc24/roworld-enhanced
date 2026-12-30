@@ -1723,6 +1723,10 @@ function SimStructures.install(C)
 				if self:special(s) == "market" then
 					gold *= Specials.MARKET_MULT
 				end
+				local from = self.structs[u.factory_sid]
+				if from ~= nil and from.owner == u.owner and self:special(from) == "superfactory" then
+					gold *= Specials.FACTORY_MULT
+				end
 				-- (the earner sees "+ 25K" rise over the station)
 				self:add_bonus_gold(u.owner, gold, s.tile)
 				if s.owner ~= u.owner then

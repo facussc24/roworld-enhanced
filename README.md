@@ -7,7 +7,7 @@ es una versión modificada de **OpenFront** (© OpenFront and Contributors). Lic
 ## Qué tiene que RoWorld no tiene
 - **Partida:** ataque dirigido al lugar que tocás, regiones con nombre, mejoras para elegir (una de tres), coalición contra el que
   se escapa, final con *Overtime*, metas cortas para el jugador nuevo.
-- **Modos:** Classic, Double Gold, Sinking Bombs y Crown. **Mapas propios:** The Ring y Eight Realms.
+- **Modos:** Classic (lo justo), Competitive (todas las armas, mejoras y edificios súper), Double Gold, Sinking Bombs y Crown. **Mapas propios:** The Ring y Eight Realms.
 - **Con otros jugadores:** avisos en el mapa (atacar, defender, bomba, tregua) y gestos sobre tu nación.
 - **Aspecto:** el mapa plano clásico, con efectos propios para artillería, cañón de riel, bombardero y bombas; edificios con vida
   al acercar la cámara; repetición de la partida y rango al final.

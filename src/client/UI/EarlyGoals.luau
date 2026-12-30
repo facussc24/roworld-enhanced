@@ -42,6 +42,7 @@ function EarlyGoals.new(c: any, ui: any)
 	local v = UITheme.vbox(5)
 	v.size_flags_horizontal = W.EXPAND_FILL
 	v.size_flags_vertical = W.SHRINK_CENTER
+	self._body = v
 	self._text = UITheme.label("", 14, 700, UITheme.TEXT)
 	self._text:set_autowrap(true)
 	v:add_child(self._text)
@@ -68,15 +69,21 @@ function EarlyGoals.new(c: any, ui: any)
 	self._hide:set_min_size(Vector2.new(52, 36))
 	self._hide.size_flags_vertical = W.SHRINK_CENTER
 	self._hide.pressed:Connect(function()
-		-- la tarjeta se va; las metas se siguen pagando
-		self._hidden = true
-		self._card:set_visible(false)
+		-- la tarjeta se achica (el numero y SHOW) y se puede volver a abrir; las metas se siguen pagando
+		self:_fold(not self._hidden)
 	end)
 	h:add_child(self._hide)
 	self:add_child(card)
 	card:set_visible(false)
 	self:set_process(true)
 	return self
+end
+
+function EarlyGoals._fold(self, on: boolean)
+	self._hidden = on
+	self._body:set_visible(not on)
+	self._hide:set_text(if on then "Show" else "Hide")
+	self:_place()
 end
 
 function EarlyGoals._tint(self, col: any)
@@ -159,7 +166,8 @@ function EarlyGoals._process(self, delta: number)
 	if s ~= self._state then
 		-- otra partida (o ninguna)
 		self._state = s
-		self._i, self._flash, self._shown, self._hidden, self._applies = 1, 0.0, 0, false, nil
+		self._i, self._flash, self._shown, self._applies = 1, 0.0, 0, nil
+		self:_fold(false)
 		self._card:set_visible(false)
 	end
 	if s == nil or ctx:mode() ~= UICtx.MODE_SOLO or s.phase ~= Defs.PHASE_PLAYING or not ctx:alive_player() then
@@ -199,7 +207,7 @@ function EarlyGoals._process(self, delta: number)
 		self._shown = 0
 		return
 	end
-	if self._hidden or not self:_free() then
+	if not self:_free() then
 		return
 	end
 	if self._shown ~= self._i or not self._card.visible then

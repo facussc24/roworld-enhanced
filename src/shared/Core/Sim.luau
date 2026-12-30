@@ -156,16 +156,20 @@ function Sim.new(p_map: any, config: { [string]: any }?): any
 	else
 		self.defense_posts_shoot = Rules.DEFENSE_POST_SHOOTS
 	end
-	-- CAMBIO PROPIO (2026-12-29): ciudades y puertos especiales (Data/Specials). Solo en Double Gold: en la partida
-	-- normal subian los cambios de lider mas de lo que admitia la regla (docs/propuesta.md)
+	-- CAMBIO PROPIO (2026-12-29): ciudades y puertos especiales (Data/Specials). En Double Gold y en
+	-- Competitive (a pedido: "una super ciudad, una super fabrica"); en Classic no
 	if cfg.specials ~= nil then
 		self.specials = cfg.specials == true
 	else
 		self.specials = cfg.zone == "double"
+			or (cfg.game_mode ~= nil and GameModes.get(cfg.game_mode).specials == true)
 	end
 	--- CAMBIO PROPIO (2026-12-29): prorroga (Rules.win_share), oro doble y bombas que hunden la tierra (Data/GameModes)
 	self.overtime = cfg.overtime ~= false
 	self.mode_zone = cfg.zone
+	self.game_mode = cfg.game_mode
+	--- Classic: sin mejoras, coalicion ni armas extra (Data/GameModes; sin modo dicho, con todo)
+	self.plain = cfg.game_mode ~= nil and GameModes.get(cfg.game_mode).plain == true
 	self.gold_mult = if cfg.zone == "double" then 2 else 1
 	self.sinks = cfg.zone == "sink"
 	if self.sinks then
@@ -183,9 +187,9 @@ function Sim.new(p_map: any, config: { [string]: any }?): any
 	--- CAMBIO PROPIO (2026-12-29): regiones y mejoras a elegir; `false` en la configuracion las apaga
 	self.regions = if cfg.regions ~= false then SimRegions.new(self.map) else nil
 	self.region_held = {}
-	self.coalition = if cfg.coalition ~= false then 0 else nil
+	self.coalition = if cfg.coalition ~= false and not self.plain then 0 else nil
 	Coop.check()
-	if cfg.upgrades ~= false then
+	if cfg.upgrades ~= false and not self.plain then
 		SimUpgrades.attach(self, seed)
 	end
 	self:_make_human_palette()
@@ -591,6 +595,7 @@ function Sim.snapshot(self: any): { [string]: any }
 		-- CAMBIO PROPIO: quien domina cada region, y las mejoras elegidas y por elegir
 		regions = if self.regions ~= nil then table.clone(self.regions.holder) else nil,
 		coalition = self.coalition,
+		plain = self.plain or nil,
 		gold_mult = self.gold_mult, -- (para que los carteles digan lo que de verdad se cobra)
 		upgrades = if self.up ~= nil then SimUpgrades.rows(self) else nil,
 		offers = if self.up ~= nil then SimUpgrades.offers(self) else nil,
@@ -1560,7 +1565,7 @@ function Sim._start_playing(self: any)
 	self.phase = Defs.PHASE_PLAYING
 	self.playing_since = self.tick
 	for _, m in GameModes.LIST do -- CAMBIO PROPIO: que se juega, si no es el clasico
-		if m.zone ~= nil and m.zone == self.mode_zone then
+		if (m.zone ~= nil and m.zone == self.mode_zone) or (m.id == self.game_mode and m.zone == nil and not m.plain) then
 			self:msg(-1, Defs.MSG_ALERT, m.name .. ": " .. m.blurb)
 		end
 	end

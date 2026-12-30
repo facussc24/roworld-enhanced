@@ -43,6 +43,7 @@ local SIGNALS = {
 	"owner_eliminated", -- (id, killer)
 	"conquest", -- (conqueror, conquered, gold) Ev.CONQUEST: the gold the conqueror took
 	"reinforced", -- (owner, troops, ready_tick) the Arsenal's Reinforcements arrived
+	"special_gained", -- CAMBIO PROPIO: (nacion, tipo, sid) Ev.SPECIAL
 	"region_changed", -- CAMBIO PROPIO: (region, holder, before) Ev.REGION
 	"coalition_changed", -- CAMBIO PROPIO: (against, before) Ev.COALITION
 	"upgraded", -- CAMBIO PROPIO: (owner, upgrade) Ev.UPGRADE
@@ -862,6 +863,7 @@ function GameState.load_snapshot(self: GameState, snap: { [string]: any })
 		self.specials[r[1]][r[2]] = r[3]
 		self.special_sid[r[3]] = true
 	end
+	self.plain = snap.plain == true -- CAMBIO PROPIO: Classic, sin armas extra (Data/GameModes)
 	self.sinks = snap.sinks == true -- CAMBIO PROPIO: la tierra bombardeada es mar para siempre
 	self.zone = if type(snap.zone) == "table" then table.clone(snap.zone) else nil -- CAMBIO PROPIO (SimZone)
 	self.team_names = if type(snap.teams) == "table" then snap.teams else {}
@@ -1257,6 +1259,7 @@ HANDLERS[Ev.SPECIAL] = function(self, e)
 	end
 	if e[4] > 0 then
 		self.special_sid[e[4]] = true
+		self.special_gained:Fire(e[2], e[3], e[4])
 	end
 	for _, sid in { old or 0, e[4] } do
 		if self.structures[sid] ~= nil then

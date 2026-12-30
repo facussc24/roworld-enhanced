@@ -229,9 +229,11 @@ function MapSurface.terrain_pixel(tb: number): number
 end
 
 --- CAMBIO PROPIO (2026-12-29): el mapa es el plano clasico, a pedido (el relieve con climas de la V2 se saco: no gusto).
---- Lo unico que se le suma es una linea de puntos suave entre dos regiones (Core/SimRegions), una vez al cargar.
-MapSurface.REGION_LINE = 0.8
-function MapSurface.paint_regions(map: any, of: buffer, terrain: buffer, W: number, H: number, yield: () -> ())
+--- Lo unico que se le suma es la linea entre dos regiones (Core/SimRegions): continua y oscura, a pedido, para que quede
+--- claro donde termina cada continente (era de puntos y casi no se veia).
+MapSurface.REGION_LINE = 0.5
+function MapSurface.region_tiles(map: any, of: buffer, W: number, H: number, yield: () -> ()): { number }
+	local out = {}
 	local L = SimRegions.layout(map)
 	local grid, bw = L.grid, L.bw
 	for y = 0, H - 1 do
@@ -239,23 +241,30 @@ function MapSurface.paint_regions(map: any, of: buffer, terrain: buffer, W: numb
 			yield()
 		end
 		local row = (y // 8) * bw
-		local down = y % 8 == 7 and y < H - 1
-		-- (solo las casillas de los bordes de cada bloque de 8)
-		for x = if down then 0 else 7, W - 1, if down then 1 else 8 do
-			local i = y * W + x
-			local b = readu8(of, i)
-			if b >= 128 and band(b, 31) ~= 31 then
-				local m = readu8(grid, row + x // 8)
-				if
-					(x % 8 == 7 and x < W - 1 and y % 4 < 2 and readu8(grid, row + (x + 1) // 8) ~= m)
-					or (down and x % 4 < 2 and readu8(grid, ((y + 1) // 8) * bw + x // 8) ~= m)
-				then
-					local c, q = readu32(terrain, i * 4), MapSurface.REGION_LINE
-					writeu32(terrain, i * 4, pack(c % 256 * q, (c // 256) % 256 * q, (c // 65536) % 256 * q, 255))
+		local up, down = y % 8 == 0 and y > 0, y % 8 == 7 and y < H - 1
+		-- (dos casillas de ancho: la ultima de un bloque de 8 y la primera del otro)
+		for x = 0, W - 1 do
+			local e = x % 8
+			local left, right = e == 0 and x > 0, e == 7 and x < W - 1
+			if up or down or left or right then
+				local i = y * W + x
+				local b = readu8(of, i)
+				if b >= 128 and band(b, 31) ~= 31 then
+					local bx = x // 8
+					local m = readu8(grid, row + bx)
+					if
+						(left and readu8(grid, row + bx - 1) ~= m)
+						or (right and readu8(grid, row + bx + 1) ~= m)
+						or (up and readu8(grid, row - bw + bx) ~= m)
+						or (down and readu8(grid, row + bw + bx) ~= m)
+					then
+						table.insert(out, i)
+					end
 				end
 			end
 		end
 	end
+	return out
 end
 
 --- Terrain bytes in the map files' format for the legacy 1024 x 512 Earth (terrain classes only, no
@@ -545,8 +554,10 @@ function MapSurface.set_map(self: MapSurface, map: any)
 			yield()
 		end
 	end
-	MapSurface.paint_regions(map, of, terrain, W, H, yield) -- CAMBIO PROPIO
 	self.terrain = terrain
+	-- CAMBIO PROPIO: las casillas de la linea entre regiones; se pintan o no segun la partida (bind)
+	local me: any = self
+	me._region_tiles = MapSurface.region_tiles(map, of, W, H, yield)
 	local comp = buffer.create(N * 4)
 	buffer.copy(comp, 0, terrain, 0, N * 4)
 	self.comp = comp
@@ -692,6 +703,12 @@ end
 
 function MapSurface.bind(self: MapSurface, state: any)
 	self._state = state
+	-- CAMBIO PROPIO: la linea entre regiones, solo donde se juega con regiones
+	local q = if state ~= nil and state.regions ~= nil then MapSurface.REGION_LINE else 1
+	for _, i in (self :: any)._region_tiles or {} do
+		local c = MapSurface.terrain_pixel(readu8(self.tile_bytes, i))
+		writeu32(self.terrain, i * 4, pack(c % 256 * q, (c // 256) % 256 * q, (c // 65536) % 256 * q, 255))
+	end
 	self._own = if state then state.owner else nil
 	self._flags = if state then state.flags else nil
 	self._skins = {}

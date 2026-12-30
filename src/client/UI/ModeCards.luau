@@ -1,5 +1,5 @@
 --!nonstrict
--- CAMBIO PROPIO (2026-12-29, V2): el menu empieza por los modos. Cuatro fichas grandes, cada una con su color y su
+-- CAMBIO PROPIO (2026-12-29, V2): el menu empieza por los modos. Cinco fichas grandes, cada una con su color y su
 -- dibujo de casillas: tocar una es jugarla ya, con el mapa y la dificultad de abajo. Antes eran tres pasos
 -- (PLAY SOLO, elegir, START) y 14 de cada 100 nuevos no pasaban del titulo (Data/Tutorial).
 --   ModeCards.new(ctx, on_play(mode_id)) -> { node, layout(w, compact) }
@@ -15,6 +15,7 @@ ModeCards.__index = ModeCards
 
 local LOOK = {
 	classic = { col = Paint.TEAL, icon = "globe", line = "Conquer the world" },
+	competitive = { col = Color3.fromRGB(214, 78, 84), icon = "star", line = "All weapons, upgrades" },
 	double = { col = Color3.fromRGB(233, 160, 28), icon = "gold", line = "Twice the gold" },
 	sink = { col = Paint.BLUE, icon = "atom", line = "Bombs sink the land" },
 	crown = { col = Paint.PLUM, icon = "crown", line = "Hold the centre" },

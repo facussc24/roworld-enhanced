@@ -704,13 +704,22 @@ function MapView.set_aim(
 		end
 		if nk >= 0 then
 			local ri, ro = ViewRules.nuke_radii(nk)
-			if ro > 0 then
+			-- CAMBIO PROPIO (2026-12-29): el MIRV llega con radio 0 (se pinta el pais, no un circulo); con el suyo, de
+			-- 1.500 casillas, apuntarlo tenia de rojo el mapa entero
+			if ro > 0 and nk ~= Defs.N_MIRV then
 				inner, outer = ri, ro
 			end
 			d = Defs.NUKE_NAMES[nk] or d
 		end
 	end
-	self._aim = { kind = kind, tile = tile, inner = inner, outer = math.max(outer, 0.5), valid = valid ~= false }
+	self._aim = {
+		kind = kind,
+		tile = tile,
+		inner = inner,
+		outer = math.max(outer, 0.5),
+		valid = valid ~= false,
+		mirv = d == Defs.NUKE_NAMES[Defs.N_MIRV],
+	}
 	call(self.layers.ranges, "set_aim", kind, tile, d, level or 1)
 end
 
@@ -920,7 +929,7 @@ local function markers_step(self: any, now: number)
 	if aim ~= nil then
 		local col = WHITE
 		if aim.kind == "nuke" then
-			col = if self:aim_sams() > 0 then AIM_COVERED else AIM_NUKE
+			col = if self:aim_sams() > 0 and not aim.mirv then AIM_COVERED else AIM_NUKE
 		elseif aim.kind == "boat" then
 			col = AIM_BOAT
 		end

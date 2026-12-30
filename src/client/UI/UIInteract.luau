@@ -1260,7 +1260,24 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 		local st = ctx:structure_at(tile, 1)
 		if st ~= nil and st.owner == own then
 			local lv = if st.level > 1 then string.format(" · Lv %d", st.level) else ""
-			table.insert(rows, { "Structure", Defs.STRUCT_TITLES[st.kind] .. lv, Th.TEXT })
+			-- CAMBIO PROPIO (Data/Specials): si ya es super, o que le falta para serlo y como se hace
+			local now, nxt = ctx.rules:special_now(st), ctx.rules:special_next(st)
+			table.insert(rows, {
+				"Structure",
+				(if now ~= nil then now.name else Defs.STRUCT_TITLES[st.kind]) .. lv,
+				if now ~= nil then Th.GOLD else Th.TEXT,
+			})
+			if now ~= nil then
+				spec.body = now.text
+			elseif nxt ~= nil then
+				table.insert(rows, { "At Lv 3", nxt.name, Th.GOLD })
+				spec.body = nxt.text
+					.. (
+						if ctx.touch
+							then string.format(" Pick %s below and tap it to upgrade.", Defs.STRUCT_TITLES[st.kind])
+							else string.format(" Press %d and click it to upgrade.", st.kind + 1)
+					)
+			end
 			if st.active_tick > s.tick then
 				-- Under construction: it does nothing yet (no cap, trade, defense, interception, launch).
 				table.insert(
@@ -1384,6 +1401,12 @@ function UIInteract._aim_spec(self: any, tile: number): { [string]: any }
 		spec.title = if pl.special ~= nil
 			then string.format("Upgrade %s → %s", title, pl.special.name)
 			else string.format("Upgrade %s → Lv %d", title, tonumber(pl.level) or 2)
+		-- CAMBIO PROPIO: que hace la super, o que falta un nivel
+		local st = ctx.state.structures[pl.sid]
+		local nxt = if st ~= nil then ctx.rules:special_next(st) else nil
+		if nxt ~= nil then
+			spec.body = if pl.special ~= nil then nxt.text else "One more level after this: " .. nxt.name .. "."
+		end
 	end
 	local rows = { { "Cost", Th.fmt_cost(av.cost) .. " gold", Th.GOLD } }
 	if nuke then
@@ -1398,6 +1421,12 @@ function UIInteract._aim_spec(self: any, tile: number): { [string]: any }
 				"SAM cover",
 				string.format("%d SAM%s cover this target", n_sam, if n_sam == 1 then "" else "s"),
 				Th.RED,
+			})
+		elseif n_sam > 0 then -- (CAMBIO PROPIO)
+			table.insert(rows, {
+				"SAM cover",
+				string.format("%d SAM%s: stop only a few warheads", n_sam, if n_sam == 1 then "" else "s"),
+				Th.TEXT,
 			})
 		end
 	end

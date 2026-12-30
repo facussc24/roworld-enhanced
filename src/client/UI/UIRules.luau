@@ -91,7 +91,7 @@ UIRules.BLURBS = {
 	port = "Coastal. Sends trade ships for gold and builds warships.",
 	factory = "Road hub. Trucks pay gold at every city and port they pass.",
 	defense = "Land within {def_r} tiles costs attackers {def_mag}x the troops and {def_cost}x the time.",
-	sam = "Shoots down bombs aimed within {sam_r} tiles. MIRV warheads can't be stopped.",
+	sam = "Shoots down bombs aimed within {sam_r} tiles. It stops only a few warheads of a MIRV.",
 	silo = "Required to launch nuclear weapons.",
 	warship = "Patrols where you send it: sinks transports, then warships, and captures trade ships. Heals at your ports.",
 	atom = "Small blast that wipes troops and structures, leaving fallout.",
@@ -167,6 +167,10 @@ function UIRules.arsenal_locked(self: any, kind: string): boolean
 	local it = Arsenal().item_for(kind)
 	if it == nil then
 		return false
+	end
+	-- CAMBIO PROPIO: en Classic no hay armas extra (ni boton, ni en la rueda de acciones)
+	if self.ctx.state ~= nil and self.ctx.state.plain then
+		return true
 	end
 	local s = self.ctx.session
 	return not (s ~= nil and type(s.has_unlock) == "function" and s:has_unlock(it.key))
@@ -833,18 +837,36 @@ function UIRules.resolve_placement(self: any, kind: string, tile: number): { [st
 		out.sid = sid
 		out.level = s.structures[sid].level + 1
 		-- CAMBIO PROPIO (Data/Specials): en que se convierte
-		if s.specials and out.level == Specials.LEVEL then
-			local st = s.structures[sid]
-			local sp = Specials.kind(UICtx.core("Defs"), st.kind, buffer.readu8(s.map.terrain, st.tile))
-			-- (solo si todavia no tiene una de ese tipo)
-			local have = s.specials[ctx:me()] or {}
-			out.special = if sp ~= nil and have[table.find(Specials.ORDER, sp)] == nil then Specials.INFO[sp] else nil
+		if out.level == Specials.LEVEL then
+			out.special = self:special_next(s.structures[sid])
 		end
 	end
 	if code == "gold" then
 		out.ok = false
 	end
 	return out
+end
+
+--- CAMBIO PROPIO: en que super se convierte la estructura mia `st` al llegar al nivel 3 (Specials.INFO), o nil: el
+--- modo no las tiene, el tipo no tiene, o ya tengo una de esas.
+function UIRules.special_next(self: any, st: any): any
+	local s = self.ctx.state
+	if s.specials == nil or st.owner ~= self.ctx:me() or (st.level or 1) >= Specials.LEVEL then
+		return nil
+	end
+	local sp = Specials.kind(UICtx.core("Defs"), st.kind, buffer.readu8(s.map.terrain, st.tile))
+	local have = s.specials[self.ctx:me()] or {}
+	return if sp ~= nil and have[table.find(Specials.ORDER, sp)] == nil then Specials.INFO[sp] else nil
+end
+
+--- La super que ya es la estructura `st` (Specials.INFO), o nil.
+function UIRules.special_now(self: any, st: any): any
+	for order, sid in (self.ctx.state.specials or {})[st.owner] or {} do
+		if sid == st.sid then
+			return Specials.INFO[Specials.ORDER[order]]
+		end
+	end
+	return nil
 end
 
 --- {ok, reason, warn, tile, upgrade, level} for placing `kind` at `tile` (availability is checked

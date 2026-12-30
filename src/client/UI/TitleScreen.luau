@@ -1261,7 +1261,7 @@ function TitleScreen._refresh_kind_card(self, card: { [string]: any }, kind: str
 			if next_map ~= nil then
 				local gm = GameModes.get(l.game_mode)
 				-- CAMBIO PROPIO (V2): el modo va de titulo; en la linea entran el mapa, los lugares y el reloj
-				if gm.zone ~= nil then
+				if GameModes.special(gm.id) then
 					card.title:set_text(string.upper(gm.name))
 				end
 				text = tostring(next_map) .. "  ·  " .. text
@@ -1372,7 +1372,7 @@ function TitleScreen._refresh_mp(self)
 		local kind = if tm == nil
 			then (
 				-- CAMBIO PROPIO: el modo de la sala, si no es el clasico
-				if GameModes.get(self._lobby.game_mode).zone ~= nil
+				if GameModes.special(self._lobby.game_mode)
 					then string.upper(GameModes.get(self._lobby.game_mode).name)
 					else "PUBLIC MATCH"
 			)

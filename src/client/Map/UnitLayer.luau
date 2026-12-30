@@ -290,7 +290,8 @@ function UnitLayer._sprite(
 	x: number,
 	y: number,
 	px: number,
-	seen: { [number]: boolean }
+	seen: { [number]: boolean },
+	rot: number?
 )
 	seen[key] = true
 	local s = self._sprites[key]
@@ -317,6 +318,12 @@ function UnitLayer._sprite(
 	if s.px ~= px then
 		s.px = px
 		s.frame.Size = UDim2.fromOffset(px, px)
+	end
+	-- (CAMBIO PROPIO: los barcos apuntan hacia donde van; WakeRoute.heading)
+	local r = rot or 0
+	if s.rot ~= r then
+		s.rot = r
+		s.frame.Rotation = r
 	end
 	-- (a GUI property write per sprite per frame adds up: only when it moved a pixel)
 	local rx, ry = math.round(x), math.round(y)
@@ -570,7 +577,20 @@ function UnitLayer.tick(self: any, _dt: number)
 		if pick then
 			self._screen[uid] = Vector2.new(x, y)
 		end
-		self:_sprite(uid * 16, col, u.owner, x, y, px, seen)
+		-- CAMBIO PROPIO: hacia donde apunta (los trenes son cuadrados: no hace falta)
+		local rot = 0
+		if kind == U_WARSHIP and (u.prev_tile or -1) >= 0 then
+			-- (de guerra: se mueve de a un tramo por segundo; quieto, se queda como estaba)
+			local to = u.path[1]
+			local last = self._sprites[uid * 16]
+			rot = if to ~= nil and to ~= u.prev_tile
+				then WakeRoute.heading({ u.prev_tile, to }, W0, 0)
+				elseif last ~= nil then last.rot or 0
+				else 0
+		elseif kind ~= U_TRUCK then
+			rot = WakeRoute.heading(u.path, W0, UnitLayer.path_done(u, rt))
+		end
+		self:_sprite(uid * 16, col, u.owner, x, y, px, seen, rot)
 		drawn += 1
 	end
 	self._drawn = drawn
