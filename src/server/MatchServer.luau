@@ -1075,6 +1075,14 @@ end
 function MatchServer._competitive_roster(self: any): { number }?
 	if not self._mp_sim or self._mp_sim.game_mode ~= "competitive" then return nil end
 	local ids = {}
+	if self._mp_sim._ranked ~= nil then
+		for _, r in self._mp_sim._ranked.rows do
+			if not r.out and self._mp_sim.o_alive[r.owner] == 1 then
+				table.insert(ids, r.owner)
+			end
+		end
+		return ids
+	end
 	for _, peer in self._order do
 		local part = self._participants[peer]
 		if part and not part.spectator and part.owner > 0 and self._mp_sim.o_bot[part.owner] ~= 1
@@ -1261,6 +1269,9 @@ end
 --- Ends the running match for good: everyone goes back to the title with `reason`.
 function MatchServer._abort_match(self: any, reason: string)
 	self:_log(string.format("[Session] match aborted: %s", reason))
+	if self._mp_sim and self._mp_sim._ranked then
+		self:_step_elo(self._mp_sim, true)
+	end
 	for _, peer in table.clone(self._order) do
 		self:_pay(peer, true) -- CAMBIO PROPIO (2026-12-29), arreglo: se perdian las estrellas ganadas
 		self:_send(peer, OP.MATCH_CLOSED, reason)
@@ -1293,22 +1304,36 @@ function MatchServer._begin_elo(self: any, sim: any)
 	for _, peer in self._order do
 		local p = self._participants[peer]
 		if p and not p.spectator then
-			local eligible = sim._ranked and sim._ranked.byOwner[p.owner]
-			self:_send(peer, OP.NOTICE, if eligible then "Elo requires direct PvP and 1 minute of play. Bots never count."
+			local row = sim._ranked and sim._ranked.byOwner[p.owner]
+			local rivals = 0
+			if row and sim._ranked then
+				for _, other in sim._ranked.rows do
+					if other ~= row and (not row.party or other.party ~= row.party) then
+						rivals += 1
+					end
+				end
+			end
+			self:_send(peer, OP.ELO, nil, {
+				status = if row then "ranked" else "practice",
+				rivals = rivals,
+			})
+			self:_send(peer, OP.NOTICE, if row then "Elo requires direct PvP and 1 minute of play. Bots never count."
 				else "Practice · No eligible human rival or rating unavailable. No Elo change.", MatchServer.NOTICE_INFO)
 		end
 	end
+	self:_broadcast_cosmetics()
 end
 
-function MatchServer._step_elo(self: any, sim: any)
+function MatchServer._step_elo(self: any, sim: any, force_over: boolean?)
 	local field = sim._ranked
 	if not field then return end
-	local results = field:step(sim, sim.phase == PHASE_OVER)
+	local results = field:step(sim, force_over == true or sim.phase == PHASE_OVER)
 	if not results then return end
 	sim._ranked = nil
 	for _, peer in self._order do
 		local p = self._participants[peer]
 		if p and field.byOwner[p.owner] and not results[tonumber(p.uid)] then
+			self:_send(peer, OP.ELO, nil, { status = "no_pvp" })
 			self:_send(peer, OP.NOTICE, "No qualifying PvP result · Elo unchanged", MatchServer.NOTICE_INFO)
 		end
 	end
@@ -1409,7 +1434,8 @@ function MatchServer._drop_participant(self: any, peer: any, disconnected: boole
 	end
 	local owner = part.owner
 	if self._mp_sim and self._mp_sim._ranked then
-		self._mp_sim._ranked:leave(owner, self._mp_sim.tick, disconnected == true)
+		local allow_reconnect = disconnected == true and not (self.deps.elo and self.deps.elo.no_reconnect == true)
+		self._mp_sim._ranked:leave(owner, self._mp_sim.tick, allow_reconnect)
 		self:_step_elo(self._mp_sim)
 	end
 	-- walking away from a running match: Stars for what was done so far
@@ -1425,6 +1451,9 @@ function MatchServer._drop_participant(self: any, peer: any, disconnected: boole
 	end
 	local st = self._stage
 	if #self._order == 0 and (st == STAGE_SPAWN or st == STAGE_PLAYING or st == STAGE_OVER) then
+		if self._mp_sim and self._mp_sim._ranked then
+			self:_step_elo(self._mp_sim, true)
+		end
 		self:_close_match()
 		self:_set_stage(STAGE_IDLE, 0.0)
 		local lobby = self.deps.lobby
@@ -1457,6 +1486,31 @@ end
 
 local function lobby_solo_wait(self: any, voters: number): boolean
 	return self.deps.lobby ~= nil and voters == 1 and self._alone_since ~= nil and self._stage == STAGE_LOBBY
+end
+
+--- True when the waiting room currently has at least 2 independent Elo-ready humans.
+function MatchServer._lobby_ranked_ready(self: any): boolean
+	if not self.deps.elo then return false end
+	local seen = {}
+	local first_seen = false
+	local first_party: string? = nil
+	for _, p in self._order do
+		local part = self._participants[p]
+		if part and not part.spectator and self.deps.elo:profile(p) ~= nil then
+			local uid = tonumber(part.uid)
+			if uid and uid ~= 0 and not seen[uid] then
+				seen[uid] = true
+				local pkey = self:_party_of(part)
+				if not first_seen then
+					first_seen = true
+					first_party = pkey
+				elseif pkey == nil or pkey ~= first_party then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 --- Lobby info for one peer (session.gd _broadcast_lobby's dictionary).
@@ -1507,6 +1561,7 @@ function MatchServer.lobby_info(self: any, peer: any): { [string]: any }
 	return {
 		available = true,
 		game_mode = game_mode,
+		ranked_ready = if game_mode == "competitive" then self:_lobby_ranked_ready() else nil,
 		-- a team game's teams (a number of teams, "Duos", ...; nil: free for all)
 		teams = teams,
 		-- "match": a public lobby's own server (clients join at once); "hub": the shared queue
@@ -1545,6 +1600,9 @@ end
 function MatchServer.shutdown(self: any, reason: string?)
 	if self._closed then
 		return
+	end
+	if self._mp_sim and self._mp_sim._ranked then
+		self:_step_elo(self._mp_sim, true)
 	end
 	for _, peer in table.clone(self._order) do
 		self:_pay(peer, true) -- CAMBIO PROPIO (2026-12-29), arreglo: se perdian las estrellas ganadas

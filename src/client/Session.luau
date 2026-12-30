@@ -241,6 +241,9 @@ function Session.new(env: { [string]: any }?)
 	--- unlocked (set), `loaded` once the server's inventory arrived. `starter`: the starter pack's offer
 	--- (Session._starter_of; false = none).
 	self.elo = nil :: any
+	self.elo_match = nil :: any
+	self.elo_changed = Signal.new() -- (elo, match_event)
+	self.cosmetics_changed = Signal.new()
 	self.inventory = {
 		owned = {},
 		equipped = {},
@@ -1195,6 +1198,7 @@ function Session._finish_build(self: any, r: { [string]: any })
 	self._tracker = nil
 	self._solo_reported = false
 	self.last_award = nil
+	self.elo_match = nil
 	if self._build_mode == MODE_SOLO and r.id ~= 0 then
 		self:_apply_own_cosmetics(r.id)
 		self:_apply_own_unlocks()
@@ -1396,6 +1400,7 @@ function Session._leave_multiplayer_if_needed(self: any)
 	if self.mode == MODE_MULTI or self._mp_waiting then
 		self._mp_waiting = false
 		self._mp_leaving = self.mode == MODE_MULTI
+		self.elo_match = nil
 		self:_cancel_join()
 		if self:multiplayer_available() then
 			self.env.net.send(OP.LEAVE)
@@ -1526,9 +1531,18 @@ function Session._on_net(self: any, op: number, ...: any)
 		self.credits = clean
 		self:_emit("credits_changed", clean)
 	elseif op == OP.ELO then
-		local v = ...
+		local v, event = ...
+		local changed = false
 		if v == false or (type(v) == "table" and type(v.rating) == "number" and type(v.games) == "number") then
 			self.elo = v
+			changed = true
+		end
+		if type(event) == "table" and type(event.status) == "string" then
+			self.elo_match = event
+			changed = true
+		end
+		if changed and self.elo_changed ~= nil then
+			self:_emit("elo_changed", self.elo, self.elo_match)
 		end
 	elseif op == OP.INVENTORY then
 		local inv = ...
@@ -1649,6 +1663,9 @@ function Session._on_net(self: any, op: number, ...: any)
 			if self.mode == MODE_MULTI and self.state_mode == MODE_MULTI and self.state ~= nil then
 				self.state:set_cosmetics(map, true)
 			end
+		end
+		if self.cosmetics_changed ~= nil then
+			self:_emit("cosmetics_changed")
 		end
 	elseif op == OP.OWNER_CHANGED then
 		-- a public match: the takeover happened on the server; this player commands `id` now
@@ -1780,6 +1797,10 @@ function Session._run_join(self: any)
 	--- (for the UI: this state replaces the same match's after a failed delta, it starts nothing)
 	self.state_is_resync = self._resync_pending == true
 	self._resync_pending = false
+	if not self.state_is_resync then
+		self.last_award = nil
+		self.elo_match = nil
+	end
 	local state = job.result
 	self.state = state
 	self.state_mode = MODE_MULTI

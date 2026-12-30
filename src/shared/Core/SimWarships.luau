@@ -723,6 +723,7 @@ function SimWarships.install(C)
 			then string.format("%s's warship", o_name[s.owner])
 			else string.format("%s's defenses", o_name[s.owner])
 		if t.kind == U_TRANSPORT then
+			if self._ranked then self._ranked:contact(s.owner, t.owner) end
 			self:remove_unit(t, Defs.DEL_DESTROYED)
 			self:msg(t.owner, Defs.MSG_BAD, string.format("%s sank your transport", who))
 			if s.kind == 0 then
@@ -735,6 +736,7 @@ function SimWarships.install(C)
 			self:_record_kill(s, U_TRANSPORT)
 			self:_on_transport_sunk(t, s.owner)
 		elseif t.kind == U_WARSHIP then
+			if self._ranked then self._ranked:contact(s.owner, t.owner) end
 			t.hp = math.max(0, t.hp - s.damage)
 			self:_mark_hp(t.uid)
 			if t.hp <= 0 then

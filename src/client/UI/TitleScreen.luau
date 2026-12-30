@@ -1404,7 +1404,8 @@ function TitleScreen._refresh_mp(self)
 			)
 			elseif type(tm) == "number" then string.format("TEAM GAME  ·  %d TEAMS", tm)
 			else "TEAM GAME  ·  " .. string.upper(tostring(tm))
-		local practice = self._lobby.game_mode == "competitive" and (tonumber(self._lobby.humans) or 0) < 2
+		local practice = self._lobby.game_mode == "competitive"
+			and (if self._lobby.ranked_ready ~= nil then not self._lobby.ranked_ready else (tonumber(self._lobby.humans) or 0) < 2)
 		self._q_title:set_text(kind .. "  ·  " .. (if practice then "PRACTICE · NO ELO" else string.upper(if e then e.name else "World")))
 		local maxp = tonumber(self._lobby.max) or 0
 		local votes = tonumber(self._lobby.votes) or 0

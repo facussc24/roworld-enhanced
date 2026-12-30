@@ -88,7 +88,8 @@ function ModeCards.layout(self, w: number, compact: boolean)
 		local ic = Paint.icon(b, look.icon, cw - px - (if compact then 9 else 14), if compact then 8 else 12, px, Color3.new(1, 1, 1))
 		ic.ZIndex = 4
 		ic.Visible = px > 0
-		local name = Paint.text(b, string.upper(m.name), if compact then 10 else 16, h - (if compact then 40 else 62), cw - (if compact then 14 else 26), if compact then 20 else 26, if compact then 13 else 19, Color3.new(1, 1, 1), 900)
+		local is_comp_wide = m.id == "competitive" and not compact
+		local name = Paint.text(b, string.upper(m.name), if compact then 10 else 16, h - (if compact then 40 elseif is_comp_wide then 76 else 62), cw - (if compact then 14 else 26), if compact then 20 else 26, if compact then 13 else 19, Color3.new(1, 1, 1), 900)
 		name.TextWrapped = false
 		name.TextScaled = false
 		name.ZIndex = 4
@@ -97,7 +98,7 @@ function ModeCards.layout(self, w: number, compact: boolean)
 		if want > room then
 			name.TextSize = math.max(10, math.floor(name.TextSize * room / want))
 		end
-		local line = Paint.text(b, if compact or cw < 255 then look.short else look.line, if compact then 10 else 16, h - (if compact then 22 else 36), cw - (if compact then 14 else 26), if compact then 14 else 20, if compact then 10 else 14, Color3.new(1, 1, 1), 600)
+		local line = Paint.text(b, if compact or cw < 255 then look.short else look.line, if compact then 10 else 16, h - (if compact then 22 elseif is_comp_wide then 49 else 36), cw - (if compact then 14 else 26), if compact then 14 else 20, if compact then 10 elseif is_comp_wide then 13 else 14, Color3.new(1, 1, 1), 600)
 		line.ZIndex = 4
 		line.TextTransparency = 0.12
 		line.TextWrapped = false
@@ -106,9 +107,19 @@ function ModeCards.layout(self, w: number, compact: boolean)
 			line.TextSize = math.max(9, math.floor(line.TextSize * room / lineWidth))
 		end
 		if m.id == "competitive" then
-			self._eloLine = line
+			local elo_target = line
+			local elo_sz = if compact then 10 else 14
+			if is_comp_wide then
+				-- Keep "World · Super buildings" visible and show Elo cleanly on its own line below.
+				local el = Paint.text(b, "", 16, h - 27, cw - 26, 18, 12, Color3.fromRGB(255, 228, 165), 700)
+				el.ZIndex = 4
+				el.TextWrapped = false
+				elo_target = el
+				elo_sz = 12
+			end
+			self._eloLine = elo_target
 			self._short = compact or cw < 255
-			self._eloSize, self._room = if compact then 10 else 14, room
+			self._eloSize, self._room = elo_sz, room
 			self._eloKey = nil
 			self:refresh_rating()
 		end

@@ -1058,8 +1058,27 @@ function UIInteract.on_radial(self: any, id: string, tile: number)
 		local k, amt = string.match(id, "^build:([%w_]+):?(%d*)$")
 		k = k or string.sub(id, 7)
 		local n = math.max(1, tonumber(amt) or 1)
+		local av = ctx.rules:availability(k)
+		if not av.ok then
+			ctx:sfx("deny")
+			self:_float(tostring(av.reason), "info", T().RED, pos)
+			return
+		end
+		local pl = ctx.rules:placement(k, tile)
+		if not pl.ok then
+			ctx:sfx("deny")
+			self:_float(tostring(pl.reason), "info", T().RED, pos)
+			return
+		end
 		local cost = if n > 1 then ctx.rules:bulk_cost(k, n) else ctx.rules:cost(k)
-		ctx:send({ type = "build", kind = k, tile = tile, amount = if n > 1 then n else nil })
+		local my = ctx:my()
+		if n > 1 and (my == nil or (tonumber(my.gold) or 0) < cost) then
+			ctx:sfx("deny")
+			self:_float("Not enough gold", "info", T().RED, pos)
+			return
+		end
+		local dst = if pl.tile ~= nil then pl.tile else tile
+		ctx:send({ type = "build", kind = k, tile = dst, amount = if n > 1 then n else nil })
 		self:_float(
 			string.format(
 				"%s%s  ·  %s gold",
@@ -1077,7 +1096,13 @@ function UIInteract.on_radial(self: any, id: string, tile: number)
 		local nk, amt = string.match(id, "^nuke:([%w_]+):?(%d*)$")
 		nk = nk or string.sub(id, 6)
 		local n = math.max(1, tonumber(amt) or 1)
-		-- A radial menu may outlive an alliance or a change of ownership.
+		-- A radial menu may outlive an alliance, a silo, gold or a change of ownership.
+		local av = ctx.rules:availability(nk)
+		if not av.ok then
+			ctx:sfx("deny")
+			self:_float(tostring(av.reason), "info", T().RED, pos)
+			return
+		end
 		local pl = ctx.rules:placement(nk, tile)
 		if not pl.ok then
 			ctx:sfx("deny")
@@ -1089,12 +1114,23 @@ function UIInteract.on_radial(self: any, id: string, tile: number)
 	end
 	if id == "attack" then
 		local act = ctx.rules:primary(tile)
+		if not act.ok or (act.type ~= "attack" and act.type ~= "expand") then
+			ctx:sfx("deny")
+			self:_float(tostring(act.reason or "Cannot attack here"), "info", T().RED, pos)
+			return
+		end
 		ctx:send({ type = "attack", tile = tile, ratio = ctx:order_ratio() })
 		self:_float(ctx.rules:confirm_text(act), "attack", if own ~= 0 then T().AMBER else T().GREEN, pos)
 	elseif id == "boat" then
 		local landing = ctx.rules:boat_landing(tile)
-		ctx:send({ type = "boat", tile = if landing >= 0 then landing else tile, ratio = ctx:order_ratio() })
-		local act2 = ctx.rules:primary(tile)
+		local dst = if landing >= 0 then landing else tile
+		local act2 = ctx.rules:primary(dst)
+		if not act2.ok or (act2.type ~= "boat" and act2.type ~= "attack" and act2.type ~= "expand") then
+			ctx:sfx("deny")
+			self:_float(tostring(act2.reason or "Cannot send transport here"), "info", T().RED, pos)
+			return
+		end
+		ctx:send({ type = "boat", tile = dst, ratio = ctx:order_ratio() })
 		act2.type = "boat"
 		self:_float(ctx.rules:confirm_text(act2), "boat", T().CYAN, pos)
 	elseif id == "ally_request" then
@@ -1330,10 +1366,16 @@ function UIInteract.hover_spec(self: any, tile: number, pinned: boolean?): { [st
 				{ "Traitor", string.format("%ds left", math.ceil((o.traitor_until - s.tick) / Defs.TICK_RATE)), Th.RED }
 			)
 		end
-		-- game admins only: whether this "player" is a real person
-		local bots = if ctx.session ~= nil then ctx.session.admin_bots else nil
-		if bots ~= nil and o.kind == Defs.KIND_HUMAN and own ~= ctx:me() then
-			table.insert(rows, if bots[own] then { "Player", "Bot", Th.TEXT_3 } else { "Player", "Human", Th.CYAN })
+		-- Real human indicator on hover: Competitive rivals for everyone, full human/bot split for admins.
+		local ses = ctx.session
+		local bots = if ses ~= nil then ses.admin_bots else nil
+		local comp_humans = if ses ~= nil and ses.mode == UICtx.MODE_MULTI then ses.competitive_players else nil
+		if own ~= ctx:me() then
+			if bots ~= nil and o.kind == Defs.KIND_HUMAN then
+				table.insert(rows, if bots[own] then { "Player", "Bot", Th.TEXT_3 } else { "Player", "Human", Th.CYAN })
+			elseif comp_humans ~= nil and comp_humans[own] == true then
+				table.insert(rows, { "Player", "Human", Th.CYAN })
+			end
 		end
 		-- the player panel's "Alliance Expires In": red in the last 30 s, yellow in the last 60 s
 		local ai = if own ~= ctx:me() then s:alliance_info(ctx:me(), own) else nil

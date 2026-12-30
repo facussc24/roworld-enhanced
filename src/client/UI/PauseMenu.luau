@@ -584,9 +584,16 @@ function PauseMenu._ask_leave(self)
 	local o = ctx:my()
 	local mp = ctx:mode() == UICtx.MODE_MULTI
 	if o ~= nil and o.alive and ctx.state ~= nil and ctx.state.phase == Defs.PHASE_PLAYING then
+		local ranked_warn = ""
+		if mp and ctx.state.game_mode == "competitive" then
+			local ev = if ctx.session ~= nil then ctx.session.elo_match else nil
+			if type(ev) == "table" and ev.status == "ranked" then
+				ranked_warn = " Leaving an active Competitive match counts as an Elo loss."
+			end
+		end
 		self._confirm_text:set_text(
 			"Surrender and return to the title screen? "
-				.. (if mp then "Your nation stays on the map without a commander." else "This campaign will end.")
+				.. (if mp then "Your nation stays on the map without a commander." .. ranked_warn else "This campaign will end.")
 		)
 	else
 		self._confirm_text:set_text("Return to the title screen?")

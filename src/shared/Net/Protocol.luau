@@ -121,7 +121,7 @@ Protocol.OP = {
 	SEND_PING = 43, -- client → server: (kind: "attack"|"defend"|"nuke_warn"|"truce", tile: number)
 	PING = 44, -- server → client: ({ kind, tile, owner, name })
 	SEND_EMOTE = 45, -- client → server: (emote_id: string)
-	ELO = 47, -- server -> client only. Rating summary or false if unavailable.
+	ELO = 47, -- server -> client only. (Rating summary or false if unavailable, optional match status event)
 	EMOTE = 46, -- server → client: ({ emote_id, owner, name })
 }
 

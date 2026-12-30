@@ -281,18 +281,6 @@ function Leaderboard.new(c: any)
 	sp.size_flags_horizontal = W.EXPAND_FILL
 	sp:set_mouse_filter(W.MOUSE_IGNORE)
 	self._header:add_child(sp)
-	-- Filter for humans in Competitive, including when a lobby has many bots.
-	self.humans_only = false
-	local hf = T.button("HUMANS", "ChipButton", "", 22.0)
-	hf.toggle_mode = true
-	hf:set_font_size(10)
-	hf.pressed:Connect(function()
-		self.humans_only = hf.button_pressed
-		self:mark_dirty()
-	end)
-	hf:set_visible(false)
-	self._humans_btn = hf
-	self._header:add_child(hf)
 	self._count = T.label("", 11, 600, T.TEXT_3)
 	T.fix_width(self._count, 64.0, W.ALIGN_RIGHT)
 	self._header:add_child(self._count)
@@ -309,6 +297,28 @@ function Leaderboard.new(c: any)
 	self._close = close
 	self._header:add_child(close)
 	v:add_child(hm)
+
+	-- Filter sub-row for humans in Competitive (kept below header so header never overflows 250/300px).
+	self.humans_only = false
+	local fm = W.Margin.new()
+	fm:set_mouse_filter(W.MOUSE_IGNORE)
+	fm:add_theme_constant_override("margin_left", 10)
+	fm:add_theme_constant_override("margin_right", 10)
+	local fh = T.hbox(6)
+	local hf = T.button("HUMANS ONLY", "ChipButton", "", 24.0)
+	hf.toggle_mode = true
+	hf:set_font_size(10)
+	hf.pressed:Connect(function()
+		self.humans_only = hf.button_pressed
+		self._opened_msec = msec()
+		self:mark_dirty()
+	end)
+	fh:add_child(hf)
+	fm:add_child(fh)
+	fm:set_visible(false)
+	self._humans_btn = hf
+	self._filter_row = fm
+	v:add_child(fm)
 
 	self._cols = T.hbox(8)
 	local cm = W.Margin.new()
@@ -401,6 +411,10 @@ end
 function Leaderboard.close_for_match(self)
 	self.expanded = false
 	self.user_hidden = false
+	self.humans_only = false
+	if self._humans_btn ~= nil then
+		self._humans_btn:set_pressed_no_signal(false)
+	end
 	self:_apply_visibility()
 end
 
@@ -440,6 +454,9 @@ function Leaderboard.apply_layout(self, top: number)
 		r:set_min_size(Vector2.new(0, if ctx.touch then 44 else 28))
 	end
 	self._close:set_min_size(if ctx.touch then Vector2.new(44, 44) else Vector2.new(26, 26))
+	if self._humans_btn ~= nil then
+		self._humans_btn:set_min_size(Vector2.new(0, if ctx.touch then 34 else 24))
+	end
 	self._pill:set_min_size(Vector2.new(170, if ctx.touch then 44 else 40))
 	self._pill:set_clip_text(true)
 	self._cols_margin:set_visible(not ctx.compact)
@@ -494,12 +511,17 @@ function Leaderboard.refresh(self)
 		return
 	end
 	local showFilter = competitive_players(ctx) ~= nil or (ctx.session ~= nil and ctx.session.admin_bots ~= nil)
-	self._humans_btn:set_visible(showFilter)
+	if self._filter_row ~= nil then
+		self._filter_row:set_visible(showFilter)
+	else
+		self._humans_btn:set_visible(showFilter)
+	end
 	local humans_only = showFilter and self.humans_only
 	-- Closed (every match starts so): only the pill can show (not on a phone); the rows and the panel
 	-- are filled when it opens (set_open). (2026-10-27: a closed board sorted the ranking, filled its
 	-- hidden rows and laid its hidden panel out every second.)
-	if not self.expanded and not humans_only then
+	-- Always compute the collapsed pill from true map rank, even when HUMANS ONLY is toggled for the expanded view.
+	if not self.expanded then
 		local me = ctx:me()
 		self:_set_pill(if me ~= 0 then ctx:rank_of(me) else 0, ctx:leader())
 		return
@@ -571,7 +593,8 @@ function Leaderboard.refresh(self)
 	end
 	self:_refresh_teams()
 	self._count:set_text(string.format(if humans_only then "%d humans" else "%d alive", #ranking))
-	self:_set_pill(my_rank, ranking[1])
+	local real_me = if me ~= 0 then ctx:rank_of(me) else 0
+	self:_set_pill(real_me, ctx:leader())
 	self.panel:reset_size()
 end
 

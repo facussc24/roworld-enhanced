@@ -532,6 +532,10 @@ expect(#session.intents == 0 and last_float() == "That is your ally's land", "se
 inter:cancel_aim(false)
 inter:on_radial("nuke:atom:2", enemy_adj)
 expect(#session.intents == 0 and last_float() == "That is your ally's land", "radial rechecks a stale alliance")
+inter:on_radial("attack", enemy_adj)
+expect(#session.intents == 0, "radial attack rechecks a stale alliance")
+inter:on_radial("build:city", enemy_adj)
+expect(#session.intents == 0, "radial build rechecks placement on enemy land")
 gs.are_allies = wasAllied
 gs.team_names = { "A", "B" }
 gs.owners[ME].team, gs.owners[FAR].team = 1, 1

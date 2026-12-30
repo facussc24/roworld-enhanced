@@ -271,6 +271,7 @@ function SimArsenal.install(C)
 			if kill <= 0 then
 				continue
 			end
+			if self._ranked then self._ranked:contact(shooter, o) end
 			local keep = 1.0 - kill / math.max(troops, 1.0)
 			dbg_flow[o * 5 + 3] += kill
 			o_troops[o] = troops - kill
@@ -295,6 +296,7 @@ function SimArsenal.install(C)
 			local r = math.max(1, math.ceil(radius))
 			for _, s in self:structs_in_box(to, math.max(1, self.geo_span(to, radius)), r) do
 				if not s.dead and self:_strike_enemy(shooter, s.owner) and range_d2(to, s.tile) <= r2 then
+					if self._ranked then self._ranked:contact(shooter, s.owner) end
 					self:damage_struct(s, dmg, shooter)
 				end
 			end

@@ -223,6 +223,19 @@ function UIRoot.setup(self, session: any, world: any, audio: any)
 				self.over:set_award(award)
 			end
 		end)
+		self:_sig(session, "elo_changed", function(elo: any, ev: any)
+			if self.over ~= nil and self.over.is_open then
+				self.over:set_elo(elo, ev)
+			end
+			if self.status ~= nil then
+				self.status:refresh()
+			end
+		end)
+		self:_sig(session, "cosmetics_changed", function()
+			if self.board ~= nil then
+				self.board:mark_dirty()
+			end
+		end)
 		if self.title ~= nil and self.title._crate_btn ~= nil then
 			self.title._crate_btn:bind(session)
 		end
@@ -1080,6 +1093,10 @@ function UIRoot._build(self)
 		self:_update_input_gate()
 		self:_layout()
 	end)
+	over.open_locker:Connect(function()
+		ctx:sfx("confirm")
+		self:open_locker()
+	end)
 	over.open_arsenal:Connect(function(key: string?, from: string?)
 		ctx:sfx("confirm")
 		self:open_arsenal(key, from or "over")
@@ -1767,8 +1784,9 @@ function UIRoot._bind_state(self, s: any)
 		self.coach._offered = false
 		ctx.troop_floor = nil -- (a new player's floor arms again in this match: UIAdvisor.check_floor)
 		ctx.alive_from_tick = nil
-		if self.board.expanded then
-			self.board:close_for_match()
+		local was_open = self.board.expanded
+		self.board:close_for_match()
+		if was_open then
 			self.leaderboard_toggled:Fire(false)
 			self:_request_relayout()
 		end

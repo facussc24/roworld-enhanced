@@ -86,6 +86,9 @@ function TopStatus.new(c: any)
 	self._head = head
 	head:add_child(T.icon_rect("globe", 12.0, T.TEXT_3))
 	head:add_child(T.caption("World control"))
+	self._mode_tag = T.label("", 10, 800, T.CYAN, 1)
+	self._mode_tag:set_visible(false)
+	head:add_child(self._mode_tag)
 	head:add_child(spacer())
 	self._goal = T.caption("Goal 80%", 11, T.GOLD)
 	head:add_child(self._goal)
@@ -143,6 +146,10 @@ function TopStatus._build_mini(self)
 	self._m_you = T.label("", 13, 600)
 	self._m_you.size_flags_vertical = W.SHRINK_CENTER
 	self._mini:add_child(self._m_you)
+	self._m_mode = T.label("", 10, 800, T.CYAN)
+	self._m_mode.size_flags_vertical = W.SHRINK_CENTER
+	self._m_mode:set_visible(false)
+	self._mini:add_child(self._m_mode)
 	self._m_chev = T.icon_rect("leaderboard", 12.0, T.TEXT_3)
 	self._m_chev.size_flags_vertical = W.SHRINK_CENTER
 	self._mini:add_child(self._m_chev)
@@ -365,6 +372,7 @@ function TopStatus.refresh(self)
 		T.set_font_color(self._clock, T.TEXT)
 	end
 	self:_refresh_grace()
+	self:_refresh_comp_tag()
 	-- (the leader alone, from one pass: not the whole ranking sorted, 2026-10-27)
 	local leader = ctx:leader()
 	local me = ctx:me()
@@ -469,6 +477,36 @@ function TopStatus._refresh_teams(self, me: number)
 	else
 		self._lead_box:set_visible(false)
 	end
+end
+
+--- Shows a compact RANKED / PRACTICE indicator during Competitive multiplayer matches.
+function TopStatus._refresh_comp_tag(self)
+	local ctx = self.ctx
+	local T = UITheme
+	local s = ctx.state
+	local comp = ctx:mode() == 2 and s ~= nil and s.game_mode == "competitive"
+	if not comp then
+		self._mode_tag:set_visible(false)
+		self._m_mode:set_visible(false)
+		return
+	end
+	local sess = ctx.session
+	local ev = if sess ~= nil then sess.elo_match else nil
+	local st = if type(ev) == "table" then ev.status else nil
+	local ranked = false
+	if st == "ranked" or st == "rated" or st == "capped" or st == "no_pvp" or st == "save_failed" then
+		ranked = true
+	elseif st == nil and s.phase == T.core("Defs").PHASE_SPAWN then
+		local lb = ctx:lobby()
+		ranked = if lb.ranked_ready ~= nil then lb.ranked_ready == true else (tonumber(lb.humans) or 0) >= 2
+	end
+	local col = if ranked then T.CYAN else T.TEXT_3
+	self._mode_tag:set_text(if ranked then "·  RANKED" else "·  PRACTICE")
+	T.set_font_color(self._mode_tag, col)
+	self._mode_tag:set_visible(true)
+	self._m_mode:set_text(if ranked then "ELO" else "PRAC")
+	T.set_font_color(self._m_mode, col)
+	self._m_mode:set_visible(ctx.compact)
 end
 
 --- Early peace: nations will not declare war on a commander during the grace window
